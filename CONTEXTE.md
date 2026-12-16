@@ -22,7 +22,7 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Production : **https://patriapp.vercel.app**, dépôt `matvanghe2-boop/patriapp` (**public**).
 - Commandes : `npm run dev` (port **5175** via le launch.json OneDrive), `npm run verify` (lint + tests + build),
   `npm run structure` (régénère `structure.txt`), `npm run univers`.
-- Vérification imposée en fin de tour (hook global, `.claude/verify.json`) : lint avec cache, seulement les tests liés aux
+- Vérification imposée en fin de tour (hook global, `.claude/verify.json`) : `structure.txt` à jour, lint avec cache, seulement les tests liés aux
   fichiers non commités (`vitest run --changed`), puis build ; 20 à 40 s au lieu de ~5 min pour `npm run verify`
   (1929 tests). La suite complète tourne dans la CI GitHub (`ci.yml`) à chaque push sur `main` et chaque PR.
 
@@ -60,3 +60,6 @@ Aucune. Avant de modifier du code, écrire ici l'objectif, des lignes « Fini qu
 - Un push n'a une fois déclenché aucun déploiement Vercel (2026-10-21) : vérifier que le déploiement est bien parti.
 - La suite de tests a besoin d'un délai Testing Library de 5 s.
 - Le dossier `Desktop\Projet App\Patrimoine sauvegarde` est une sauvegarde, pas ce projet.
+- **Ajouter ou supprimer un fichier suivi par git sans `npm run structure` casse la CI** (étape « Vérifier que
+  structure.txt est à jour ») : arrivé au moins trois fois, la dernière le 2026-12-16. La vérification de fin de tour
+  le contrôle désormais, mais seulement pour les fichiers déjà ajoutés à git (le générateur lit `git ls-files`).

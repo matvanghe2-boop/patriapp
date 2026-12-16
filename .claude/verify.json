@@ -1,5 +1,5 @@
 {
-  "commande": "npx eslint . --cache --cache-location node_modules/.cache/eslint/ && npx vitest run --changed --passWithNoTests && npm run build",
+  "commande": "npm run -s structure && git diff --exit-code -- structure.txt && git checkout -- structure.txt && npx eslint . --cache --cache-location node_modules/.cache/eslint/ && npx vitest run --changed --passWithNoTests && npm run build",
   "delai_s": 420,
   "essais_max": 3
 }
