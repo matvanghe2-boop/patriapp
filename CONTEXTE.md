@@ -22,7 +22,9 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Production : **https://patriapp.vercel.app**, dépôt `matvanghe2-boop/patriapp` (**public**).
 - Commandes : `npm run dev` (port **5175** via le launch.json OneDrive), `npm run verify` (lint + tests + build),
   `npm run structure` (régénère `structure.txt`), `npm run univers`.
-- Vérification imposée en fin de tour (hook global) : `npm run verify` (`.claude/verify.json`), ~170 s : lint ~47 s, tests ~110 s, build ~10 s.
+- Vérification imposée en fin de tour (hook global, `.claude/verify.json`) : lint avec cache, seulement les tests liés aux
+  fichiers non commités (`vitest run --changed`), puis build ; 20 à 40 s au lieu de ~5 min pour `npm run verify`
+  (1929 tests). La suite complète tourne dans la CI GitHub (`ci.yml`) à chaque push sur `main` et chaque PR.
 
 ## Architecture (repères)
 - `src/` : écrans (`App.jsx`, `Dashboard.jsx`, `Bourse.jsx`, `Screener.jsx`, `FicheLigne.jsx`, `FinancialCalendar.jsx`,
