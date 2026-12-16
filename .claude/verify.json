@@ -1,0 +1,5 @@
+{
+  "commande": "npm run verify",
+  "delai_s": 420,
+  "essais_max": 3
+}

@@ -22,6 +22,7 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Production : **https://patriapp.vercel.app**, dépôt `matvanghe2-boop/patriapp` (**public**).
 - Commandes : `npm run dev` (port **5175** via le launch.json OneDrive), `npm run verify` (lint + tests + build),
   `npm run structure` (régénère `structure.txt`), `npm run univers`.
+- Vérification imposée en fin de tour (hook global) : `npm run verify` (`.claude/verify.json`), ~170 s : lint ~47 s, tests ~110 s, build ~10 s.
 
 ## Architecture (repères)
 - `src/` : écrans (`App.jsx`, `Dashboard.jsx`, `Bourse.jsx`, `Screener.jsx`, `FicheLigne.jsx`, `FinancialCalendar.jsx`,
@@ -42,6 +43,10 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 ## État actuel
 - En production ; dernier travail le 2026-10-24 : calendrier des valeurs françaises (communiqués déposés,
   info-financiere.gouv.fr), résumé de publication, dates de dividende, panne Yahoo signalée et jamais mise en cache.
+
+## Tâche en cours
+
+Aucune. Avant de modifier du code, écrire ici l'objectif, des lignes « Fini quand : … » vérifiables et, au fil du travail, les impasses (pistes essayées qui ont échoué).
 
 ## Prochaines étapes / idées en attente
 - Points ouverts : §11 de `HORIZON_SPEC.md`. Aucune autre demande en cours.
