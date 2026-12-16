@@ -18,7 +18,11 @@ export default [
   {
     // `ignores` seul dans un objet vaut exclusion globale — l'équivalent de
     // l'ancien `ignorePatterns`.
-    ignores: ["dist/**", "node_modules/**", "public/sw.js", "public/orbit-*.js"],
+    //
+    // `.claude/**` : Claude Code y range ses worktrees, des copies complètes du
+    // dépôt sur d'autres branches. Sans cette exclusion, `eslint .` les
+    // parcourait toutes et dépassait quatre minutes.
+    ignores: ["dist/**", "node_modules/**", "public/sw.js", "public/orbit-*.js", ".claude/**"],
   },
 
   js.configs.recommended,
