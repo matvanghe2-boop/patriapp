@@ -6,13 +6,18 @@ partie du dépôt, et elle est identique sur toutes les machines.
 La description commentée de l'arborescence se trouve dans README.md.
 
 .claude/launch.json
+.claude/settings.json
+.claude/verify.json
 .env.example
+.gitattributes
 .github/workflows/ci.yml
 .github/workflows/univers.yml
 .gitignore
 .prettierignore
 .prettierrc.json
 .vercelignore
+CLAUDE.md
+CONTEXTE.md
 HORIZON_SPEC.md
 README.md
 api/_lib/auth.js
