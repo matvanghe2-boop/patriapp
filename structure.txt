@@ -221,6 +221,8 @@ src/components/FicheFinanciere.jsx
 src/components/FicheFinanciere.test.jsx
 src/components/FicheLigne.jsx
 src/components/FicheLigne.test.jsx
+src/components/FilActualite.jsx
+src/components/FilActualite.test.jsx
 src/components/FinancialCalendar.jsx
 src/components/FinancialCalendar.test.jsx
 src/components/FiscaliteSortie.jsx
@@ -242,6 +244,7 @@ src/components/Livrets.jsx
 src/components/LivretsReglementes.jsx
 src/components/Login.jsx
 src/components/Marche.jsx
+src/components/Marche.test.jsx
 src/components/MemeArgentEtf.jsx
 src/components/MenuActions.jsx
 src/components/MesDecisions.jsx
@@ -372,6 +375,7 @@ src/lib/chiffreAffairesZones.js
 src/lib/chiffreAffairesZones.test.js
 src/lib/chiffrement.js
 src/lib/chiffrement.test.js
+src/lib/clesSauvegarde.test.js
 src/lib/compact.test.js
 src/lib/compositionEtf.js
 src/lib/compteCourant.js
@@ -406,6 +410,8 @@ src/lib/exportOperations.test.js
 src/lib/exportReport.js
 src/lib/exposition.js
 src/lib/exposition.test.js
+src/lib/filActualite.js
+src/lib/filActualite.test.js
 src/lib/finance.js
 src/lib/finance.test.js
 src/lib/fonctionsGlobales.test.js
@@ -517,6 +523,7 @@ src/lib/useMaintenant.test.js
 src/lib/usePastilles.js
 src/lib/useRappelsCalendrier.js
 src/lib/useRappelsCalendrier.test.js
+src/lib/useResumePublication.js
 src/lib/useSuiviBourse.js
 src/lib/versementsGeles.test.js
 src/lib/voyage.js

@@ -291,6 +291,21 @@ describe("FinancialCalendar", () => {
     expect(await screen.findByText(/Yahoo n'a pas répondu.*1 valeur/)).toBeInTheDocument();
   });
 
+  it("verse ses événements passés dans le fil d'actualité de chaque valeur", async () => {
+    // Le fil de la fiche Marché garde l'histoire au-delà des 120 jours que
+    // renvoie la source : chaque synchronisation du calendrier l'alimente.
+    const passe = new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
+    mockEvents([
+      { ticker: "AI.PA", name: "Air Liquide", type: "Résultats", date: passe, label: "Résultats du troisième trimestre", statut: "confirme" },
+      { ticker: "AI.PA", name: "Air Liquide", type: "Dividende", date: futureIso(30), label: "Date ex-dividende", statut: "confirme" },
+    ]);
+    rendre(<FinancialCalendar positions={POSITIONS} watchlist={[]} catalogueReference={{}} />);
+    await vi.waitFor(() => {
+      const fil = JSON.parse(localStorage.getItem("patrimoine:filActualite") || "{}");
+      expect(fil["AI.PA"]?.map((e) => e.label)).toEqual(["Résultats du troisième trimestre"]);
+    });
+  });
+
   it("nomme ses sources et dit qu'aucune date n'est inventée", async () => {
     rendre(<FinancialCalendar positions={POSITIONS} watchlist={[]} catalogueReference={{}} />);
     expect(await screen.findByText(/info-financiere\.gouv\.fr.*aucune n'est inventée/i)).toBeInTheDocument();

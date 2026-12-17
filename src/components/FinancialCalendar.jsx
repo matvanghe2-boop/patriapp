@@ -6,6 +6,7 @@ import {
 import { fetchCalendarEvents, estCommuniqueDepose } from "../lib/api";
 import { todayIso, nombre } from "../lib/finance";
 import { usePersistentState } from "../lib/storage";
+import { memoriserEvenements } from "../lib/filActualite";
 import { evenementsManuels, creerDateManuelle, retirerDateManuelle, TYPES_MANUELS } from "../lib/calendrierManuel";
 import { evenementsReference, VERIFIE_LE, CALENDRIER_REFERENCE } from "../../shared/calendrierReference.js";
 import { SkeletonChart } from "./ui";
@@ -801,6 +802,10 @@ export default function FinancialCalendar({
   // quel onglet : le hook d'application lit cette clé plutôt que de refaire un
   // appel réseau que le cache serveur servirait à l'identique.
   const [, setEvenementsPersistes] = usePersistentState("calendrierEvenements", []);
+  // Mémoire du fil d'actualité de chaque valeur (fiche Marché) : chaque
+  // synchronisation y verse ses événements passés, que la source oubliera
+  // au-delà de quelques mois. Ajout seulement, voir filActualite.js.
+  const [, setFilActualite] = usePersistentState("filActualite", {});
   const [notifVeille, setNotifVeille] = usePersistentState("calendrierNotifVeille", false);
   const [datesManuelles, setDatesManuelles] = usePersistentState("calendrierDatesManuelles", []);
   const [loading, setLoading] = useState(false);
@@ -850,6 +855,7 @@ export default function FinancialCalendar({
         r.ok ? r.events.map((ev) => ({ ...ev, source: sourceByTicker[ev.ticker] || "watchlist" })) : []
       );
       setEvents(merged);
+      setFilActualite((m) => memoriserEvenements(m, merged, isoToday()));
       // Une réponse amputée par une panne de Yahoo ne remplace pas le cache :
       // on garderait sinon, jusqu'à la synchronisation suivante, un calendrier
       // sans dividendes ni estimations.

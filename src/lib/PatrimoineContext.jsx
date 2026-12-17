@@ -76,7 +76,31 @@ export const STORAGE_KEYS = [
   // Badges obtenus (niveau et date de chacun) et nouveautés déjà vues par
   // onglet, pour les pastilles (voir badges.js et pastilles.js).
   "badges", "pastillesVues",
+  // Fil d'actualité de chaque valeur : annonces passées gardées d'une visite
+  // à l'autre, au-delà de la fenêtre des sources (voir filActualite.js).
+  "filActualite",
+  // Résumés de communiqués (voir publications.js) : un résumé coûte du quota
+  // de modèle et porte l'historique des guidances, il ne se refait pas.
+  "publicationsResumees",
+  // Dates de calendrier saisies à la main (voir calendrierManuel.js).
+  "calendrierDatesManuelles",
 ];
+
+/**
+ * Clés persistées VOLONTAIREMENT hors de la sauvegarde, avec leur raison.
+ *
+ * Toute clé de `usePersistentState` doit figurer ici ou dans STORAGE_KEYS :
+ * `clesSauvegarde.test.js` le vérifie. Trois données (`allocationTarget`,
+ * `matelasHistory`, puis les résumés et les dates saisies à la main) ont été
+ * oubliées de la sauvegarde sans que rien ne le signale.
+ */
+export const CLES_HORS_SAUVEGARDE = {
+  calendrierCacheApi: "Cache de la dernière synchronisation du calendrier, reconstruit depuis les sources.",
+  calendrierEvenements: "Copie des événements du calendrier pour les rappels, reconstruite à chaque synchronisation.",
+  calendrierNotifVeille: "Notifications du navigateur : l'autorisation est propre à chaque appareil.",
+  marcheLastSymbol: "Dernier titre ouvert dans Marché : état de navigation, pas une donnée.",
+  marcheChartStyle: "Style du graphique de Marché (bougies ou ligne) : préférence d'affichage passagère.",
+};
 
 /**
  * L'application démarre VIDE.

@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { Card, CardLabel, EmptyState, CARD_THEMES, SkeletonChart } from "./ui";
 import FicheFinanciere from "./FicheFinanciere";
+import FilActualite from "./FilActualite";
 import AnalyseValeur from "./AnalyseValeur";
 import ComparaisonPairs from "./ComparaisonPairs";
 import ThermometreMarche from "./ThermometreMarche";
@@ -166,6 +167,9 @@ export default function Marche({ watchlist, setWatchlist, openRequest, positions
   const [ficheFinanciere, setFicheFinanciere] = useState(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState("");
+  // Titre dont la fiche entreprise a été lue (avec succès ou non) : le fil
+  // d'actualité attend de savoir si c'est un fonds avant de s'afficher.
+  const [profilLuPour, setProfilLuPour] = useState(null);
 
   const [range, setRange] = useState("1y");
   const [series, setSeries] = useState([]);
@@ -231,6 +235,7 @@ export default function Marche({ watchlist, setWatchlist, openRequest, positions
       setProfileError(err.message || "Fiche entreprise indisponible.");
     } finally {
       setProfileLoading(false);
+      setProfilLuPour(sym);
     }
   }, []);
 
@@ -690,6 +695,15 @@ export default function Marche({ watchlist, setWatchlist, openRequest, positions
               publiés et consensus d'analystes. Chargés à part de la fiche
               entreprise, qui vient d'un endpoint distinct. */}
           <FicheFinanciere symbole={symbol} devise={profile?.currency} onFiche={setFicheFinanciere} />
+
+          {/* Fil d'actualité : les annonces passées de la société, datées et
+              gardées d'une visite à l'autre. Rien pour un fonds : il ne
+              dépose pas de communiqués. Monté une fois la fiche entreprise
+              lue — sinon la carte apparaissait le temps du chargement sous
+              un ETF, puis disparaissait, et l'onglet sautait. « Actualiser »
+              ne la démonte pas (elle resterait refermée), et une fiche en
+              échec ne la masque pas : le fil ne dépend pas de Yahoo. */}
+          {profilLuPour === symbol && !isFund && <FilActualite symbole={symbol} nom={profile?.name} />}
 
           {/* Les mêmes ratios, replacés parmi les concurrents de l'industrie.
               Rien pour un fonds : il n'a pas d'industrie. */}

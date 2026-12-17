@@ -1,21 +1,16 @@
 import { useState, useMemo } from "react";
 import { FileText, AlertTriangle, ExternalLink, Loader2, Trash2 } from "lucide-react";
 import { Card, CardLabel, CARD_THEMES } from "./ui";
-import { resumerPublication, estCommuniqueDepose } from "../lib/api";
-import { usePersistentState } from "../lib/storage";
 import { useToast } from "../lib/ToastContext";
 import LecturePublication from "./LecturePublication";
-import { todayIso } from "../lib/finance";
 import { tenueDesGuidances } from "../../shared/resumePublication.js";
+import { useResumePublication, lienResumable as resumable } from "../lib/useResumePublication";
 import {
-  enregistrerPublication,
   publicationsDe,
-  guidancePrecedente,
   historiqueGuidances,
   libelleEvolution,
   tonEvolution,
   retirerPublication,
-  clePublication,
 } from "../lib/publications";
 
 /**
@@ -34,7 +29,7 @@ import {
  */
 export default function ResumePublications({ ticker, nom, lienDocument = null }) {
   const { showToast } = useToast();
-  const [publications, setPublications] = usePersistentState("publicationsResumees", []);
+  const { publications, setPublications, resumer } = useResumePublication(ticker, nom);
   const [texte, setTexte] = useState("");
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState("");
@@ -44,8 +39,7 @@ export default function ResumePublications({ ticker, nom, lienDocument = null })
   // un communiqué déposé (DILA) ou un dépôt SEC. Le lien d'agenda d'une
   // société (catalogue de référence) mène à une page web qu'il refuse — le
   // bouton échouait à chaque fois.
-  const lienResumable =
-    estCommuniqueDepose(lienDocument) || /^https:\/\/(?:www\.)?sec\.gov\//.test(lienDocument || "") ? lienDocument : null;
+  const lienResumable = resumable(lienDocument);
 
   const fil = useMemo(() => publicationsDe(publications, ticker), [publications, ticker]);
   const tenue = useMemo(
@@ -57,38 +51,19 @@ export default function ResumePublications({ ticker, nom, lienDocument = null })
     setEnCours(true);
     setErreur("");
     try {
-      const corps = depuisLien
-        ? { symbole: ticker, url: lienResumable }
-        : { symbole: ticker, texte: texte.trim() };
-      if (!depuisLien && !corps.texte) {
+      if (!depuisLien && !texte.trim()) {
         setErreur("Colle le texte du communiqué.");
         return;
       }
 
-      const precedente = guidancePrecedente(publications, ticker, todayIso());
-      const r = await resumerPublication({
-        ...corps,
-        guidancePrecedente: precedente,
-        // Le serveur juge la crédibilité de la société sur ce décompte.
-        tenue: tenue.total > 0 ? { tenues: tenue.tenues, total: tenue.total } : null,
-      });
-
-      if (!r.disponible) {
+      const r = await resumer(depuisLien ? { url: lienResumable } : { texte: texte.trim() });
+      if (!r.ok) {
         setErreur(
           `${r.motif} Le texte reste consultable${r.lien ? " via le lien ci-dessous" : ""}.`
         );
         return;
       }
 
-      setPublications((liste) =>
-        enregistrerPublication(liste, {
-          ticker,
-          nom,
-          date: todayIso(),
-          cle: clePublication(ticker, r.lien || (corps.texte || "").slice(0, 160)),
-          ...r,
-        })
-      );
       setTexte("");
       setOuvert(false);
       showToast({ message: "Publication résumée et ajoutée au fil." });
