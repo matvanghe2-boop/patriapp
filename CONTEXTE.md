@@ -43,15 +43,25 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
-- En production ; dernier travail le 2026-10-24 : calendrier des valeurs françaises (communiqués déposés,
-  info-financiere.gouv.fr), résumé de publication, dates de dividende, panne Yahoo signalée et jamais mise en cache.
+- En production. Dernier travail (2026-12-17) : **fil d'actualité par action** dans Marché — carte repliable sous
+  la fiche financière (pas pour les fonds), frise datée par mois des communiqués déposés et événements passés du
+  calendrier, hauteur bornée une fois dépliée. Mémoire `filActualite` (ajout seulement) alimentée par la fiche ET
+  par chaque synchro du calendrier. Résumés de `publicationsResumees` rattachés par lien, sinon bouton « Résumer »
+  (jamais automatique) ; logique partagée avec le calendrier dans `src/lib/useResumePublication.js`.
+- Sauvegarde : `publicationsResumees`, `calendrierDatesManuelles` et `filActualite` sont désormais exportés et
+  effacés par « Réinitialiser ». `clesSauvegarde.test.js` refuse toute clé de `usePersistentState` qui ne serait
+  ni dans `STORAGE_KEYS` ni dans `CLES_HORS_SAUVEGARDE` (avec sa raison).
+- Avant : calendrier des valeurs françaises (info-financiere.gouv.fr), résumé de publication, dates de dividende.
 
 ## Tâche en cours
 
 Aucune. Avant de modifier du code, écrire ici l'objectif, des lignes « Fini quand : … » vérifiables et, au fil du travail, les impasses (pistes essayées qui ont échoué).
 
 ## Prochaines étapes / idées en attente
-- Points ouverts : §11 de `HORIZON_SPEC.md`. Aucune autre demande en cours.
+- Vérifier le fil sur une vraie valeur en production (VusionGroup) : en local, `/api` ne répond pas.
+- Idées du fil, non demandées : filtre par type d'annonce, marque « guidance relevée/abaissée » sur la frise, fil
+  global de toutes les lignes, pastille « nouvelle annonce depuis ta dernière visite ».
+- Points ouverts : §11 de `HORIZON_SPEC.md`.
 
 ## Pièges connus
 - **`VERCEL_URL` ne suffit pas** comme origine autorisée (c'est l'URL du déploiement, pas le domaine) : utiliser
@@ -62,4 +72,11 @@ Aucune. Avant de modifier du code, écrire ici l'objectif, des lignes « Fini qu
 - Le dossier `Desktop\Projet App\Patrimoine sauvegarde` est une sauvegarde, pas ce projet.
 - **Ajouter ou supprimer un fichier suivi par git sans `npm run structure` casse la CI** (étape « Vérifier que
   structure.txt est à jour ») : arrivé au moins trois fois, la dernière le 2026-12-16. La vérification de fin de tour
-  le contrôle désormais, mais seulement pour les fichiers déjà ajoutés à git (le générateur lit `git ls-files`).
+  le contrôle désormais, y compris pour les fichiers pas encore suivis (constaté le 2026-12-17) : il faut alors
+  régénérer `structure.txt` ET l'indexer (`git add structure.txt`), le contrôle comparant à l'index.
+- **En local, `/api` n'est pas servi** : Vite renvoie le SOURCE de `api/market.js` (« Unexpected token '/' … is not
+  valid JSON »). La prod refuse les origines étrangères ; relayer la prod sans en-tête Origin a été bloqué par le mode
+  auto (2026-12-17). Pour voir une carte de marché en local : données de test dans le `localStorage`.
+- **Mémoire synchronisée = dernier écrivain gagne.** `filActualite` s'accumule par appareil ; deux appareils ne
+  fusionnent pas leurs archives, celui qui écrit en dernier l'emporte. Ne pas l'écrire avec `setAuto` : il garde un
+  horodatage ancien et perd toujours face au cloud, l'archive n'y grandirait jamais.
