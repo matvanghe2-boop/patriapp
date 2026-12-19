@@ -6,7 +6,6 @@ partie du dépôt, et elle est identique sur toutes les machines.
 La description commentée de l'arborescence se trouve dans README.md.
 
 .claude/launch.json
-.claude/settings.json
 .claude/verify.json
 .env.example
 .gitattributes
@@ -16,7 +15,6 @@ La description commentée de l'arborescence se trouve dans README.md.
 .prettierignore
 .prettierrc.json
 .vercelignore
-CLAUDE.md
 CONTEXTE.md
 HORIZON_SPEC.md
 README.md
