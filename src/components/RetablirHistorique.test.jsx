@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import RetablirHistorique from "./RetablirHistorique";
 import { ToastProvider } from "../lib/ToastContext";
 
@@ -29,7 +29,7 @@ describe("rétablir l'historique depuis une sauvegarde", () => {
     const valider = await screen.findByRole("button", { name: "Rétablir ces relevés" });
     expect(etat()).toBe("[700,1005]");
     fireEvent.click(valider);
-    expect(etat()).toBe("[1000,1005]");
+    await waitFor(() => expect(etat()).toBe("[1000,1005]"));
     fireEvent.click(screen.getByRole("button", { name: /annuler/i }));
     expect(etat()).toBe("[700,1005]");
   });
@@ -38,6 +38,13 @@ describe("rétablir l'historique depuis une sauvegarde", () => {
     render(<Ecran depart={ABIME} />);
     choisir(fichier({ autre: 1 }));
     expect(await screen.findByText(/pas une sauvegarde Patrium/)).toBeInTheDocument();
+    expect(etat()).toBe("[700,1005]");
+  });
+
+  it("refuse la sauvegarde d'un autre portefeuille", async () => {
+    render(<Ecran depart={ABIME} />);
+    choisir(fichier({ bourseHistory: ABIME.map((p) => ({ ...p, valeur: 60 })) }));
+    expect(await screen.findByText(/ne correspond pas à ton portefeuille/)).toBeInTheDocument();
     expect(etat()).toBe("[700,1005]");
   });
 

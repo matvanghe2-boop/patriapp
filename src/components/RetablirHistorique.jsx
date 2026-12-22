@@ -1,15 +1,18 @@
 import { useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { eur, formatDateShort } from "../lib/finance";
-import { retablirReleves } from "../lib/rattrapage";
+import { memePortefeuille, retablirReleves } from "../lib/rattrapage";
+import { garderCopie } from "../lib/sauvegardeAuto";
+import { exportAllData, estBacASable } from "../lib/storage";
+import { STORAGE_KEYS } from "../lib/PatrimoineContext";
 import { useToast } from "../lib/ToastContext";
 
 /**
  * Revenir sur un recalcul de l'historique, depuis le fichier d'une sauvegarde.
  *
  * Restaurer la sauvegarde entière ferait perdre tout ce qui a été saisi depuis.
- * Ici, seuls les relevés RECALCULÉS reprennent leur valeur d'origine. Absent
- * tant qu'aucun relevé n'a été recalculé.
+ * Ici, seule la courbe de performance est comparée, et seuls les relevés qui
+ * diffèrent sont repris. Absent tant qu'aucun relevé n'a été recalculé.
  */
 export default function RetablirHistorique({ bourseHistory, setBourseHistory }) {
   const fichier = useRef(null);
@@ -35,13 +38,18 @@ export default function RetablirHistorique({ bourseHistory, setBourseHistory }) 
       setErreur("Ce fichier n'est pas une sauvegarde Patrium, ou elle ne contient pas d'historique de performance.");
       return;
     }
+    if (!memePortefeuille(bourseHistory, sauvegarde)) {
+      setErreur(`« ${f.name} » ne correspond pas à ton portefeuille : ses valeurs sont trop différentes des tiennes. Choisis une autre sauvegarde.`);
+      return;
+    }
     const r = retablirReleves(bourseHistory, sauvegarde);
     if (r.retablis.length === 0) setErreur("Rien à rétablir : tes relevés sont déjà ceux de cette sauvegarde.");
-    else setApercu({ ...r, sauvegarde });
+    else setApercu({ ...r, sauvegarde, nom: f.name });
   };
 
-  const valider = () => {
+  const valider = async () => {
     const avant = bourseHistory;
+    if (!estBacASable()) await garderCopie("avant de rétablir l'historique", exportAllData(STORAGE_KEYS));
     setBourseHistory((h) => retablirReleves(h, apercu.sauvegarde).historique);
     showToast({
       message: `${apercu.retablis.length} relevé(s) rétabli(s) depuis ta sauvegarde.`,
@@ -63,7 +71,7 @@ export default function RetablirHistorique({ bourseHistory, setBourseHistory }) 
       {!apercu ? (
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <p className="text-micro text-slate-400 max-w-md">
-            Un recalcul a faussé ta courbe ? Choisis une sauvegarde faite avant : seuls les relevés recalculés
+            Un recalcul a faussé ta courbe ? Choisis une sauvegarde faite avant : les relevés qui en diffèrent
             reprennent leur valeur d&apos;origine. Tes ordres et tes positions ne changent pas.
           </p>
           <button
@@ -77,8 +85,8 @@ export default function RetablirHistorique({ bourseHistory, setBourseHistory }) 
       ) : (
         <>
           <p className="text-micro text-slate-300">
-            <span className="font-medium text-emerald-300">{apercu.retablis.length} relevé(s)</span> reprendraient leur valeur
-            d&apos;origine. Rien n&apos;est encore enregistré.
+            <span className="font-medium text-emerald-300">{apercu.retablis.length} relevé(s)</span> reprendraient la valeur
+            qu&apos;ils ont dans « {apercu.nom} ». Rien n&apos;est encore enregistré.
             {apercu.sansOrigine.length > 0 &&
               ` ${apercu.sansOrigine.length} relevé(s) recalculé(s) manquent dans cette sauvegarde (à partir du ${formatDateShort(
                 apercu.sansOrigine[0]

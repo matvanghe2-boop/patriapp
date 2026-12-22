@@ -348,25 +348,44 @@ export function debutRecalculable(bourse) {
 }
 
 /**
- * Rend aux relevés RECALCULÉS la valeur qu'ils avaient dans une sauvegarde.
+ * La sauvegarde parle-t-elle du même portefeuille ? Sur les jours communs, la
+ * plupart des valeurs doivent être du même ordre. Un fichier d'essai, au nom
+ * presque identique, a creusé un trou de cinq jours dans une vraie courbe.
+ */
+export function memePortefeuille(historique = [], sauvegarde = []) {
+  const actuel = new Map((historique || []).map((p) => [p?.date, Number(p?.valeur)]));
+  const communs = (sauvegarde || []).filter((p) => p?.valeur > 0 && actuel.get(p.date) > 0);
+  const proches = communs.filter((p) => {
+    const rapport = actuel.get(p.date) / p.valeur;
+    return rapport > 0.5 && rapport < 2;
+  });
+  return proches.length * 2 >= communs.length;
+}
+
+/**
+ * Rend aux relevés la valeur qu'ils avaient dans une sauvegarde.
  *
- * Rien d'autre ne bouge : ni les relevés pris normalement, ni les jours que la
- * sauvegarde ne connaît pas. Ces derniers sont comptés (`sansOrigine`) pour
- * être annoncés : eux gardent leur valeur recalculée.
+ * Tous ceux qui en diffèrent, recalculés ou non : un relevé abîmé autrement
+ * ne porte aucune marque. Seule exception, le jour même de la sauvegarde : elle
+ * a pu être faite en pleine séance, et le relevé a suivi le cours ensuite.
+ *
+ * Les jours que la sauvegarde ne connaît pas ne bougent pas. Parmi eux, les
+ * relevés recalculés sont comptés (`sansOrigine`) pour être annoncés.
  *
  * @returns {{historique: object[], retablis: {date, avant, apres}[], sansOrigine: string[]}}
  */
 export function retablirReleves(historique = [], sauvegarde = []) {
   const origine = new Map((sauvegarde || []).filter((p) => p?.date && Number.isFinite(p.valeur)).map((p) => [p.date, p]));
+  const jourSauvegarde = [...origine.keys()].sort().at(-1) ?? "";
   const retablis = [];
   const sansOrigine = [];
   const suivant = (historique || []).map((point) => {
-    if (!point?.recalcule) return point;
-    const ancien = origine.get(point.date);
+    const ancien = origine.get(point?.date);
     if (!ancien) {
-      sansOrigine.push(point.date);
+      if (point?.recalcule) sansOrigine.push(point.date);
       return point;
     }
+    if (!point.recalcule && point.date >= jourSauvegarde) return point;
     if (ancien.valeur === point.valeur && ancien.capital === point.capital) return point;
     retablis.push({ date: point.date, avant: point.valeur, apres: ancien.valeur });
     return ancien;

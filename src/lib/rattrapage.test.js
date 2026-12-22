@@ -10,6 +10,7 @@ import {
   recalculerReleves,
   appliquerRecalcul,
   retablirReleves,
+  memePortefeuille,
   tickersDeLaPeriode,
 } from "./rattrapage";
 
@@ -326,17 +327,32 @@ describe("recalcul d'un portefeuille qui a vendu des lignes", () => {
     expect(r.map((c) => c.date)).toEqual(["2026-03-20"]);
   });
 
-  it("une sauvegarde rend leur valeur aux seuls relevés recalculés", () => {
+  it("une sauvegarde rend leur valeur aux relevés abîmés, et à eux seuls", () => {
     const saisi = { date: "2026-03-23", valeur: 1010, capital: 1000 };
     const abime = [
       ...appliquerRecalcul(historique, [{ date: "2026-03-02", entree: { ...historique[0], valeur: 500, capital: 900, recalcule: true } }]),
       saisi,
       { date: "2026-03-24", valeur: 1020, capital: 1000, recalcule: true },
     ];
-    // La sauvegarde diffère aussi sur un jour NON recalculé : il ne bouge pas.
+    // La sauvegarde diffère aussi le jour où elle a été faite, en pleine
+    // séance : ce relevé-là, non recalculé, est plus juste qu'elle.
     const r = retablirReleves(abime, [historique[0], { ...historique[1], valeur: 1 }]);
     expect(r.historique).toEqual([historique[0], historique[1], saisi, abime[3]]);
     expect(r.retablis).toEqual([{ date: "2026-03-02", avant: 500, apres: 1000 }]);
     expect(r.sansOrigine).toEqual(["2026-03-24"]);
+  });
+
+  it("répare aussi un relevé abîmé sans la marque du recalcul", () => {
+    const sauvegarde = [...historique, { date: "2026-03-23", valeur: 1010, capital: 1000 }];
+    const troue = [{ ...historique[0], valeur: 65 }, ...sauvegarde.slice(1)];
+    expect(retablirReleves(troue, sauvegarde).historique).toEqual(sauvegarde);
+  });
+
+  it("reconnaît une sauvegarde qui n'est pas du même portefeuille", () => {
+    const essai = historique.map((h) => ({ ...h, valeur: 60 }));
+    expect(memePortefeuille(historique, essai)).toBe(false);
+    // Un trou dans la courbe actuelle ne rend pas la bonne sauvegarde suspecte.
+    const jours = ["02", "03", "04", "05", "06"].map((j) => ({ date: `2026-03-${j}`, valeur: 1000 }));
+    expect(memePortefeuille([{ ...jours[0], valeur: 60 }, ...jours.slice(1)], jours)).toBe(true);
   });
 });

@@ -577,7 +577,9 @@ export default function App() {
   useEffect(() => {
     let annule = false;
     const minuteur = setTimeout(async () => {
-      if (estBacASable()) return;
+      // En développement, le fichier porterait des données d'essai sous le nom
+      // d'une vraie sauvegarde : l'une d'elles a déjà été restaurée par erreur.
+      if (estBacASable() || import.meta.env.DEV) return;
       const { issue, nom } = await sauvegardeDeLaSemaine(() => exportAllData(STORAGE_KEYS));
       if (issue === "dossier" || issue === "telechargement") markBackupDone();
       if (annule) return;
