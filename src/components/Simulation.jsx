@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState, lazy, Suspense } from "react";
+import { useMemo, useState, lazy, Suspense } from "react";
 import { useSousOnglet } from "../lib/useHashRoute";
 import OngletsGlissants from "./OngletsGlissants";
 import { Calculator, RotateCcw, TrendingDown, Target, Zap, ChevronDown, ChevronUp, Save, GitCompare, Trash2, Landmark, Rocket, Scale } from "lucide-react";
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceArea } from "recharts";
 import { Card, CardLabel, SliderField, CustomTooltip, PageGlow, CARD_THEMES, SkeletonCard, SkeletonChart } from "./ui";
-import { projectCompound, eur, pct, compact, solveMonthlyForTarget, generateVolatileReturns, uid, todayIso, pctPlain } from "../lib/finance";
+import { projectCompound, eur, compact, solveMonthlyForTarget, generateVolatileReturns, uid, todayIso, pctPlain } from "../lib/finance";
 import Immobilier from "./Immobilier";
 import ComparateurScenarios from "./ComparateurScenarios";
 import Decumulation from "./Decumulation";
+import ResultatProjection from "./ResultatProjection";
 import ComparateurRattachement from "./ComparateurRattachement";
 
 // Chargé à la demande : « Projet » embarque le moteur Horizon et son propre
@@ -15,33 +16,6 @@ import ComparateurRattachement from "./ComparateurRattachement";
 // statique, ce poids s'ajoutait au chunk de Simulation et retardait l'affichage
 // des sous-onglets à l'ouverture.
 const Projet = lazy(() => import("./Projet"));
-
-// La boule de neige (canvas + sa feuille de style) est un fragment à part,
-// téléchargé seulement quand sa carte approche de l'écran (voir AProximite).
-const BouleDeNeige = lazy(() => import("./BouleDeNeige"));
-
-/**
- * Ne monte ses enfants que lorsqu'ils approchent de l'écran. Tant qu'on ne
- * fait pas défiler jusque-là, le fragment chargé à la demande n'est même pas
- * téléchargé. Sans IntersectionObserver, il est monté tout de suite.
- */
-function AProximite({ children, hauteur = 320 }) {
-  const repere = useRef(null);
-  const [proche, setProche] = useState(() => typeof IntersectionObserver === "undefined");
-  useEffect(() => {
-    const el = repere.current;
-    if (proche || !el) return undefined;
-    const observateur = new IntersectionObserver(
-      ([entree]) => {
-        if (entree.isIntersecting) setProche(true);
-      },
-      { rootMargin: "500px 0px" }
-    );
-    observateur.observe(el);
-    return () => observateur.disconnect();
-  }, [proche]);
-  return proche ? children : <div ref={repere} style={{ minHeight: hauteur }} aria-hidden="true" />;
-}
 
 /**
  * Onglet « Simulation ».
@@ -173,7 +147,6 @@ export default function Simulation({
 
   const final = combined[combined.length - 1];
   const totalInterets = final.total - final.versed;
-  const gainPct = final.versed > 0 ? (totalInterets / final.versed) * 100 : 0;
   const showBand = sim.years >= 6;
   const isCustom = sim.livrets.capital != null || sim.livrets.rate != null || sim.bourse.capital != null;
 
@@ -396,31 +369,7 @@ export default function Simulation({
       </div>
 
       {/* ─── Résumé ───────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card accent={CARD_THEMES.amber}>
-          <CardLabel>Valeur finale (patrimoine)</CardLabel>
-          <div className="font-display text-xl text-slate-100 ghost-blur">{eur(final.total)}</div>
-          {showInflation && (
-            <div className="text-xs text-slate-400 mt-1 ghost-blur">
-              Pouvoir d'achat réel : {eur(Math.round(final.total / Math.pow(1 + inflationRate / 100, sim.years)))}
-              <span className="text-micro text-slate-500 ml-1">(inflation {pctPlain(inflationRate, 1)})</span>
-            </div>
-          )}
-        </Card>
-        <Card accent={CARD_THEMES.amber}>
-          <CardLabel>Total versé</CardLabel>
-          <div className="font-display text-xl text-slate-100 ghost-blur">{eur(final.versed)}</div>
-        </Card>
-        <Card accent={CARD_THEMES.amber}>
-          <CardLabel>Intérêts générés</CardLabel>
-          <div className={`font-display text-xl ghost-blur ${totalInterets >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-            {eur(totalInterets)}
-          </div>
-          <div className={`text-xs mt-1 ${totalInterets >= 0 ? "text-emerald-400/80" : "text-rose-400/80"}`}>
-            {pct(gainPct)} du capital versé
-          </div>
-        </Card>
-      </div>
+      <ResultatProjection serie={combined} inflation={showInflation ? inflationRate : null} />
 
       {/* ─── Simulation inverse ──────────────────────────────────────────────── */}
       <Card accent={CARD_THEMES.amber}>
@@ -549,14 +498,6 @@ export default function Simulation({
           {showInflation && " — La ligne violette montre le pouvoir d'achat réel, corrigé de l'inflation."}
         </p>
       </Card>
-      {/* ─── Boule de neige ──────────────────────────────────────────────────── */}
-      {/* La même projection, racontée autrement : ce que les intérêts
-          ajoutent aux versements, année après année. */}
-      <AProximite>
-        <Suspense fallback={<SkeletonChart height={300} />}>
-          <BouleDeNeige serie={combined} />
-        </Suspense>
-      </AProximite>
 
       {/* ─── Scénarios sauvegardés ────────────────────────────────────────────── */}
       {simScenarios.length > 0 && (

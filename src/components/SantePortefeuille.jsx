@@ -7,6 +7,8 @@ import { santePortefeuille, expositionGeographique, expositionParZone } from "..
 import { pctPlain, valeurPosition } from "../lib/finance";
 import { compositionDe } from "../lib/compositionEtf";
 import { estPaysAgrege } from "../lib/exposition";
+import Volume from "./volume/Volume";
+import { volumePossible } from "./volume/support";
 
 /**
  * Santé du portefeuille et exposition géographique — onglet PEA & Bourse.
@@ -49,18 +51,25 @@ const dateLongue = (iso) =>
 
 const COULEUR_BLOC = "#64748b";
 
-/** Une ligne de la carte : libellé, barre, part. */
-function BarreGeo({ nom, part, couleur }) {
+/** Une décimale sous 1 % : une zone réelle mais petite ne doit pas s'afficher « 0 % », comme si elle n'existait pas. */
+const partEnClair = (part) => pctPlain(part, part > 0 && part < 1 ? 1 : 0);
+
+/** Une ligne de la carte : libellé, barre, part. Avec `onClick`, un bouton qui tourne le globe. */
+function BarreGeo({ nom, part, couleur, onClick, choisie }) {
+  const Ligne = onClick ? "button" : "div";
   return (
-    <div className="grid grid-cols-[8.5rem_1fr_2.6rem] gap-2 items-center">
+    <Ligne
+      {...(onClick ? { type: "button", onClick, "aria-pressed": choisie } : {})}
+      className={`grid grid-cols-[8.5rem_1fr_2.6rem] gap-2 items-center ${
+        onClick ? `w-full text-left rounded-lg px-2 py-2 transition-colors ${choisie ? "bg-slate-800/70" : "hover:bg-slate-800/40"}` : ""
+      }`}
+    >
       <span className="text-micro text-slate-400 leading-tight">{nom}</span>
       <span className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
         <span className="block h-full rounded-full" style={{ width: `${part}%`, background: couleur }} />
       </span>
-      {/* Une décimale sous 1 % : une zone réelle mais petite ne doit pas
-          s'afficher « 0 % », comme si elle n'existait pas. */}
-      <span className="text-micro font-data tabular-nums text-slate-400 text-right">{pctPlain(part, part > 0 && part < 1 ? 1 : 0)}</span>
-    </div>
+      <span className="text-micro font-data tabular-nums text-slate-400 text-right">{partEnClair(part)}</span>
+    </Ligne>
   );
 }
 
@@ -244,7 +253,14 @@ export default function SantePortefeuille({ positions = [], secteursManuels = {}
  * part, en gris, après les zones : mêlés à elles, ils passeraient pour une
  * région de plus.
  */
-function ExpositionParZone({ expo }) {
+export function ExpositionParZone({ expo }) {
+  const [touchee, setTouchee] = useState(null);
+  const tournable = volumePossible();
+  const zones = useMemo(
+    () => expo.zones.map((z, i) => ({ ...z, texte: partEnClair(z.part), couleur: COULEURS_PAYS[i % COULEURS_PAYS.length] })),
+    [expo.zones]
+  );
+  const choisie = zones.some((z) => z.nom === touchee) ? touchee : zones[0]?.nom;
   if (expo.zones.length === 0 && expo.blocs.length === 0) {
     return (
       <p className="text-micro text-slate-500 mt-1">
@@ -255,10 +271,22 @@ function ExpositionParZone({ expo }) {
   }
   return (
     <>
-      <div className="flex flex-col gap-1.5 mt-2">
-        {expo.zones.map((z, i) => (
-          <BarreGeo key={z.nom} nom={z.nom} part={z.part} couleur={COULEURS_PAYS[i % COULEURS_PAYS.length]} />
-        ))}
+      <div className="volume-duo volume-duo-globe mt-2">
+        {zones.length > 0 && (
+          <Volume
+            scene="globe"
+            donnees={{ zones, choisie }}
+            libelle={`Globe terrestre : une colonne par zone, la plus haute est ${zones.reduce((a, b) => (b.part > a.part ? b : a)).nom}`}
+          />
+        )}
+        <div className={`flex flex-col ${tournable ? "gap-0.5" : "gap-1.5"}`}>
+          {zones.map((z) => (
+            <BarreGeo
+              key={z.nom} nom={z.nom} part={z.part} couleur={z.couleur}
+              {...(tournable ? { onClick: () => setTouchee(z.nom), choisie: choisie === z.nom } : {})}
+            />
+          ))}
+        </div>
       </div>
       {expo.blocs.length > 0 && (
         <>

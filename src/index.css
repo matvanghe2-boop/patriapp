@@ -2974,6 +2974,8 @@ input[type="checkbox"] {
 .ghost-mode .ghost-blur {
   position: relative;
   color: transparent !important;
+  /* Une ombre garde sa couleur : le montant resterait lisible en creux. */
+  text-shadow: none !important;
   user-select: none;
   display: inline-block;
   min-width: 4.5ch;

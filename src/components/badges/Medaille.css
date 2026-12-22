@@ -245,3 +245,9 @@
     animation: none;
   }
 }
+
+/* La médaille frappée est posée dessus : la plate s'efface et se tait. */
+.medaille[data-frappee] > :not(.volume) { visibility: hidden; }
+.medaille[data-frappee] > :not(.volume),
+.medaille[data-frappee] > :not(.volume) * ,
+.medaille[data-frappee] .medaille-avant::before { animation: none !important; }

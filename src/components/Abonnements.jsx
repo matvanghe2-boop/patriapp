@@ -12,7 +12,9 @@ import MenuActions from "./MenuActions";
 import RapprochementsAbonnements from "./RapprochementsAbonnements";
 import AbonnementsDetectes from "./AbonnementsDetectes";
 import CalendrierPrelevements from "./CalendrierPrelevements";
-import { uid, todayIso, lireNombre, pctPlain } from "../lib/finance";
+import { uid, todayIso, lireNombre, pctPlain, eur } from "../lib/finance";
+import { planetesDuMois, dejaPreleve } from "../lib/volume";
+import Volume from "./volume/Volume";
 import { recurrences } from "../lib/analyseCompte";
 import { usePersistentState } from "../lib/storage";
 import { useToast } from "../lib/ToastContext";
@@ -607,6 +609,8 @@ function ListeAbonnements({ subs, setSubs, verifications, avecReleve, tauxPct })
 
 // ─── Bandeau d'en-tête ───────────────────────────────────────────────────────
 
+const COULEURS_PLANETES = ["#f87171", "#34d399", "#a78bfa", "#60a5fa", "#fbbf24", "#f472b6", "#22d3ee", "#a3e635"];
+
 function BandeauCharges({ subs, revenusMensuels, tauxPct, contratsATraiter }) {
   const aujourdhui = todayIso();
   const t = useMemo(() => totaux(subs), [subs]);
@@ -622,39 +626,85 @@ function BandeauCharges({ subs, revenusMensuels, tauxPct, contratsATraiter }) {
   const part = revenusMensuels > 0 ? (t.mensuel / revenusMensuels) * 100 : null;
   const jProchain = prochain ? joursEntre(aujourdhui, prochain.date) : null;
 
+  // Le mois en orbite : une planète par abonnement, prélevée quand elle passe
+  // le rayon de lumière. Le jour avance seul ; le curseur l'impose.
+  const idJour = useId();
+  const mois = useMemo(() => planetesDuMois(subs, aujourdhui), [subs, aujourdhui]);
+  const astres = useMemo(
+    () =>
+      mois.planetes.map((p, i) => ({
+        id: p.id, nom: p.nom, mensuel: p.mensuel, jour: p.jour, couleur: COULEURS_PLANETES[i % COULEURS_PLANETES.length],
+        texte: `${eur(p.montant, 2)}${p.periode ? ` / ${p.periode}` : ""}`,
+      })),
+    [mois]
+  );
+  const [jour, setJour] = useState(() => Number(aujourdhui.slice(8, 10)));
+  const [impose, setImpose] = useState({ jour, geste: 0 });
+  const choisirJour = (n) => {
+    setJour(n);
+    setImpose((i) => ({ jour: n, geste: i.geste + 1 }));
+  };
+
   return (
     <Card role="vedette" accent={CARD_THEMES.cyan}>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="text-xs text-slate-400">Charges fixes</div>
-          <div className="flex items-baseline gap-2 mt-1">
-            <Montant valeur={t.mensuel} decimales={2} rouleaux className="font-display text-vedette text-slate-50" />
-            <span className="text-sm text-slate-500">/ mois</span>
+      <div className={astres.length > 0 ? "volume-duo volume-duo-planetes" : ""}>
+        <div className="volume-chiffres">
+          <div>
+            <div className="text-xs text-slate-400">Charges fixes</div>
+            <div className="flex items-baseline gap-2 mt-1">
+              <Montant valeur={t.mensuel} decimales={2} rouleaux className="font-display text-vedette text-slate-50" />
+              <span className="text-sm text-slate-500">/ mois</span>
+            </div>
+            <p className="text-xs text-slate-400 mt-1">
+              <Montant valeur={t.annuel} decimales={0} /> par an · {t.nombre} abonnement{t.nombre > 1 ? "s" : ""} payant
+              {t.nombre > 1 ? "s" : ""}
+              {part != null && <> · {pctPlain(part, 1)} de tes revenus</>}
+            </p>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
-            <Montant valeur={t.annuel} decimales={0} /> par an · {t.nombre} abonnement{t.nombre > 1 ? "s" : ""} payant
-            {t.nombre > 1 ? "s" : ""}
-            {part != null && <> · {pctPlain(part, 1)} de tes revenus</>}
-          </p>
+          <div className="flex flex-wrap items-start gap-1.5 empty:hidden">
+            {prochain && (
+              <PastilleEtat etat={jProchain <= 3 ? "attention" : "neutre"}>
+                Prochain : {prochain.s.label} ·{" "}
+                {jProchain === 0 ? "aujourd'hui" : jProchain === 1 ? "demain" : dateCourte(prochain.date)}
+              </PastilleEtat>
+            )}
+            {t.essais.length > 0 && (
+              <PastilleEtat etat="attention">
+                {t.essais.length} essai{t.essais.length > 1 ? "s" : ""} gratuit{t.essais.length > 1 ? "s" : ""} en cours
+              </PastilleEtat>
+            )}
+            {contratsATraiter > 0 && (
+              <PastilleEtat etat="critique">
+                {contratsATraiter} contrat{contratsATraiter > 1 ? "s" : ""} à traiter
+              </PastilleEtat>
+            )}
+          </div>
+          {astres.length > 0 && (
+            <div className="volume-curseur">
+              <label htmlFor={idJour} className="text-xs text-slate-400">
+                <span className="sr-only">Jour du mois — </span>Prélevé au {jour}
+              </label>
+              <Montant valeur={dejaPreleve(mois.prelevements, jour)} decimales={2} className="block font-display text-xl text-slate-100" />
+              <input
+                id={idJour} type="range" min={1} max={mois.nbJours} step={1} value={jour}
+                onChange={(e) => choisirJour(Number(e.target.value))} className="w-full mt-1.5"
+              />
+              {mois.autres > 0 && (
+                <p className="text-micro text-slate-500 mt-1">
+                  {mois.autres} autre{mois.autres > 1 ? "s" : ""}, moins cher{mois.autres > 1 ? "s" : ""}, compté{mois.autres > 1 ? "s" : ""} sans planète.
+                </p>
+              )}
+            </div>
+          )}
         </div>
-        <div className="flex flex-col items-start sm:items-end gap-1.5">
-          {prochain && (
-            <PastilleEtat etat={jProchain <= 3 ? "attention" : "neutre"}>
-              Prochain : {prochain.s.label} ·{" "}
-              {jProchain === 0 ? "aujourd'hui" : jProchain === 1 ? "demain" : dateCourte(prochain.date)}
-            </PastilleEtat>
-          )}
-          {t.essais.length > 0 && (
-            <PastilleEtat etat="attention">
-              {t.essais.length} essai{t.essais.length > 1 ? "s" : ""} gratuit{t.essais.length > 1 ? "s" : ""} en cours
-            </PastilleEtat>
-          )}
-          {contratsATraiter > 0 && (
-            <PastilleEtat etat="critique">
-              {contratsATraiter} contrat{contratsATraiter > 1 ? "s" : ""} à traiter
-            </PastilleEtat>
-          )}
-        </div>
+        {astres.length > 0 && (
+          <Volume
+            scene="planetes"
+            donnees={{ planetes: astres, nbJours: mois.nbJours, impose }}
+            surJour={setJour}
+            libelle="Une planète par abonnement autour d'un soleil, plus grosse s'il coûte plus cher"
+          />
+        )}
       </div>
 
       {(t.mensuel > 0 || economies.total > 0) && (

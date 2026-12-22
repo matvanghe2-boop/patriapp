@@ -37,6 +37,7 @@ import { ProfilReel, ProfileFreshness, formatDateFr } from "./ProfilMensuelOutil
 import StagnationBadge from "./BadgeFraicheurCours";
 import AllocationTarget from "./AllocationCible";
 import PilesAllocation from "./PilesAllocation";
+import Volume from "./volume/Volume";
 import { useApparence } from "../lib/ApparenceContext";
 
 // ─── Main Dashboard ───────────────────────────────────────────────────────────
@@ -736,6 +737,8 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Card accent={CARD_THEMES.emerald}>
+            {/* Le montant est gravé dessus ; en mode discret, il porte le nom de l'appli. */}
+            {patrimoineBrut > 0 && <Volume scene="lingot" donnees={{ montant: patrimoineBrut }} className="volume-coin" />}
             <CardLabel icon={Landmark}>Patrimoine brut</CardLabel>
             <div className="font-display text-xl text-slate-100 ghost-blur">{eur(patrimoineBrut)}</div>
             {dettesTotal > 0 && <div className="text-xs text-slate-500 mt-1 ghost-blur">dont −{eur(dettesTotal)} de passifs</div>}
@@ -781,6 +784,7 @@ export default function Dashboard() {
           </Card>
 
           <Card accent={CARD_THEMES.emerald}>
+            <Volume scene="tirelire" donnees={{ epargne: epargneMensuelle }} className="volume-coin" />
             <CardLabel icon={PiggyBank}>Taux d'épargne mensuel</CardLabel>
             <div className="font-display text-xl text-slate-100 ghost-blur">{eur(epargneMensuelle)}</div>
             <div className="text-xs text-emerald-300/80 mt-1">{pct(tauxEpargne)} du revenu</div>

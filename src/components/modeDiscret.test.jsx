@@ -6,6 +6,7 @@
  * son téléphone à quelqu'un. Ce test lit chaque texte des écrans concernés et
  * signale tout montant hors d'un élément marqué.
  */
+import { readFileSync } from "node:fs";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import Projet from "./Projet";
@@ -58,6 +59,15 @@ const BOURSE = {
     { id: "w", type: "VERSEMENT", date: "2026-03-02", amount: 750, montantNet: 750 },
   ],
 };
+
+describe("mode discret : un montant marqué est vraiment caché", () => {
+  it("l'ombre du texte disparaît avec lui (étiquettes des objets 3D)", () => {
+    const css = readFileSync("src/index.css", "utf8");
+    const regle = css.match(/\.ghost-mode \.ghost-blur \{([^}]*)\}/)[1];
+    expect(regle).toMatch(/color: transparent !important/);
+    expect(regle).toMatch(/text-shadow: none !important/);
+  });
+});
 
 describe("mode discret : tout montant personnel est marqué", () => {
   it("le détecteur voit un montant oublié, et pas un montant marqué", () => {

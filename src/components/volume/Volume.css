@@ -1,0 +1,305 @@
+/* ═══════════════════ OBJETS 3D ═════════════════════════════════════════════
+ * Voir Volume.jsx. Le cadre a sa taille définitive avant que l'objet n'arrive.
+ * Tailles téléphone d'abord, celles des maquettes validées ; `sm` est la même
+ * rupture que Tailwind (640 px).
+ */
+.volume {
+  --halo: 148 163 184;
+  position: relative;
+  isolation: isolate;
+  /* Un glissé horizontal fait tourner l'objet ; vertical, il fait défiler la page. */
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.volume:active {
+  cursor: grabbing;
+}
+.volume::before {
+  content: "";
+  position: absolute;
+  inset: 8% 6% 0;
+  z-index: -1;
+  background: radial-gradient(50% 46% at 50% 62%, rgb(var(--halo) / 0.2), transparent 100%);
+}
+.volume canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Étiquettes accrochées à un point de l'objet. */
+.volume-etiquette {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+  color: rgb(var(--c-slate-100));
+  text-shadow: 0 1px 3px rgb(var(--c-slate-950) / 0.9);
+}
+.volume-etiquette b {
+  margin-left: 0.35em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.volume-etiquette b[hidden] {
+  display: none;
+}
+.volume-etiquette-pleine {
+  padding: 4px 9px;
+  border: 1px solid rgb(var(--c-slate-600));
+  border-radius: 8px;
+  background: rgb(var(--c-slate-950) / 0.86);
+  text-shadow: none;
+}
+.volume-etiquette-axe {
+  font-size: 12px;
+  color: rgb(var(--c-slate-400));
+}
+/* Sous les tubes : le nom, puis le montant. Trop serré sur téléphone, où les
+   listes sous l'objet les donnent déjà. */
+.volume-etiquette-tube {
+  display: none;
+}
+
+.volume-balance {
+  --halo: 52 211 153;
+  height: 210px;
+}
+.volume-lingot {
+  --halo: 251 191 36;
+  width: 112px;
+  height: 78px;
+}
+.volume-tirelire {
+  --halo: 251 113 133;
+  width: 112px;
+  height: 96px;
+}
+.volume-trieuse {
+  --halo: 163 230 53;
+  height: 220px;
+  margin-inline: -10px;
+}
+.volume-coffre {
+  --halo: 129 140 248;
+  height: 230px;
+  overflow: hidden;
+}
+.volume-montagne {
+  --halo: 167 139 250;
+  height: 224px;
+  margin-inline: -12px;
+  overflow: hidden;
+}
+.volume-globe {
+  --halo: 167 139 250;
+  height: 290px;
+}
+.volume-sablier {
+  --halo: 251 191 36;
+  height: 290px;
+}
+.volume-maison {
+  --halo: 251 191 36;
+  height: 250px;
+  margin-inline: -10px;
+}
+.volume-boussole {
+  --halo: 251 113 133;
+  width: 84px;
+  height: 76px;
+}
+.volume-planetes {
+  --halo: 34 211 238;
+  height: 210px;
+  margin-inline: -12px;
+}
+.volume-planetes .volume-etiquette:not(.volume-etiquette-axe) {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: rgb(var(--c-slate-950) / 0.55);
+}
+.volume-planetes .volume-etiquette b {
+  display: none;
+}
+.volume-vitrine {
+  --halo: 232 121 249;
+  height: 78px;
+  margin-inline: -10px;
+}
+.volume-grandeMedaille {
+  --halo: 232 121 249;
+  width: 240px;
+  height: 260px;
+}
+
+/* Une petite médaille occupe la place de la médaille plate ; la marge est
+   celle que la caméra laisse autour d'elle. */
+.volume.volume-medaille {
+  position: absolute;
+  inset: -7%;
+}
+.volume-medaille::before {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .volume-balance {
+    height: 250px;
+  }
+  .volume-lingot {
+    width: 150px;
+    height: 104px;
+  }
+  .volume-tirelire {
+    width: 138px;
+    height: 116px;
+  }
+  .volume-trieuse {
+    height: 340px;
+    margin-inline: 0;
+  }
+  .volume-etiquette-tube {
+    display: block;
+  }
+  .volume-trieuse .volume-etiquette-tube b {
+    display: block;
+    margin-left: 0;
+  }
+  .volume-coffre {
+    height: 100%;
+    min-height: 320px;
+  }
+  .volume-montagne {
+    height: 330px;
+    margin-inline: 0;
+  }
+  .volume-globe {
+    height: 350px;
+  }
+  .volume-sablier {
+    height: 350px;
+  }
+  .volume-maison {
+    height: 350px;
+    margin-inline: 0;
+  }
+  .volume-boussole {
+    width: 128px;
+    height: 108px;
+  }
+  .volume-planetes {
+    height: 290px;
+    margin-inline: 0;
+  }
+  .volume-planetes .volume-etiquette b:not([hidden]) {
+    display: inline;
+  }
+  .volume-vitrine {
+    height: 130px;
+    margin-inline: 0;
+  }
+}
+
+/* ── Mise en page autour des objets ── */
+
+/* Un objet dans le coin vide d'une carte : le texte coule autour, puis dessous. */
+.volume-coin {
+  float: right;
+  margin: -8px -10px 0 8px;
+}
+
+/* L'objet, et ses chiffres à droite (dessous sur téléphone). */
+.volume-duo {
+  display: grid;
+  gap: 16px;
+  align-items: center;
+}
+.volume-duo > * {
+  min-width: 0;
+}
+.volume-chiffres {
+  display: grid;
+  gap: 16px;
+}
+.volume-chiffre {
+  padding-left: 12px;
+  border-left: 3px solid var(--q, rgb(var(--c-slate-600)));
+}
+/* Le coffre va jusqu'aux bords de sa carte (p-5 = 20 px). */
+.volume-duo-coffre .volume-coffre {
+  margin: -20px -20px 0;
+}
+
+@media (min-width: 640px) {
+  .volume-duo {
+    gap: 28px;
+  }
+  .volume-duo-coffre {
+    grid-template-columns: 1.35fr 1fr;
+  }
+  .volume-duo-coffre .volume-coffre {
+    margin: -20px 0 -20px -20px;
+    height: calc(100% + 40px);
+  }
+}
+/* Sans objet, ses chiffres prennent toute la largeur, côte à côte. */
+.volume-duo > .volume-chiffres:only-child {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 640px) {
+  .volume-duo-globe {
+    grid-template-columns: 370px 1fr;
+  }
+  .volume-duo-globe > :only-child {
+    grid-column: 1 / -1;
+  }
+  .volume-duo > .volume-chiffres:only-child {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+}
+
+.volume-duo-planetes .volume-planetes {
+  margin-inline: -12px;
+}
+.volume-bloc-vitrine {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 590px;
+}
+
+@media (min-width: 640px) {
+  .volume-duo-sablier {
+    grid-template-columns: 330px 1fr;
+  }
+  .volume-duo-maison {
+    grid-template-columns: 1.35fr 1fr;
+  }
+  .volume-duo-sablier > :only-child,
+  .volume-duo-maison > :only-child {
+    grid-column: 1 / -1;
+  }
+  .volume-duo-planetes .volume-planetes {
+    margin-inline: 0;
+  }
+  .volume-bloc-vitrine {
+    flex: 1 1 420px;
+    margin-left: auto;
+  }
+}
+@media (min-width: 1024px) {
+  .volume-duo-planetes {
+    grid-template-columns: 1fr 560px;
+  }
+}

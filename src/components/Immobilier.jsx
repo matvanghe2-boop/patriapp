@@ -3,6 +3,9 @@ import { Landmark, AlertTriangle, Shield, Wallet, Gauge, HardHat } from "lucide-
 import { Card, CardLabel, SliderField, PageGlow, CARD_THEMES, AddPanel, IconTrash, EmptyState, GhostButton } from "./ui";
 import { monthlyPayment, eur, pctPlain, uid, lireNombre } from "../lib/finance";
 import { useToast } from "../lib/ToastContext";
+import { partPayee } from "../lib/volume";
+import Volume from "./volume/Volume";
+import Chiffre from "./volume/Chiffre";
 
 const DURATIONS = [15, 20, 25];
 
@@ -148,6 +151,72 @@ function TravauxTracker({ items, setItems }) {
           { key: "reel", label: "Dépensé réel (€, optionnel)", type: "number", step: "50", default: 0 },
         ]}
       />
+    </Card>
+  );
+}
+
+/**
+ * La maison se construit au rythme du crédit : l'apport pose les premières
+ * briques, chaque année remboursée en ajoute, et ce qui reste en traits bleus
+ * appartient encore à la banque.
+ */
+function MaisonDuCredit({ coutTotal, apport, emprunt, tauxPct, dureeAns }) {
+  const id = useId();
+  const [choix, setChoix] = useState(8);
+  const an = Math.min(choix, dureeAns);
+  const { part, reste } = partPayee({ coutTotal, emprunt, tauxPct, dureeAns }, an);
+  const montants = [
+    ["Coût total (prix + notaire)", coutTotal, "text-slate-100"],
+    ["Apport injecté", apport, "text-emerald-400"],
+    ["Montant à emprunter", emprunt, "text-amber-300"],
+  ];
+  return (
+    <Card accent={CARD_THEMES.rose}>
+      <div className="volume-duo volume-duo-maison">
+        <Volume
+          scene="maison"
+          donnees={{ part }}
+          libelle={`Maison en construction : ${pctPlain(part * 100, 0)} payés, le reste est dessiné en traits bleus`}
+        />
+        <div className="volume-chiffres">
+          <Chiffre couleur="#d7785a">
+            <div className="text-xs text-slate-400">La maison est à toi à</div>
+            <div className="font-display text-2xl text-slate-100">{pctPlain(part * 100, 0)}</div>
+            <div className="text-xs text-slate-400 mt-0.5">
+              {emprunt === 0
+                ? "payée comptant, sans crédit"
+                : an === 0
+                  ? "le jour de l'achat, grâce à ton apport"
+                  : `après ${an} an${an > 1 ? "s" : ""} de crédit sur ${dureeAns}`}
+            </div>
+          </Chiffre>
+          {emprunt > 0 && (
+            <>
+              <Chiffre couleur="#67e8f9">
+                <div className="text-xs text-slate-400">Reste à rembourser</div>
+                <div className="font-display text-xl text-slate-100 ghost-blur">{eur(reste)}</div>
+              </Chiffre>
+              <div className="volume-curseur">
+                <label htmlFor={id} className="flex justify-between text-xs text-slate-400 mb-1.5">
+                  Années de crédit <span className="font-data tabular-nums text-sm text-amber-300">{an} / {dureeAns}</span>
+                </label>
+                <input
+                  id={id} type="range" min={0} max={dureeAns} step={1} value={an}
+                  onChange={(e) => setChoix(Number(e.target.value))} className="w-full"
+                />
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 mt-4 pt-4 border-t border-slate-800">
+        {montants.map(([libelle, montant, ton]) => (
+          <div key={libelle} className="flex items-baseline justify-between gap-3 sm:block">
+            <dt className="text-xs text-slate-400">{libelle}</dt>
+            <dd className={`font-display text-lg ghost-blur ${ton}`}>{eur(montant)}</dd>
+          </div>
+        ))}
+      </dl>
     </Card>
   );
 }
@@ -303,20 +372,13 @@ export default function Immobilier({ immo, setImmo, livretsTotal, bourseTotal, p
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card accent={CARD_THEMES.rose}>
-          <CardLabel>Coût total (prix + notaire)</CardLabel>
-          <div className="font-display text-xl text-slate-100 ghost-blur">{eur(coutTotal)}</div>
-        </Card>
-        <Card accent={CARD_THEMES.rose}>
-          <CardLabel>Apport injecté</CardLabel>
-          <div className="font-display text-xl text-emerald-400 ghost-blur">{eur(apport)}</div>
-        </Card>
-        <Card accent={CARD_THEMES.rose}>
-          <CardLabel>Montant à emprunter</CardLabel>
-          <div className="font-display text-xl text-amber-300 ghost-blur">{eur(montantEmprunte)}</div>
-        </Card>
-      </div>
+      <MaisonDuCredit
+        coutTotal={coutTotal}
+        apport={apport}
+        emprunt={montantEmprunte}
+        tauxPct={immo.taux_interet}
+        dureeAns={bestOption?.years ?? DURATIONS[DURATIONS.length - 1]}
+      />
 
       {/* ─── Jauge de taux d'endettement ────────────────────────────────────── */}
       {rows.length > 0 && (

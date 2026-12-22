@@ -184,8 +184,6 @@ src/components/BilanMensuel.jsx
 src/components/BilanMensuel.test.jsx
 src/components/BlocsCompteDashboard.jsx
 src/components/BottomNav.jsx
-src/components/BouleDeNeige.css
-src/components/BouleDeNeige.jsx
 src/components/Bourse.jsx
 src/components/BoursePerformance.jsx
 src/components/BriefingDuJour.jsx
@@ -311,6 +309,7 @@ src/components/RendementsMensuels.jsx
 src/components/ReparationJournal.jsx
 src/components/ResultatParLigne.jsx
 src/components/ResultatParLigne.test.jsx
+src/components/ResultatProjection.jsx
 src/components/ResumePublications.jsx
 src/components/RetablirHistorique.jsx
 src/components/RetablirHistorique.test.jsx
@@ -365,6 +364,21 @@ src/components/performance/decoupage.test.jsx
 src/components/refonte.test.jsx
 src/components/scenes.test.jsx
 src/components/ui.jsx
+src/components/volume/Chiffre.jsx
+src/components/volume/Volume.css
+src/components/volume/Volume.jsx
+src/components/volume/catalogue.js
+src/components/volume/ecrans.test.jsx
+src/components/volume/formes.js
+src/components/volume/masqueTerres.js
+src/components/volume/moteur.js
+src/components/volume/scenes/accueil.js
+src/components/volume/scenes/bourse.js
+src/components/volume/scenes/comptes.js
+src/components/volume/scenes/medailles.js
+src/components/volume/scenes/projets.js
+src/components/volume/scenes/reperes.js
+src/components/volume/support.js
 src/effets.css
 src/index.css
 src/lib/ApparenceContext.jsx
@@ -566,6 +580,8 @@ src/lib/useRappelsCalendrier.test.js
 src/lib/useResumePublication.js
 src/lib/useSuiviBourse.js
 src/lib/versementsGeles.test.js
+src/lib/volume.js
+src/lib/volume.test.js
 src/lib/voyage.js
 src/lib/voyage.test.js
 src/main.jsx

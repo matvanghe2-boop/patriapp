@@ -23,6 +23,10 @@ import InteretsFinAnnee from "./InteretsFinAnnee";
 import LivretsReglementes from "./LivretsReglementes";
 import JaugeMatelas from "./JaugeMatelas";
 import { annoncerVoyage } from "../lib/voyage";
+import Volume from "./volume/Volume";
+import Chiffre from "./volume/Chiffre";
+import { volumePossible } from "./volume/support";
+import { pasLingots } from "../lib/volume";
 
 // ─── Historique du matelas de sécurité (texte seul, pas de graphique) ────────
 /**
@@ -736,6 +740,7 @@ export default function Livrets({
   };
 
   const totalInterets = livrets.reduce((s, l) => s + l.balance * l.rate, 0);
+  const { pas } = pasLingots(livretsTotal);
   const inflation = inflationOfficielle();
   const reel = rendementReel({ tauxMoyenPct: livretsAvgRate, inflationPct: inflation.tauxPct, total: livretsTotal });
   const matelasPrudent = manqueMatelas({ depensesMoisReference, disponible: livretsTotal + matelasCompteCourant });
@@ -767,83 +772,98 @@ export default function Livrets({
 
       {subTab === "mes-livrets" && (
       <>
-      {/* KPI row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card accent={CARD_THEMES.indigo} className="flex items-center gap-4">
-          {/* Un verre qui se remplit : plein à six mois, il déborde en vert
-              au-delà (voir JaugeMatelas). */}
-          <JaugeMatelas mois={matelasMois} />
-          <div>
-            <div className="text-xs text-slate-500 uppercase tracking-wider mb-0.5">Matelas de sécurité</div>
-            {/* `matelasMois` vaut null tant que les dépenses mensuelles ne sont
-                pas renseignées : le matelas est inconnu, pas nul. */}
-            {matelasMois == null ? (
-              <>
-                <div className="font-display text-lg text-slate-500">—</div>
-                <div className="text-micro text-slate-500">
-                  Renseigne tes dépenses mensuelles dans le Dashboard
+      {/* ─── Le coffre : ce que tu as en sécurité, et ce que ça rapporte ─── */}
+      <Card accent={CARD_THEMES.indigo} className="overflow-hidden">
+        <div className="volume-duo volume-duo-coffre">
+          <Volume
+            scene="coffre"
+            donnees={{ total: livretsTotal }}
+            libelle="Coffre-fort où s'empilent des lingots d'or, un par tranche d'épargne"
+          />
+          <div className="volume-chiffres">
+            <Chiffre couleur="#818cf8">
+              <div className="text-xs text-slate-500 uppercase tracking-wider mb-1">Total épargne sécurisée</div>
+              <div className="font-display text-xl text-slate-50 ghost-blur">{eur(livretsTotal)}</div>
+              <div className="text-xs text-indigo-300/80 mt-0.5">Taux moyen {pctPlain(livretsAvgRate, 2)}</div>
+              {livretsTotal > 0 && (
+                <div className="text-micro text-slate-500 mt-1">
+                  Après inflation ({pctPlain(inflation.tauxPct, 1)}, {inflation.source}) :{" "}
+                  <span className={reel.reelPct < 0 ? "etat-attention" : "etat-ok"}>
+                    {reel.reelPct > 0 ? "+" : ""}
+                    {pctPlain(reel.reelPct, 2)}
+                  </span>
+                  {", soit "}
+                  <span className="ghost-blur">
+                    {reel.euros >= 0 ? "+" : "−"}
+                    {eur(Math.abs(reel.euros))}
+                  </span>{" "}
+                  de pouvoir d'achat par an
                 </div>
-              </>
-            ) : (
-              <>
-                <div className="font-display text-lg text-slate-50">{nombre(matelasMois, 1)} mois</div>
-                <div className="text-micro text-slate-500">de dépenses couvertes</div>
-                <MatelasTrendBadge matelasMois={matelasMois} />
-                {/* Le même matelas compté sur les mois les plus chers : un
-                    budget irrégulier se protège avec ceux-là, pas avec un
-                    mois moyen. */}
-                {matelasMoisPrudent != null && matelasPrudent && (
-                  <div className="text-micro text-slate-400 mt-1">
-                    {nombre(matelasMoisPrudent, 1)} mois de tes mois les plus chers
-                    {matelasPrudent.manque > 0 ? (
-                      <span className="etat-attention ghost-blur"> · il manque {eur(matelasPrudent.manque)} pour 3 mois</span>
-                    ) : (
-                      <span className="etat-ok"> · 3 mois couverts</span>
-                    )}
-                  </div>
+              )}
+              {volumePossible() && pas > 0 && (
+                <div className="text-micro text-slate-500 mt-1">
+                  Un lingot = <span className="ghost-blur">{eur(pas)}</span>
+                </div>
+              )}
+            </Chiffre>
+            <Chiffre couleur="#34d399">
+              <div className="text-xs text-slate-500 uppercase tracking-wider mb-1">Intérêts estimés / an</div>
+              <div className="font-display text-xl text-emerald-400 ghost-blur">{eur(totalInterets)}</div>
+              <div className="text-micro text-slate-500 mt-0.5 ghost-blur">soit {eur(totalInterets / 12)} / mois</div>
+              {/* Au taux du jour, le total ignore les changements de taux et les
+                  dates de valeur. L'année en cours, calculée comme la banque, se
+                  lit juste en dessous. */}
+              <div className="text-micro text-slate-500 mt-0.5 ghost-blur">
+                {todayIso().slice(0, 4)}, à la quinzaine :{" "}
+                {eur(
+                  livrets.reduce(
+                    (s, l) => s + interetsQuinzaines(l, Number(todayIso().slice(0, 4)), { aujourdhui: todayIso() }).total,
+                    0
+                  )
                 )}
-              </>
-            )}
+              </div>
+            </Chiffre>
           </div>
-        </Card>
-        <Card accent={CARD_THEMES.indigo}>
-          <div className="text-xs text-slate-500 uppercase tracking-wider mb-1">Total épargne sécurisée</div>
-          <div className="font-display text-xl text-slate-50 ghost-blur">{eur(livretsTotal)}</div>
-          <div className="text-xs text-indigo-300/80 mt-0.5">Taux moyen {pctPlain(livretsAvgRate, 2)}</div>
-          {livretsTotal > 0 && (
-            <div className="text-micro text-slate-500 mt-1">
-              Après inflation ({pctPlain(inflation.tauxPct, 1)}, {inflation.source}) :{" "}
-              <span className={reel.reelPct < 0 ? "etat-attention" : "etat-ok"}>
-                {reel.reelPct > 0 ? "+" : ""}
-                {pctPlain(reel.reelPct, 2)}
-              </span>
-              {", soit "}
-              <span className="ghost-blur">
-                {reel.euros >= 0 ? "+" : "−"}
-                {eur(Math.abs(reel.euros))}
-              </span>{" "}
-              de pouvoir d'achat par an
-            </div>
+        </div>
+      </Card>
+
+      <Card accent={CARD_THEMES.indigo} className="flex items-center gap-4">
+        {/* Un verre qui se remplit : plein à six mois, il déborde en vert
+            au-delà (voir JaugeMatelas). */}
+        <JaugeMatelas mois={matelasMois} />
+        <div>
+          <div className="text-xs text-slate-500 uppercase tracking-wider mb-0.5">Matelas de sécurité</div>
+          {/* `matelasMois` vaut null tant que les dépenses mensuelles ne sont
+              pas renseignées : le matelas est inconnu, pas nul. */}
+          {matelasMois == null ? (
+            <>
+              <div className="font-display text-lg text-slate-500">—</div>
+              <div className="text-micro text-slate-500">
+                Renseigne tes dépenses mensuelles dans le Dashboard
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="font-display text-lg text-slate-50">{nombre(matelasMois, 1)} mois</div>
+              <div className="text-micro text-slate-500">de dépenses couvertes</div>
+              <MatelasTrendBadge matelasMois={matelasMois} />
+              {/* Le même matelas compté sur les mois les plus chers : un
+                  budget irrégulier se protège avec ceux-là, pas avec un
+                  mois moyen. */}
+              {matelasMoisPrudent != null && matelasPrudent && (
+                <div className="text-micro text-slate-400 mt-1">
+                  {nombre(matelasMoisPrudent, 1)} mois de tes mois les plus chers
+                  {matelasPrudent.manque > 0 ? (
+                    <span className="etat-attention ghost-blur"> · il manque {eur(matelasPrudent.manque)} pour 3 mois</span>
+                  ) : (
+                    <span className="etat-ok"> · 3 mois couverts</span>
+                  )}
+                </div>
+              )}
+            </>
           )}
-        </Card>
-        <Card accent={CARD_THEMES.indigo}>
-          <div className="text-xs text-slate-500 uppercase tracking-wider mb-1">Intérêts estimés / an</div>
-          <div className="font-display text-xl text-emerald-400 ghost-blur">{eur(totalInterets)}</div>
-          <div className="text-micro text-slate-500 mt-0.5 ghost-blur">soit {eur(totalInterets / 12)} / mois</div>
-          {/* Au taux du jour, le total ignore les changements de taux et les
-              dates de valeur. L'année en cours, calculée comme la banque, se
-              lit juste en dessous. */}
-          <div className="text-micro text-slate-500 mt-0.5 ghost-blur">
-            {todayIso().slice(0, 4)}, à la quinzaine :{" "}
-            {eur(
-              livrets.reduce(
-                (s, l) => s + interetsQuinzaines(l, Number(todayIso().slice(0, 4)), { aujourdhui: todayIso() }).total,
-                0
-              )
-            )}
-          </div>
-        </Card>
-      </div>
+        </div>
+      </Card>
 
       {/* Compte courant */}
 

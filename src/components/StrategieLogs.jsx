@@ -22,6 +22,7 @@ import {
   STATUTS_THESE, DECISIONS, derniereRevue, aRelire, ajouterRevue, filThese, progressionObjectif, alertesPanique,
   couverture, photoDepuisFiche, depuisVente, bilanDecisions, resultatsARelire,
 } from "../lib/theses";
+import Volume from "./volume/Volume";
 
 const dateFr = (iso) =>
   iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "";
@@ -1034,13 +1035,17 @@ export default function StrategieLogs({
   return (
     <div className="relative space-y-6">
       <PageGlow color="rose" />
-      <div className="relative">
-        <h1 className="font-display text-2xl text-slate-50">
-          Stratégie &amp; <span className="text-rose-300">Logs</span>
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Le journal de bord anti-panique — note tes thèses à l'achat pour t'y référer froidement lors des secousses de marché.
-        </p>
+      <div className="relative flex items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl text-slate-50">
+            Stratégie &amp; <span className="text-rose-300">Logs</span>
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Le journal de bord anti-panique — note tes thèses à l'achat pour t'y référer froidement lors des secousses de marché.
+          </p>
+        </div>
+        {/* Un décor : garder le cap, c'est le sujet de la page. */}
+        <Volume scene="boussole" className="shrink-0" />
       </div>
 
       {notes.length > 0 && <BandeauTheses notes={notes} positions={positions} aujourdhui={aujourdhui} />}

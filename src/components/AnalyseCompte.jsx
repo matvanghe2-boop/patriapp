@@ -6,7 +6,9 @@ import { Workflow, GitCompare, Activity, CalendarDays, Search, Coins, Dices } fr
 import { Card, CardLabel } from "./ui";
 import Montant from "./Montant";
 import RubansFlux from "./RubansFlux";
-import { compact, pctPlain } from "../lib/finance";
+import Volume from "./volume/Volume";
+import { volumePossible } from "./volume/support";
+import { compact, eur, pctPlain } from "../lib/finance";
 import { COULEURS, GRILLE, AXE, MARGES, TRAITS } from "../lib/styleGraphique";
 import { CATEGORIES } from "../lib/compteCourant";
 import {
@@ -38,15 +40,31 @@ const dansLaPeriode = (mois, cle) => (estPeriodeLongue(mois) ? mois.includes(cle
  * schéma se lit d'un coup d'œil, mais aucun montant ne doit dépendre de la
  * largeur d'un ruban.
  */
+const COULEURS_TUBES = ["#a78bfa", "#fbbf24", "#34d399", "#f87171", "#60a5fa", "#f472b6", "#a3e635"];
+
 export function FluxMois({ enrichies, mois }) {
   const flux = useMemo(() => fluxDuMois(enrichies, mois), [enrichies, mois]);
+  const tubes = useMemo(
+    () =>
+      flux.destinations.map((d, i) => ({
+        id: d.id, nom: d.libelle, montant: euros(d.montant), texte: eur(euros(d.montant)), couleur: COULEURS_TUBES[i % COULEURS_TUBES.length],
+      })),
+    [flux]
+  );
 
   if (flux.total === 0) return null;
 
   return (
     <Card>
       <CardLabel icon={Workflow}>D'où vient l'argent, où il va</CardLabel>
-      <RubansFlux sources={flux.sources} destinations={flux.destinations} libelle={`Flux d'argent sur ${nomPeriode(mois)}`} />
+      <Volume
+        scene="trieuse"
+        donnees={{ tubes }}
+        libelle={`Trieuse de pièces : un tube par sortie d'argent sur ${nomPeriode(mois)}, le plus haut est ${tubes.reduce((a, b) => (b.montant > a.montant ? b : a), tubes[0])?.nom ?? "vide"}`}
+        secours={
+          <RubansFlux sources={flux.sources} destinations={flux.destinations} libelle={`Flux d'argent sur ${nomPeriode(mois)}`} />
+        }
+      />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 mt-3 text-xs">
         {[
           ["Entrées", flux.sources],
@@ -55,9 +73,15 @@ export function FluxMois({ enrichies, mois }) {
           <div key={titre}>
             <div className="text-micro uppercase tracking-wider text-slate-500 mb-1">{titre}</div>
             <ul className="space-y-0.5">
-              {lignes.map((l) => (
+              {lignes.map((l, i) => (
                 <li key={l.id} className="flex justify-between gap-3">
-                  <span className="text-slate-300 truncate">{l.libelle}</span>
+                  <span className="text-slate-300 truncate">
+                    {/* La couleur du tube, pour s'y retrouver sur téléphone où il n'a pas de nom. */}
+                    {lignes === flux.destinations && volumePossible() && (
+                      <span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ background: tubes[i].couleur }} aria-hidden="true" />
+                    )}
+                    {l.libelle}
+                  </span>
                   <Montant valeur={euros(l.montant)} decimales={2} className="text-slate-100" />
                 </li>
               ))}

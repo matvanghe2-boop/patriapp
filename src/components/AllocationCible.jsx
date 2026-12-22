@@ -1,10 +1,39 @@
 import { useState, useId } from "react";
 import { Target, ChevronDown, ChevronUp, Zap } from "lucide-react";
 import { eur, pctPlain } from "../lib/finance";
+import Volume from "./volume/Volume";
 
 /**
  * Allocation cible épargne / bourse et écart à la cible. Sortie de Dashboard.jsx.
  */
+
+const POCHES = [
+  { id: "livrets", libelle: "Épargne sécurisée", texte: "text-teal-400", plein: "bg-teal-400/50", bord: "border-teal-400" },
+  { id: "bourse", libelle: "Bourse (PEA)", texte: "text-amber-400", plein: "bg-amber-400/50", bord: "border-amber-400" },
+];
+
+/** Part actuelle (pleine) et cible (contour) : ce que montre la balance, à plat. */
+function Barre({ poche, actuel, cible }) {
+  return (
+    <div>
+      <div className="flex justify-between text-micro text-slate-500 mb-1">
+        <span>{poche.libelle}</span>
+        <span>
+          <span className="text-slate-300 font-data">{pctPlain(actuel, 0)}</span>
+          <span className="text-slate-500 mx-1">→</span>
+          <span className={`${poche.texte} font-data`}>{pctPlain(cible, 0)}</span>
+        </span>
+      </div>
+      <div className="relative h-2 rounded-full bg-slate-800 overflow-visible">
+        <div className={`absolute top-0 left-0 h-2 rounded-full ${poche.plein} transition-all`} style={{ width: `${actuel}%` }} />
+        <div
+          className={`absolute top-0 left-0 h-2 rounded-full border-2 ${poche.bord} bg-transparent transition-all`}
+          style={{ width: `${cible}%` }}
+        />
+      </div>
+    </div>
+  );
+}
 
 // ─── Allocation target panel ──────────────────────────────────────────────────
 export default function AllocationTarget({ target, setTarget, livretsTotal, bourseTotal }) {
@@ -20,6 +49,10 @@ export default function AllocationTarget({ target, setTarget, livretsTotal, bour
   const currentLivretsPct = 100 - currentBoursePct;
   const targetBoursePct = target.bourse;
   const targetLivretsPct = 100 - targetBoursePct;
+  const parts = {
+    livrets: { actuel: currentLivretsPct, cible: targetLivretsPct },
+    bourse: { actuel: currentBoursePct, cible: targetBoursePct },
+  };
 
   const gapBourse = currentBoursePct - targetBoursePct;
   const absGap = Math.abs(gapBourse);
@@ -56,51 +89,30 @@ export default function AllocationTarget({ target, setTarget, livretsTotal, bour
         </button>
       </div>
 
-      {/* Bars: Current vs Target */}
-      <div className="space-y-2.5">
-        {/* Épargne sécurisée */}
-        <div>
-          <div className="flex justify-between text-micro text-slate-500 mb-1">
-            <span>Épargne sécurisée</span>
-            <span>
-              <span className="text-slate-300 font-data">{pctPlain(currentLivretsPct, 0)}</span>
-              <span className="text-slate-500 mx-1">→</span>
-              <span className="text-teal-400 font-data">{pctPlain(targetLivretsPct, 0)}</span>
-            </span>
+      <Volume
+        scene="balance"
+        donnees={{ partBourse: currentBoursePct, cible: targetBoursePct }}
+        libelle={`Balance : épargne sécurisée ${pctPlain(currentLivretsPct, 0)}, bourse ${pctPlain(currentBoursePct, 0)}, ${
+          absGap <= 2 ? "à l'équilibre sur ta cible" : gapBourse < 0 ? "elle penche du côté de l'épargne" : "elle penche du côté de la bourse"
+        }`}
+        secours={
+          <div className="space-y-2.5">
+            {POCHES.map((p) => (
+              <Barre key={p.id} poche={p} actuel={parts[p.id].actuel} cible={parts[p.id].cible} />
+            ))}
           </div>
-          <div className="relative h-2 rounded-full bg-slate-800 overflow-visible">
-            <div
-              className="absolute top-0 left-0 h-2 rounded-full bg-teal-400/50 transition-all"
-              style={{ width: `${currentLivretsPct}%` }}
-            />
-            <div
-              className="absolute top-0 left-0 h-2 rounded-full border-2 border-teal-400 bg-transparent transition-all"
-              style={{ width: `${targetLivretsPct}%` }}
-            />
-          </div>
+        }
+      >
+        <div className="flex justify-between gap-4 mt-2">
+          {POCHES.map((p, i) => (
+            <div key={p.id} className={i ? "text-right" : ""}>
+              <div className="text-micro text-slate-400">{p.libelle}</div>
+              <div className="font-display text-xl text-slate-100">{pctPlain(parts[p.id].actuel, 0)}</div>
+              <div className={`text-micro ${p.texte}`}>cible {pctPlain(parts[p.id].cible, 0)}</div>
+            </div>
+          ))}
         </div>
-        {/* Bourse */}
-        <div>
-          <div className="flex justify-between text-micro text-slate-500 mb-1">
-            <span>Bourse (PEA)</span>
-            <span>
-              <span className="text-slate-300 font-data">{pctPlain(currentBoursePct, 0)}</span>
-              <span className="text-slate-500 mx-1">→</span>
-              <span className="text-amber-400 font-data">{pctPlain(targetBoursePct, 0)}</span>
-            </span>
-          </div>
-          <div className="relative h-2 rounded-full bg-slate-800 overflow-visible">
-            <div
-              className="absolute top-0 left-0 h-2 rounded-full bg-amber-400/50 transition-all"
-              style={{ width: `${currentBoursePct}%` }}
-            />
-            <div
-              className="absolute top-0 left-0 h-2 rounded-full border-2 border-amber-400 bg-transparent transition-all"
-              style={{ width: `${targetBoursePct}%` }}
-            />
-          </div>
-        </div>
-      </div>
+      </Volume>
 
       {/* Ecart */}
       {absGap > 2 && (

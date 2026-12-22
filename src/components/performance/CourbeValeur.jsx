@@ -1,9 +1,12 @@
-import { useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import {
   ResponsiveContainer, Tooltip, Line, ComposedChart, Area, XAxis, YAxis, CartesianGrid, ReferenceArea, ReferenceDot,
 } from "recharts";
-import { eur, pct, pctPlain, compact, computeDrawdownSeries, formatDateShort } from "../../lib/finance";
+import { eur, eurSigne, pct, pctPlain, compact, computeDrawdownSeries, formatDateShort } from "../../lib/finance";
 import { NATURES_MARQUEUR } from "../../lib/marqueursCourbe";
+import { serieRelief } from "../../lib/volume";
+import Volume from "../volume/Volume";
+import { volumePossible } from "../volume/support";
 
 // Achat en vert, vente en rouge, dividende en bleu. Couleurs lues dans
 // `src/lib/marqueursCourbe.js`, que partage la courbe du patrimoine net
@@ -98,8 +101,97 @@ const Legende = ({ couleur: c, children, trait = false }) => (
   </span>
 );
 
+const jourCourt = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "2-digit" });
+
+/** Quatre dates au pied de la montagne, sans toucher les bords. */
+const REPERES = [0.12, 0.37, 0.62, 0.87];
+
+/**
+ * La même période, en montagne : la crête est la valeur, la roche l'argent
+ * versé, et le filon d'or entre les deux ce qu'il a gagné. Le curseur lit un jour.
+ */
+function Relief({ relief, secours }) {
+  const id = useId();
+  const dernier = relief.points.length - 1;
+  const [choisi, setChoisi] = useState(dernier);
+  const point = relief.points[Math.min(choisi, dernier)];
+  const gagne = point.valeur - point.capital;
+  const donnees = useMemo(
+    () => ({
+      relief,
+      record: { texte: "Record", valeur: eur(relief.record.valeur) },
+      reperes: REPERES.map((u) => ({ u, texte: jourCourt(relief.points[Math.round(u * dernier)].date) })),
+    }),
+    [relief, dernier]
+  );
+  return (
+    <Volume
+      scene="montagne"
+      className="mt-3"
+      donnees={{ ...donnees, curseur: { u: point.u, texte: jourCourt(point.date), valeur: eur(point.valeur) } }}
+      libelle={`Montagne : la crête suit la valeur du portefeuille, le filon d'or montre ce qu'il a gagné. Record le ${jourCourt(relief.record.date)}.`}
+      secours={secours}
+    >
+      <div className="mt-3">
+        <p className="sr-only">
+          Record de <span className="ghost-blur">{eur(relief.record.valeur)}</span> le {jourCourt(relief.record.date)}
+        </p>
+        <label htmlFor={id} className="sr-only">Date lue sur la montagne</label>
+        <input
+          id={id} type="range" min={0} max={dernier} step={1} value={Math.min(choisi, dernier)}
+          onChange={(e) => setChoisi(Number(e.target.value))} aria-valuetext={jourCourt(point.date)} className="w-full"
+        />
+        <div className="flex items-center justify-between gap-x-4 gap-y-1 flex-wrap mt-1 text-xs text-slate-400">
+          <span>{jourCourt(point.date)}</span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm" style={{ background: "#7c6be0" }} aria-hidden="true" />
+            <span>Versé <span className="ghost-blur font-data tabular-nums text-slate-200">{eur(point.capital)}</span></span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm" style={{ background: gagne < 0 ? "#fb7185" : "#ffb938" }} aria-hidden="true" />
+            <span>
+              {gagne < 0 ? "Perdu" : "Gagné"}{" "}
+              <span className={`ghost-blur font-data tabular-nums ${gagne < 0 ? "text-rose-400" : "text-emerald-400"}`}>{eurSigne(gagne, 0)}</span>
+            </span>
+          </span>
+        </div>
+      </div>
+    </Volume>
+  );
+}
+
+/** La courbe, ou la montagne : la même chose dite de deux façons. */
+export default function CourbeValeur(props) {
+  const { releves } = props;
+  const relief = useMemo(() => (volumePossible() ? serieRelief(releves) : null), [releves]);
+  const [vue, setVue] = useState("courbe");
+  if (!relief) return <Courbe {...props} />;
+  return (
+    <>
+      <div className="flex justify-end mt-3">
+        <div role="group" aria-label="Affichage de la performance" className="inline-flex rounded-lg border border-slate-700 p-0.5">
+          {[["courbe", "Courbe"], ["relief", "Relief"]].map(([v, libelle]) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={vue === v}
+              onClick={() => setVue(v)}
+              className={`px-2.5 py-1 text-xs rounded-md transition-colors ${
+                vue === v ? "bg-violet-500/15 text-violet-200" : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              {libelle}
+            </button>
+          ))}
+        </div>
+      </div>
+      {vue === "relief" ? <Relief relief={relief} secours={<Courbe {...props} />} /> : <Courbe {...props} />}
+    </>
+  );
+}
+
 /** Valeur du portefeuille face à l'argent investi, avec les ordres posés dessus. */
-export default function CourbeValeur({ releves, relevesPerf, operations }) {
+function Courbe({ releves, relevesPerf, operations }) {
   // Les baisses se lisent sur l'indice de performance : sur la valeur brute, un
   // retrait passerait pour une chute.
   const baisses = useMemo(() => computeDrawdownSeries(relevesPerf), [relevesPerf]);

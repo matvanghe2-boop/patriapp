@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import Modal from "../Modal";
-import Medaille from "./Medaille";
+import Medaille, { GrandeMedaille } from "./Medaille";
 import {
   ecouterBadges, BADGE_PAR_ID, rareteDe, estANiveaux, libelleSeuil, NIVEAU_MAX, RARETES,
 } from "../../lib/badges";
+import { todayIso } from "../../lib/finance";
 import { useToast } from "../../lib/ToastContext";
 import { effetsVivants, mouvementReduit } from "../../lib/mouvement";
 import { jouerSon } from "../../lib/sons";
@@ -124,9 +125,7 @@ function Seul({ nouveaute, titreId }) {
       <p className="text-micro uppercase tracking-wider text-fuchsia-300">
         {nouveaute.depuis > 0 ? "Niveau supérieur" : badge.secret ? "Badge secret découvert" : "Nouveau badge"}
       </p>
-      <div className="py-4">
-        <Medaille badge={badge} niveau={nouveaute.niveau} taille="xl" anime="tour" />
-      </div>
+      <GrandeMedaille badge={badge} niveau={nouveaute.niveau} date={todayIso()} />
       <h2 id={titreId} className="font-display text-2xl text-slate-50">
         {badge.nom}
       </h2>
@@ -167,7 +166,7 @@ function Groupe({ annonce, titreId }) {
           const badge = BADGE_PAR_ID[n.id];
           return (
             <li key={n.id} style={{ "--rang": i }} className="flex flex-col items-center gap-2">
-              <Medaille badge={badge} niveau={n.niveau} taille="md" anime="balancement" />
+              <Medaille badge={badge} niveau={n.niveau} taille="md" anime="balancement" volume />
               <span className="text-micro leading-tight text-slate-300">{badge.nom}</span>
             </li>
           );

@@ -3,7 +3,6 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 import PilesAllocation, { nombreDePieces } from "./PilesAllocation";
 import JaugeMatelas, { remplissage, MOIS_PLEIN } from "./JaugeMatelas";
 import RubansFlux, { disposerRubans, repartirParticules } from "./RubansFlux";
-import BouleDeNeige, { etatBoule, rayonBoule, pasReperes } from "./BouleDeNeige";
 import CartesPositions, { meilleureLigne } from "./CartesPositions";
 import FondVivant from "./FondVivant";
 import ArgentQuiVoyage from "./ArgentQuiVoyage";
@@ -166,60 +165,6 @@ describe("RubansFlux", () => {
     } finally {
       window.matchMedia = matchMediaOrigine;
     }
-  });
-});
-
-// ─── Boule de neige ──────────────────────────────────────────────────────────
-
-describe("BouleDeNeige", () => {
-  const SERIE = [
-    { year: 0, total: 10_000, versed: 10_000 },
-    { year: 1, total: 11_600, versed: 11_200 },
-    { year: 2, total: 13_300, versed: 12_400 },
-    { year: 3, total: 15_100, versed: 13_600 },
-    { year: 4, total: 17_000, versed: 14_800 },
-  ];
-
-  it("interpole le capital entre deux années", () => {
-    expect(etatBoule(SERIE, 0)).toEqual({ total: 10_000, versed: 10_000, interets: 0 });
-    const mi = etatBoule(SERIE, 0.5);
-    expect(mi.total).toBeCloseTo(10_800, 5);
-    expect(mi.interets).toBeCloseTo(200, 5);
-    expect(etatBoule(SERIE, 99).total).toBe(17_000);
-    expect(etatBoule([], 3)).toEqual({ total: 0, versed: 0, interets: 0 });
-  });
-
-  it("fait suivre le capital par la SURFACE de la boule, pas par son diamètre", () => {
-    expect(rayonBoule(100, 100, 5, 45)).toBe(45);
-    // Quatre fois moins de capital : un rayon deux fois plus petit (hors rayon minimal).
-    expect(rayonBoule(25, 100, 0, 40)).toBeCloseTo(20, 5);
-    expect(rayonBoule(0, 100, 5, 45)).toBe(5);
-  });
-
-  it("espace les repères d'année pour qu'ils restent lisibles", () => {
-    expect(pasReperes(7)).toBe(1);
-    expect(pasReperes(12)).toBe(2);
-    expect(pasReperes(25)).toBe(5);
-    expect(pasReperes(40)).toBe(5);
-  });
-
-  it("montre la dernière année au repos, et suit le curseur", () => {
-    render(<BouleDeNeige serie={SERIE} />);
-    expect(screen.getByText("An 4")).toBeInTheDocument();
-    expect(screen.getByText(/17\s000/)).toBeInTheDocument();
-
-    fireEvent.change(screen.getByRole("slider"), { target: { value: "2" } });
-    expect(screen.getByText("An 2")).toBeInTheDocument();
-    expect(screen.getByText(/13\s300/)).toBeInTheDocument();
-
-    fireEvent.change(screen.getByRole("slider"), { target: { value: "0" } });
-    expect(screen.getByText("Départ")).toBeInTheDocument();
-  });
-
-  it("reste en bas de la pente quand la projection s'allonge", () => {
-    const { rerender } = render(<BouleDeNeige serie={SERIE} />);
-    rerender(<BouleDeNeige serie={[...SERIE, { year: 5, total: 19_000, versed: 16_000 }]} />);
-    expect(screen.getByText("An 5")).toBeInTheDocument();
   });
 });
 

@@ -237,7 +237,7 @@ Le bouton en forme d'œil floute tous les montants, y compris les graduations de
 
 ## Stack technique
 
-- **Frontend** : React 19 + Vite 8 + Tailwind CSS 3, `recharts` pour les graphiques, `lucide-react` pour les icônes
+- **Frontend** : React 19 + Vite 8 + Tailwind CSS 3, `recharts` pour les graphiques, `three` pour les objets 3D (à la demande), `lucide-react` pour les icônes
 - **Backend** : fonctions serverless Vercel dans `api/` (aucun framework). **Trois fonctions seulement**, et c'est une contrainte assumée : Vercel compte une fonction par fichier de `api/`, et le plan Hobby en autorise douze.
   - `api/market.js` — routeur unique des données de marché : `?action=quote|search|history|calendar|profile|fx|screen|fundamentals|rates|health`. Chaque route garde ses propres quotas et sa propre durée de cache, déclarés dans `api/_lib/routes/`.
   - `api/advisor.js` — assistant Horizon (`maxDuration: 60`, authentification obligatoire).
@@ -540,13 +540,8 @@ réduit ; les montants restent caviardés par le mode Ghost.
 - **Flux du mois en rubans** (`components/RubansFlux.jsx`, Compte courant > Analyse) : d'où vient
   l'argent, où il part, la largeur d'un ruban étant son montant ; des particules coulent le long
   (SMIL, en pause hors de l'écran, absentes sur un appareil économe). Il remplace le diagramme de
-  Sankey de recharts et s'affiche aussi sur téléphone. Survoler ou toucher un ruban donne son
-  montant.
-- **Boule de neige** (`components/BouleDeNeige.jsx`, Simulation > Projection) : une boule dévale
-  une pente au fil des années de la projection. Sa surface suit le capital : le cœur est ce qui a
-  été versé, la couche blanche ce que les intérêts ont ajouté. Canvas animé pendant la descente
-  seulement ; un curseur la déplace d'une année à l'autre. Fragment chargé à la demande, quand la
-  carte approche de l'écran.
+  Sankey de recharts. Il n'apparaît plus que si l'appareil n'affiche pas la 3D : la trieuse de pièces
+  prend sa place ailleurs.
 - **Argent qui voyage** (`src/lib/voyage.js`, `components/ArgentQuiVoyage.jsx`) : à
   l'enregistrement d'un versement sur le PEA (Opérations) ou d'un dépôt sur un livret, une scène
   de trois secondes montre les pièces voler du compte courant à leur destination. Fragment chargé
@@ -563,6 +558,23 @@ réduit ; les montants restent caviardés par le mode Ghost.
 - **Sons** (`src/lib/sons.js`, réglage « Sons » d'Apparence, coupé par défaut) : une pièce qui
   tinte sur un dividende. Synthétisés par Web Audio — aucun
   fichier. `data-sons` sur `<html>` porte le réglage.
+
+### Objets 3D
+
+Douze objets, dans [`src/components/volume/`](src/components/volume/) : la balance de l'allocation cible, le
+lingot et la tirelire (Dashboard), la trieuse de pièces (Compte courant > Analyse), le coffre (Livrets), la
+montagne (Performance, « Courbe | Relief »), le globe (Exposition par zone), le sablier (Simulation >
+Projection), la maison (Immobilier & Crédit), la boussole (Stratégie), les planètes (Abonnements) et les
+médailles (Badges).
+
+- **Chacun lit de vraies données** : les calculs (inclinaison, nombre de pièces, part de la maison payée…)
+  sont dans `src/lib/volume.js`, testés sans 3D. Les chiffres restent écrits à côté, jamais seulement dans l'objet.
+- **three.js (0.128.0 exact) ne se charge qu'à la demande**, quand un objet approche de l'écran. Aucun fichier hors
+  de ce dossier ne doit l'importer (`ecrans.test.jsx` le vérifie).
+- **Un seul contexte WebGL** pour toute l'application, recopié dans des canvas 2D ordinaires. Rien ne se dessine
+  hors de l'écran ; image fixe en effets sobres, en mouvement réduit et sur un appareil économe.
+- **Sans WebGL**, `<Volume>` rend son `secours` : les barres, les rubans ou les médailles plates.
+- **Mode Ghost** : montants des étiquettes caviardés, lingot gravé « PATRIUM », coffre fermé.
 
 ## 🗂️ Structure du projet
 

@@ -52,7 +52,12 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
   fois, dans l'adresse (`usePartie`, 3e segment du hash). Le chiffre d'abord, le texte de méthode replié (`Explication.jsx`) ou au clic
   (`ChiffresCles.jsx`) : ne pas remettre de paragraphe sous les cartes. Retiré exprès : le bouton « Avec / Sans dividendes » du
   graphique des indices, qui ne changeait que son propre texte (la courbe compte toujours les dividendes).
-- **Écartés par l'utilisateur** (2026-12-22), ne pas reproposer : plusieurs comptes, bilan fiscal annuel, ordres en devise.
+- **Écartés par l'utilisateur** (2026-12-22), ne pas reproposer : plusieurs comptes, bilan fiscal annuel, ordres en devise ; en 3D :
+  téléscripteur, cloche, arbre, taureau et ours, ville. La boule de neige a été retirée : le sablier la remplace.
+- **Objets 3D** (`src/components/volume/`) : three.js **0.128.0 exact** (le rendu validé sur maquettes change avec les versions), chargé à la
+  demande et importé seulement dans ce dossier. Un seul contexte WebGL, recopié dans des canvas 2D : les navigateurs en limitent le nombre.
+  Rien ne se dessine hors écran ; image fixe avec les animations coupées. Sans WebGL, `<Volume>` rend son `secours`
+  (l'ancien visuel) et aucun chiffre ne vit seulement dans l'objet. Mode discret : étiquettes floutées, lingot gravé « PATRIUM », coffre fermé.
 - **« Annuler » s'enregistre** : `usePersistentState` ignore l'état lu au chargement seulement tant que rien ne l'a remplacé. Avant
   un geste qui réécrit des données en masse : `copieAvant(raison)` (`gestesEnMasse.test.jsx`).
 - **Alertes appli fermée sans serveur d'envoi** : le service worker est réveillé par le navigateur (`periodicsync`), donc Chrome et
@@ -60,6 +65,10 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
+- **Douze objets 3D dans l'appli** (2026-12-22, en ligne) : balance, lingot, tirelire (Accueil), trieuse (Compte courant › Analyse),
+  coffre (Livrets), montagne (« Courbe | Relief » de Performance), globe (« Exposition par zone »), sablier (Projection), maison
+  (Immobilier), boussole (Stratégie), planètes (Abonnements), médailles (Badges et célébration). Tests : `lib/volume.test.js`, `volume/ecrans.test.jsx`.
+  Relus une fois : cinq défauts corrigés. Dans `serieRelief`, `valeur` et `capital` se lisent, `crete` et `roche` se dessinent : ne pas les mélanger.
 - **Performance découpée et allégée** (2026-12-22, `src/components/performance/`, en ligne) : de 9,9 écrans de téléphone à 2,8 au plus par
   partie, mêmes données. Toutes les cartes d'avant sont là ; `decoupage.test.jsx` le vérifie, avec le mode discret partie par partie.
 - **Sept améliorations en ligne** (2026-12-22) : « Résultat net par ligne » par année, après impôt, en version courte ; aperçu à
@@ -76,16 +85,10 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - **Audit du 2026-12-22 corrigé et mis en ligne** : journal rejoué en entier (plus-values, suppression, ordres antidatés
   refusés s'ils prennent les titres d'une vente), taux 2026, devises étrangères, en-tête mobile (loupe sous 1280 px),
   import PDF réservé au compte connecté, mode discret complété, avertissement si l'enregistrement local est refusé.
-- **Résultat net par ligne** (2026-12-22) : carte dans
-  Performance, en euros, réalisé + latent + dividendes, lignes soldées à part. Une seule fonction pour Performance, le
-  Bilan et la carte TRI (`src/lib/resultatLignes.js`). Le Bilan soustrayait les frais deux fois : ses montants
-  remontent. Le pourcentage se rapporte à tout le capital engagé, titres vendus compris. Corriger le prix d'une vente
-  fait suivre sa plus-value ; changer un achat en vente est bloqué dans le formulaire.
-- En ligne depuis le 2026-12-17 : **fil d'actualité par action** dans Marché — carte repliable sous
-  la fiche financière (pas pour les fonds), frise datée par mois des communiqués déposés et événements passés du
-  calendrier, hauteur bornée une fois dépliée. Mémoire `filActualite` (ajout seulement) alimentée par la fiche ET
-  par chaque synchro du calendrier. Résumés de `publicationsResumees` rattachés par lien, sinon bouton « Résumer »
-  (jamais automatique) ; logique partagée avec le calendrier dans `src/lib/useResumePublication.js`.
+- **Résultat net par ligne** (2026-12-22) : réalisé + latent + dividendes, une seule fonction pour Performance, le Bilan et la carte TRI
+  (`src/lib/resultatLignes.js`). Le pourcentage se rapporte à tout le capital engagé, titres vendus compris.
+- **Fil d'actualité par action** dans Marché (2026-12-17) : mémoire `filActualite` (ajout seulement), alimentée par la fiche et par chaque
+  synchro du calendrier ; résumé jamais automatique (`src/lib/useResumePublication.js`, partagé avec le calendrier).
 - Sauvegarde : `publicationsResumees`, `calendrierDatesManuelles` et `filActualite` sont désormais exportés et
   effacés par « Réinitialiser ». `clesSauvegarde.test.js` refuse toute clé de `usePersistentState` qui ne serait
   ni dans `STORAGE_KEYS` ni dans `CLES_HORS_SAUVEGARDE` (avec sa raison).
@@ -96,8 +99,10 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 Aucune.
 
 ## Prochaines étapes / idées en attente
-- **À discuter avec l'utilisateur, sa demande du 2026-12-22** : animations, motion design 3D et plus de couleurs dans toute l'appli
-  (« pour plus de visuel intéressant et moins de monotonie »). À cadrer avec lui avant tout code : où, à quel point, et le téléphone.
+- À vérifier par l'utilisateur : la fluidité des objets 3D sur son téléphone, et s'ils lui plaisent sur ses propres chiffres. À lui de dire aussi si
+  les planètes doivent avancer seules (« Prélevé au N » change sans geste) et si les proportions visibles en mode discret lui conviennent.
+- **CI rouge depuis le 2026-12-22 sans rapport avec le code** (2115 tests passent) : `npm audit` signale `es-toolkit` 1.51, tiré par
+  recharts. La fonction visée (`template`) n'est utilisée ni par l'appli ni par recharts. Correctif : passer à 1.53.1 ou plus.
 - Idée notée en découpant Performance : « Le vrai coût de tes frais » et la projection des dividendes prolongent le rythme **mesuré**,
   énorme après une bonne année. Le taux est maintenant écrit dans la phrase ; un taux prudent par défaut reste à décider.
 - À vérifier par l'utilisateur : si le découpage de Performance lui convient, sur ses vraies données et son téléphone.

@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { Medal, Lock } from "lucide-react";
 import { Card, PageGlow, CARD_THEMES } from "./ui";
-import Medaille from "./badges/Medaille";
+import Medaille, { MATIERES } from "./badges/Medaille";
+import Volume from "./volume/Volume";
+import { volumePossible } from "./volume/support";
 import { usePersistentState } from "../lib/storage";
 import { useContexteBadges } from "../lib/useBadges";
 import {
@@ -140,6 +142,8 @@ function Puce({ actif, onClick, children, discret = false }) {
 
 function Resume({ resume }) {
   const part = resume.totalMedailles ? resume.medailles / resume.totalMedailles : 0;
+  const enVolume = volumePossible();
+  const obtenues = Object.fromEntries(RARETES.map((r) => [MATIERES[r.id], resume.parRarete[r.id] || 0]));
   return (
     <Card accent={CARD_THEMES.fuchsia} className="relative">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
@@ -155,18 +159,21 @@ function Resume({ resume }) {
             {resume.medailles} médaille{resume.medailles > 1 ? "s" : ""} sur {resume.totalMedailles}
           </p>
         </div>
-        <ul className="flex flex-wrap gap-4" aria-label="Médailles par rareté">
-          {RARETES.map((r) => (
-            <li key={r.id} className="flex items-center gap-2">
-              <Medaille badge={{ icone: "Medal", rarete: r.id }} taille="sm" />
-              <span className="text-sm">
-                <span className="font-data text-slate-100">{resume.parRarete[r.id]}</span>{" "}
-                <span className={COULEUR_TEXTE[r.id]}>{r.matiere}</span>
-                <span className="sr-only"> ({r.libelle})</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className={enVolume ? "volume-bloc-vitrine" : ""}>
+          <Volume scene="vitrine" donnees={{ obtenues }} />
+          <ul className={enVolume ? "grid grid-cols-5 text-center" : "flex flex-wrap gap-4"} aria-label="Médailles par rareté">
+            {RARETES.map((r) => (
+              <li key={r.id} className={enVolume ? "" : "flex items-center gap-2"}>
+                {!enVolume && <Medaille badge={{ icone: "Medal", rarete: r.id }} taille="sm" />}
+                <span className="text-micro sm:text-sm">
+                  <span className="font-data text-slate-100">{resume.parRarete[r.id]}</span>{" "}
+                  <span className={COULEUR_TEXTE[r.id]}>{r.matiere}</span>
+                  <span className="sr-only"> ({r.libelle})</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
       <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-800" aria-hidden="true">
         <div className="h-full rounded-full bg-gradient-to-r from-fuchsia-400 to-amber-300" style={{ width: `${Math.round(part * 100)}%` }} />
@@ -201,6 +208,8 @@ function CarteBadge({ badge, etat, evaluation }) {
               secrete={badge.secret}
               taille="md"
               anime={obtenu ? "balancement" : null}
+              volume
+              date={dates[Math.max(acquis, 1)]}
             />
           </div>
           <div className="min-w-0 flex-1 space-y-1.5">
