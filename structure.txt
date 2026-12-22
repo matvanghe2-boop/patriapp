@@ -305,6 +305,8 @@ src/components/ReparationJournal.jsx
 src/components/ResultatParLigne.jsx
 src/components/ResultatParLigne.test.jsx
 src/components/ResumePublications.jsx
+src/components/RetablirHistorique.jsx
+src/components/RetablirHistorique.test.jsx
 src/components/Retrospective.jsx
 src/components/RevenusPassifs.jsx
 src/components/RubansFlux.jsx
@@ -500,6 +502,7 @@ src/lib/revenusPassifs.test.js
 src/lib/santeFinanciere.js
 src/lib/santeFinanciere.test.js
 src/lib/sauvegardeAuto.js
+src/lib/sauvegardeAuto.test.js
 src/lib/seance.js
 src/lib/seance.test.js
 src/lib/sectors.js

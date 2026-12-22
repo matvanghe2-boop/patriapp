@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { FolderSync, FolderOpen, Save, XCircle } from "lucide-react";
+import { Download, FolderSync, FolderOpen, History, Save, XCircle } from "lucide-react";
 import Modal from "./Modal";
 import { PastilleEtat } from "./ui";
 import {
   sauvegardeAutoDisponible, etatSauvegardeAuto, choisirDossier, reprendrePermission, arreterSauvegardeAuto,
-  ecrireSauvegarde, INTERVALLE_JOURS,
+  ecrireSauvegarde, INTERVALLE_JOURS, listerCopies, telechargementHebdoActif, reglerTelechargementHebdo, telechargerSauvegarde,
 } from "../lib/sauvegardeAuto";
 
 /**
@@ -14,14 +14,18 @@ import {
  */
 const dateLisible = (iso) => (iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" }) : "jamais");
 
-export default function SauvegardeAuto({ ouvert, onFermer, exporter, onSauvegarde }) {
+export default function SauvegardeAuto({ ouvert, onFermer, exporter, onSauvegarde, onRestaurer }) {
   const [etat, setEtat] = useState(null);
+  const [copies, setCopies] = useState([]);
+  const [hebdo, setHebdo] = useState(telechargementHebdoActif);
   const [message, setMessage] = useState("");
   const disponible = sauvegardeAutoDisponible();
 
   const rafraichir = () => etatSauvegardeAuto().then(setEtat);
   useEffect(() => {
-    if (ouvert) etatSauvegardeAuto().then(setEtat);
+    if (!ouvert) return;
+    etatSauvegardeAuto().then(setEtat);
+    listerCopies().then(setCopies);
   }, [ouvert]);
 
   const action = async (fonction) => {
@@ -51,8 +55,8 @@ export default function SauvegardeAuto({ ouvert, onFermer, exporter, onSauvegard
           </h2>
           <p className="text-micro text-slate-500 mt-1">
             Choisis une fois un dossier — idéalement synchronisé avec ton cloud personnel — et Patrium y écrit une
-            sauvegarde tous les {INTERVALLE_JOURS} jours, à l'ouverture. Le fichier est le même que l'export manuel,
-            non chiffré.
+            sauvegarde tous les {INTERVALLE_JOURS} jours, à l'ouverture. Sans dossier, sur ordinateur, le fichier part
+            dans tes téléchargements. C'est le même que l'export manuel, non chiffré.
           </p>
         </div>
 
@@ -112,6 +116,55 @@ export default function SauvegardeAuto({ ouvert, onFermer, exporter, onSauvegard
               </button>
             </div>
           </div>
+        )}
+        {etat && !etat.active && (
+          <label className="flex items-center gap-2 text-sm text-slate-300">
+            <input
+              type="checkbox"
+              checked={hebdo}
+              onChange={(e) => {
+                reglerTelechargementHebdo(e.target.checked);
+                setHebdo(telechargementHebdoActif());
+              }}
+              className="accent-emerald-400"
+            />
+            Télécharger le fichier chaque semaine (ordinateur)
+          </label>
+        )}
+
+        {copies.length > 0 && (
+          <section aria-labelledby="titre-copies" className="border-t border-slate-800 pt-4">
+            <h3 id="titre-copies" className="flex items-center gap-2 text-sm font-medium text-slate-100">
+              <History size={15} className="text-emerald-300" aria-hidden="true" /> Copies gardées sur cet appareil
+            </h3>
+            <p className="text-micro text-slate-500 mt-1">
+              Une par semaine, et une avant chaque recalcul ou restauration. Revenir à une copie remplace toutes tes données.
+            </p>
+            <ul className="mt-2 flex flex-col gap-1.5">
+              {copies.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                  <span className="flex-1 min-w-[11rem]">
+                    {dateLisible(c.date)} <span className="text-slate-500">· {c.raison}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onRestaurer?.(c)}
+                    className="btn-flash rounded-lg border border-slate-700 px-2.5 py-1 text-slate-200"
+                  >
+                    Y revenir
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Télécharger la copie du ${dateLisible(c.date)}`}
+                    onClick={() => telechargerSauvegarde(c.donnees, `patrium-copie-${c.date.slice(0, 10)}.json`)}
+                    className="btn-flash rounded-lg border border-slate-700 p-1.5 text-slate-400"
+                  >
+                    <Download size={13} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         {message && <p className="text-micro text-slate-400" role="status">{message}</p>}
       </div>

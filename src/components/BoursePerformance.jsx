@@ -22,6 +22,8 @@ import RendementsMensuels from "./RendementsMensuels";
 import CoutDesFrais from "./CoutDesFrais";
 import MesDecisions from "./MesDecisions";
 import ResultatParLigne from "./ResultatParLigne";
+import RetablirHistorique from "./RetablirHistorique";
+import { debutRecalculable } from "../lib/rattrapage";
 import { NATURES_MARQUEUR } from "../lib/marqueursCourbe";
 import { resultatsParLigne } from "../lib/resultatLignes";
 
@@ -409,6 +411,8 @@ export default function PerformanceTab({
               <p className="text-micro text-slate-500 max-w-md">
                 Un creux qui ne correspond à aucune perte réelle ? Le recalcul rejoue ton journal
                 d&apos;opérations contre les clôtures réelles et corrige les relevés concernés.
+                {debutRecalculable(bourse) &&
+                  ` Ceux d'avant ta correction de cash du ${formatDateShort(debutRecalculable(bourse))} restent tels quels.`}
               </p>
               <button
                 onClick={onPreparerRecalcul}
@@ -471,6 +475,7 @@ export default function PerformanceTab({
               </div>
             </>
           )}
+          <RetablirHistorique bourseHistory={bourseHistory} setBourseHistory={setBourseHistory} />
         </div>
       )}
        

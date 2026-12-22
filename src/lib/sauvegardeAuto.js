@@ -13,14 +13,23 @@ import { todayIso } from "./finance";
  * navigateur la redemande, il faut un clic : l'application affiche alors un
  * bouton « Reprendre » plutôt que d'échouer en silence.
  *
- * Ailleurs (Safari, Firefox, téléphone), l'API n'existe pas : le rappel de
- * sauvegarde manuel reste le seul filet, et l'écran le dit.
+ * Sans dossier choisi, le fichier part chaque semaine dans les téléchargements,
+ * sur ordinateur seulement : un téléphone ouvrirait une fenêtre de partage.
+ *
+ * Partout, l'appli garde aussi des COPIES internes (IndexedDB) : une par
+ * semaine, et une avant chaque geste qui réécrit des données en masse. Elles
+ * servent à revenir en arrière, pas à survivre à la perte de l'appareil.
  */
 
 const BASE = "patrium";
 const MAGASIN = "reglages";
 const CLE_DOSSIER = "dossierSauvegarde";
+const CLE_COPIES = "copies";
 const CLE_DERNIERE = "patrium:derniereSauvegardeAuto";
+const CLE_SANS_TELECHARGEMENT = "patrium:sansExportHebdo";
+/** Copies gardées : assez pour deux mois de semaines et quelques gestes. */
+export const COPIES_MAX = 10;
+const HEBDO = "copie de la semaine";
 export const INTERVALLE_JOURS = 7;
 
 export const sauvegardeAutoDisponible = () =>
@@ -47,6 +56,108 @@ async function transaction(mode, action) {
 const lireDossier = () => transaction("readonly", (m) => m.get(CLE_DOSSIER));
 const ecrireDossier = (poignee) => transaction("readwrite", (m) => m.put(poignee, CLE_DOSSIER));
 const effacerDossier = () => transaction("readwrite", (m) => m.delete(CLE_DOSSIER));
+
+// ─── Copies internes ─────────────────────────────────────────────────────────
+/** Une sauvegarde vide ne protège rien : première ouverture, données effacées. */
+export const aDesDonnees = (donnees) =>
+  Boolean(donnees?.bourse?.operations?.length || donnees?.bourse?.positions?.length || donnees?.livrets?.length);
+
+/** Copies gardées sur cet appareil, la plus récente d'abord : { id, date, raison, donnees }. */
+export async function listerCopies() {
+  try {
+    return (await transaction("readonly", (m) => m.get(CLE_COPIES))) || [];
+  } catch {
+    return [];
+  }
+}
+
+/** Garde une copie des données. Ne lève jamais : une copie manquée ne bloque pas le geste. */
+export async function garderCopie(raison, donnees, maintenant = new Date()) {
+  if (!aDesDonnees(donnees)) return false;
+  try {
+    const date = maintenant.toISOString();
+    const copies = [{ id: `${date}-${Math.random().toString(36).slice(2, 7)}`, date, raison, donnees }, ...(await listerCopies())];
+    await transaction("readwrite", (m) => m.put(copies.slice(0, COPIES_MAX), CLE_COPIES));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function effacerCopies() {
+  try {
+    await transaction("readwrite", (m) => m.delete(CLE_COPIES));
+  } catch {
+    /* pas d'IndexedDB : rien à effacer */
+  }
+}
+
+// ─── Export hebdomadaire ─────────────────────────────────────────────────────
+/** Sur ordinateur, sauf si l'utilisateur l'a arrêté. */
+export function telechargementHebdoActif() {
+  try {
+    return Boolean(window.matchMedia?.("(hover: hover) and (pointer: fine)")?.matches) && !localStorage.getItem(CLE_SANS_TELECHARGEMENT);
+  } catch {
+    return false;
+  }
+}
+export function reglerTelechargementHebdo(actif) {
+  try {
+    if (actif) localStorage.removeItem(CLE_SANS_TELECHARGEMENT);
+    else localStorage.setItem(CLE_SANS_TELECHARGEMENT, "1");
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
+/** Télécharge un export au format JSON. */
+export function telechargerSauvegarde(donnees, nom = nomFichier()) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(donnees, null, 2)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nom;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * La sauvegarde de la semaine, à l'ouverture de l'appli.
+ *
+ * @returns {Promise<{issue: "rien"|"dossier"|"telechargement"|"attente", nom?: string}>}
+ *   « attente » : le navigateur redemande l'accès au dossier, il faut un clic.
+ */
+export async function sauvegardeDeLaSemaine(exporter, maintenant = new Date()) {
+  const jour = todayIso(maintenant);
+  const donnees = exporter();
+  if (!aDesDonnees(donnees)) return { issue: "rien" };
+
+  const derniereCopie = (await listerCopies()).find((c) => c.raison === HEBDO);
+  if (sauvegardeDue(derniereCopie?.date, jour)) await garderCopie(HEBDO, donnees, maintenant);
+
+  const etat = await etatSauvegardeAuto();
+  if (!sauvegardeDue(etat.derniere, jour)) return { issue: "rien" };
+  if (etat.active) {
+    if (etat.permission !== "granted") return { issue: "attente" };
+    try {
+      await ecrireSauvegarde(etat.poignee, donnees, { date: jour });
+      return { issue: "dossier", nom: etat.nom };
+    } catch {
+      return { issue: "attente" };
+    }
+  }
+  if (!telechargementHebdoActif()) return { issue: "rien" };
+  telechargerSauvegarde(donnees, nomFichier(jour));
+  noterSauvegarde();
+  return { issue: "telechargement", nom: nomFichier(jour) };
+}
+
+function noterSauvegarde() {
+  try {
+    localStorage.setItem(CLE_DERNIERE, new Date().toISOString());
+  } catch {
+    /* ignore */
+  }
+}
 
 /** Nom du fichier d'une sauvegarde : un par jour, le plus récent remplace celui du jour. */
 export const nomFichier = (date = todayIso()) => `patrium-sauvegarde-${date}.json`;
@@ -108,10 +219,6 @@ export async function ecrireSauvegarde(poignee, donnees, { date = todayIso() } =
   const flux = await fichier.createWritable();
   await flux.write(JSON.stringify(donnees, null, 2));
   await flux.close();
-  try {
-    localStorage.setItem(CLE_DERNIERE, new Date().toISOString());
-  } catch {
-    /* ignore */
-  }
+  noterSauvegarde();
   return nomFichier(date);
 }

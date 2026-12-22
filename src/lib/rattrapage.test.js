@@ -7,6 +7,10 @@ import {
   indexerClotures,
   datesCotees,
   ABSENCE_MAX_JOURS,
+  recalculerReleves,
+  appliquerRecalcul,
+  retablirReleves,
+  tickersDeLaPeriode,
 } from "./rattrapage";
 
 const INDICES = { "^GSPC": "sp500", "^FCHI": "cac40", URTH: "msciWorld" };
@@ -264,5 +268,75 @@ describe("reconstituer", () => {
   it("ne rend rien sans jour à combler ni sans état bourse", () => {
     expect(reconstituer({ bourse: bourseSimple([], []), dates: [] })).toEqual([]);
     expect(reconstituer({ bourse: null, dates: ["2026-06-02"] })).toEqual([]);
+  });
+});
+
+/*
+ * Recalcul du 22 décembre 2026, qui a faussé des relevés justes : les lignes soldées
+ * depuis étaient oubliées, et une correction de cash était défaite sur tous
+ * les jours d'avant.
+ */
+describe("recalcul d'un portefeuille qui a vendu des lignes", () => {
+  // Détenu aujourd'hui : 10 AAA. BBB (5 titres à 100 €) soldée le 10 mars.
+  const operations = [
+    { id: "v", type: "VENTE", date: "2026-03-10", asset: "BBB", quantity: 5, price: 100, fees: 0, montantNet: 500 },
+    { id: "b", type: "ACHAT", date: "2026-02-02", asset: "BBB", quantity: 5, price: 100, fees: 0, montantNet: 500 },
+    { id: "a", type: "ACHAT", date: "2026-02-01", asset: "AAA", quantity: 10, price: 50, fees: 0, montantNet: 500 },
+    { id: "d", type: "VERSEMENT", date: "2026-01-15", amount: 1000, montantNet: 1000 },
+  ];
+  const bourse = {
+    positions: [{ id: "1", ticker: "AAA", quantity: 10, pru: 50, current_price: 50 }],
+    operations,
+    cash_pocket: 500,
+    // Socle posé APRÈS la vente : il ne contient plus BBB.
+    ledgerBaseline: { at: "2026-04-01", operationIds: ["v", "b", "a", "d"], cashOpening: 500, lots: { AAA: { quantity: 10, pru: 50 } } },
+  };
+  const historique = [
+    { date: "2026-03-02", valeur: 1000, capital: 1000 },
+    { date: "2026-03-20", valeur: 1000, capital: 1000 },
+  ];
+  const clotures = {
+    AAA: { "2026-03-02": 50, "2026-03-20": 50 },
+    BBB: { "2026-03-02": 100, "2026-03-20": 100 },
+  };
+
+  it("compte la ligne soldée depuis : un relevé juste ne change pas", () => {
+    expect(recalculerReleves({ bourse, historique, clotures })).toEqual([]);
+  });
+
+  it("ne touche pas au jour où le cours, ou le change, de la ligne soldée manque", () => {
+    expect(recalculerReleves({ bourse, historique, clotures: { AAA: clotures.AAA } })).toEqual([]);
+    const faux = { ...clotures, BBB: { "2026-03-02": 200 } };
+    expect(recalculerReleves({ bourse, historique, clotures: faux, devises: { BBB: "USD" } })).toEqual([]);
+    expect(recalculerReleves({ bourse, historique, clotures: faux })).toHaveLength(1);
+  });
+
+  it("demande aussi les cours des lignes soldées pendant la période", () => {
+    expect(tickersDeLaPeriode(bourse, "2026-03-02")).toEqual(["AAA", "BBB"]);
+    expect(tickersDeLaPeriode(bourse, "2026-03-20")).toEqual(["AAA"]);
+  });
+
+  it("laisse les jours d'avant une correction de cash", () => {
+    const ajustement = { id: "x", type: "AJUSTEMENT", date: "2026-03-15", amount: -50, montantNet: -50 };
+    const corrige = {
+      ...bourse, cash_pocket: 450, operations: [ajustement, ...operations],
+      ledgerBaseline: { ...bourse.ledgerBaseline, cashOpening: 450, operationIds: ["x", "v", "b", "a", "d"] },
+    };
+    const r = recalculerReleves({ bourse: corrige, historique: historique.map((h) => ({ ...h, valeur: 900 })), clotures });
+    expect(r.map((c) => c.date)).toEqual(["2026-03-20"]);
+  });
+
+  it("une sauvegarde rend leur valeur aux seuls relevés recalculés", () => {
+    const saisi = { date: "2026-03-23", valeur: 1010, capital: 1000 };
+    const abime = [
+      ...appliquerRecalcul(historique, [{ date: "2026-03-02", entree: { ...historique[0], valeur: 500, capital: 900, recalcule: true } }]),
+      saisi,
+      { date: "2026-03-24", valeur: 1020, capital: 1000, recalcule: true },
+    ];
+    // La sauvegarde diffère aussi sur un jour NON recalculé : il ne bouge pas.
+    const r = retablirReleves(abime, [historique[0], { ...historique[1], valeur: 1 }]);
+    expect(r.historique).toEqual([historique[0], historique[1], saisi, abime[3]]);
+    expect(r.retablis).toEqual([{ date: "2026-03-02", avant: 500, apres: 1000 }]);
+    expect(r.sansOrigine).toEqual(["2026-03-24"]);
   });
 });

@@ -41,7 +41,7 @@ import QuestionDonnees from "./components/QuestionDonnees";
 import JournalErreurs from "./components/JournalErreurs";
 import SanteDonnees from "./components/SanteDonnees";
 import SauvegardeAuto from "./components/SauvegardeAuto";
-import { etatSauvegardeAuto, sauvegardeDue, ecrireSauvegarde } from "./lib/sauvegardeAuto";
+import { effacerCopies, garderCopie, sauvegardeDeLaSemaine } from "./lib/sauvegardeAuto";
 import ReglagesChiffrement, { BandeauChiffrementVerrouille } from "./components/ReglagesChiffrement";
 import Retrospective from "./components/Retrospective";
 import ModePresentation from "./components/ModePresentation";
@@ -570,26 +570,24 @@ export default function App() {
   // `useCallback` : `handleExport` alimente la liste d'actions de la palette,
   // qui est mémoïsée. Recréé à chaque rendu, il invalidait cette mémoïsation
   // en permanence — c'est-à-dire qu'il la supprimait.
-  // Sauvegarde automatique hebdomadaire, à l'ouverture, si un dossier a été
-  // choisi et que le navigateur en garde l'accès (voir sauvegardeAuto.js).
+  // Sauvegarde automatique hebdomadaire, à l'ouverture : dossier choisi, sinon
+  // téléchargement (voir sauvegardeAuto.js). Quelques secondes d'attente : les
+  // données du compte doivent être arrivées, sinon on exporterait la version
+  // périmée de cet appareil.
   useEffect(() => {
     let annule = false;
-    etatSauvegardeAuto().then(async (e) => {
-      if (annule || !e.active || !sauvegardeDue(e.derniere) || estBacASable()) return;
-      if (e.permission !== "granted") {
-        setSauvegardeEnAttente(true);
-        return;
-      }
-      try {
-        await ecrireSauvegarde(e.poignee, exportAllData(STORAGE_KEYS));
-        markBackupDone();
-        if (!annule) showToast({ message: `Sauvegarde automatique écrite dans « ${e.nom} ».` });
-      } catch {
-        if (!annule) setSauvegardeEnAttente(true);
-      }
-    });
+    const minuteur = setTimeout(async () => {
+      if (estBacASable()) return;
+      const { issue, nom } = await sauvegardeDeLaSemaine(() => exportAllData(STORAGE_KEYS));
+      if (issue === "dossier" || issue === "telechargement") markBackupDone();
+      if (annule) return;
+      if (issue === "attente") setSauvegardeEnAttente(true);
+      if (issue === "dossier") showToast({ message: `Sauvegarde automatique écrite dans « ${nom} ».` });
+      if (issue === "telechargement") showToast({ message: `Sauvegarde de la semaine téléchargée : ${nom}.` });
+    }, 8000);
     return () => {
       annule = true;
+      clearTimeout(minuteur);
     };
     // Une fois, à l'ouverture.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -660,6 +658,7 @@ export default function App() {
     });
     if (!ok) return;
 
+    await garderCopie("avant une restauration", exportAllData(STORAGE_KEYS));
     importAllData(Object.fromEntries(known.map((k) => [k, dump[k]])));
     window.location.reload();
   };
@@ -685,6 +684,8 @@ export default function App() {
       return;
     }
     clearAllData(STORAGE_KEYS);
+    // « Effacer définitivement » vaut aussi pour les copies de secours.
+    await effacerCopies();
     window.location.reload();
   };
 
@@ -1038,6 +1039,7 @@ export default function App() {
         ouvert={sauvegardeAutoOuverte}
         onFermer={() => setSauvegardeAutoOuverte(false)}
         exporter={() => exportAllData(STORAGE_KEYS)}
+        onRestaurer={(copie) => restaurerSauvegarde(copie.donnees, `la copie du ${new Date(copie.date).toLocaleDateString("fr-FR")}`)}
         onSauvegarde={() => {
           markBackupDone();
           setSauvegardeEnAttente(false);

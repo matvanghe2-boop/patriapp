@@ -1,4 +1,6 @@
 import {
+  rejouerJournal,
+  normalizeTicker,
   socleComplet,
   operationsAfterBaseline,
   rebuildPositionsFromOperations,
@@ -60,6 +62,28 @@ export function plagePour(joursDAbsence) {
 export const ABSENCE_MAX_JOURS = 365;
 
 const JOUR_MS = 86400000;
+
+/** En dessous, une ligne est soldée : reste d'arrondi. */
+const TITRES_EPSILON = 1e-6;
+
+/**
+ * Symboles dont il faut les clôtures pour revivre les jours depuis `depuis` :
+ * les lignes détenues, et celles SOLDÉES après cette date.
+ *
+ * Demander les seules lignes d'aujourd'hui retirait en silence du passé toute
+ * action vendue depuis, et toute sa valeur avec.
+ */
+export function tickersDeLaPeriode(bourse, depuis) {
+  const detenus = (bourse?.positions || []).map((p) => p.ticker);
+  const soldes = (bourse?.operations || [])
+    .filter((op) => (op?.type === "ACHAT" || op?.type === "VENTE") && op.date >= depuis)
+    .map((op) => normalizeTicker(op.asset));
+  return [...new Set([...detenus, ...soldes])].filter(Boolean);
+}
+
+/** Devise de cotation de chaque symbole, d'après la réponse de `fetchHistory`. */
+export const devisesCotation = (reponses = []) =>
+  Object.fromEntries((reponses || []).filter((r) => r?.ok && r.currency).map((r) => [r.symbol, r.currency]));
 
 const ecartJours = (a, b) =>
   Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / JOUR_MS);
@@ -128,9 +152,10 @@ export function premierJourFiable(operations = [], depuis) {
  * @param {Record<string, Record<string, number>>} p.clotures
  *        Cours de clôture indexés par symbole puis par date.
  * @param {Record<string, string>} p.indices  Symbole d'indice -> clé de sortie.
+ * @param {Record<string, string>} p.devises  Devise de cotation par symbole.
  * @returns {{date, valeur, capital, sp500, cac40, msciWorld, reconstitue: true}[]}
  */
-export function reconstituer({ bourse, dates = [], clotures = {}, indices = {} }) {
+export function reconstituer({ bourse, dates = [], clotures = {}, indices = {}, devises = {} }) {
   if (!bourse || dates.length === 0) return [];
 
   // Socle COMPLET : une ligne qui n'y est pas vient du journal, donc elle n'existe
@@ -184,6 +209,20 @@ export function reconstituer({ bourse, dates = [], clotures = {}, indices = {} }
        * rattrapage qui approxime, et `reconstitue: true` le signale.
        */
       valeur += valeurPosition({ ...p, current_price: cours });
+    }
+    // Lignes détenues ce jour-là et SOLDÉES depuis : elles n'ont plus de
+    // position, donc le rejeu ci-dessus ne les rend pas. Les oublier retirait
+    // leur valeur du passé. Sans leur cours, ou sans leur taux de change, le
+    // jour est laissé tel quel.
+    const connues = new Set([...(bourse.positions || []), ...positions].map((p) => normalizeTicker(p.ticker)));
+    for (const [ticker, lot] of rejouerJournal(jusquIci, socle.lots, bourse.positions).lots) {
+      if (connues.has(ticker) || !(lot.quantity > TITRES_EPSILON)) continue;
+      const cours = clotures[ticker]?.[date];
+      if (cours == null || (devises[ticker] ?? "EUR") !== "EUR") {
+        complet = false;
+        break;
+      }
+      valeur += cours * lot.quantity;
     }
     if (!complet) continue;
 
@@ -249,14 +288,19 @@ export function datesCotees(clotures = {}) {
  * Le recalcul rejoue le journal corrigé contre les clôtures réelles. Il ne
  * touche QUE les points dont la valeur change, et laisse le reste intact.
  *
+ * Les jours d'AVANT une correction manuelle de la poche cash sont laissés
+ * tels quels : l'ajustement dit que le journal ne tombait pas juste, sans dire
+ * depuis quand. Le relevé pris ce jour-là en sait plus que lui.
+ *
  * @returns {{date, avant: number, apres: number, ecart: number, entree: object}[]}
  *   Les points qui changeraient, pour l'aperçu. Rien n'est écrit ici.
  */
-export function recalculerReleves({ bourse, historique = [], clotures = {}, indices = {} }) {
-  const dates = historique.map((h) => h.date).filter(Boolean);
+export function recalculerReleves({ bourse, historique = [], clotures = {}, indices = {}, devises = {} }) {
+  const debut = debutRecalculable(bourse);
+  const dates = historique.map((h) => h.date).filter((d) => d && d >= debut);
   if (dates.length === 0) return [];
 
-  const recalcules = reconstituer({ bourse, dates, clotures, indices });
+  const recalcules = reconstituer({ bourse, dates, clotures, indices, devises });
   const parDate = new Map(recalcules.map((r) => [r.date, r]));
 
   const changements = [];
@@ -292,6 +336,42 @@ export function recalculerReleves({ bourse, historique = [], clotures = {}, indi
     });
   }
   return changements;
+}
+
+/** Premier jour que le recalcul sait revivre : celui de la dernière correction de cash, ou "" sans correction. */
+export function debutRecalculable(bourse) {
+  return (bourse?.operations || [])
+    .filter((op) => op?.type === "AJUSTEMENT" && op.date)
+    .map((op) => op.date)
+    .sort()
+    .at(-1) ?? "";
+}
+
+/**
+ * Rend aux relevés RECALCULÉS la valeur qu'ils avaient dans une sauvegarde.
+ *
+ * Rien d'autre ne bouge : ni les relevés pris normalement, ni les jours que la
+ * sauvegarde ne connaît pas. Ces derniers sont comptés (`sansOrigine`) pour
+ * être annoncés : eux gardent leur valeur recalculée.
+ *
+ * @returns {{historique: object[], retablis: {date, avant, apres}[], sansOrigine: string[]}}
+ */
+export function retablirReleves(historique = [], sauvegarde = []) {
+  const origine = new Map((sauvegarde || []).filter((p) => p?.date && Number.isFinite(p.valeur)).map((p) => [p.date, p]));
+  const retablis = [];
+  const sansOrigine = [];
+  const suivant = (historique || []).map((point) => {
+    if (!point?.recalcule) return point;
+    const ancien = origine.get(point.date);
+    if (!ancien) {
+      sansOrigine.push(point.date);
+      return point;
+    }
+    if (ancien.valeur === point.valeur && ancien.capital === point.capital) return point;
+    retablis.push({ date: point.date, avant: point.valeur, apres: ancien.valeur });
+    return ancien;
+  });
+  return { historique: suivant, retablis, sansOrigine };
 }
 
 /** Applique à l'historique les changements validés par l'utilisateur. */

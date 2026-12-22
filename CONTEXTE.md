@@ -51,6 +51,11 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
+- **Recalcul de l'historique corrigé** (2026-12-22) : il oubliait les lignes soldées depuis et défaisait une correction de cash
+  sur tout le passé. Il demande maintenant leurs cours, saute un jour incomplet et ne touche pas aux jours d'avant le dernier
+  `AJUSTEMENT`. `RetablirHistorique.jsx` rend leur valeur d'origine aux seuls relevés `recalcule`, depuis une sauvegarde.
+- **Sauvegarde hebdomadaire sans geste** (2026-12-22, `sauvegardeAuto.js`) : dossier choisi, sinon téléchargement (ordinateur).
+  En plus, 10 copies internes (IndexedDB) : une par semaine, une avant chaque recalcul ou restauration.
 - **Audit du 2026-12-22 corrigé et mis en ligne** : journal rejoué en entier (plus-values, suppression, ordres antidatés
   refusés s'ils prennent les titres d'une vente), taux 2026, devises étrangères, en-tête mobile (loupe sous 1280 px),
   import PDF réservé au compte connecté, mode discret complété, avertissement si l'enregistrement local est refusé.
@@ -74,6 +79,9 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 Aucune. Avant de modifier du code, écrire ici l'objectif, des lignes « Fini quand : … » vérifiables et, au fil du travail, les impasses (pistes essayées qui ont échoué).
 
 ## Prochaines étapes / idées en attente
+- À vérifier par l'utilisateur : « Rétablir depuis une sauvegarde » (Bourse → Performance) sur son compte. Les relevés recalculés
+  postérieurs à sa sauvegarde gardent leur valeur de clôture : l'original n'existe plus.
+- En pause, branche locale `claude/ameliorations-decembre` : sept améliorations (contrat dans son CONTEXTE.md), la première faite.
 - À vérifier par l'utilisateur : les montants de ses vraies lignes dans « Résultat net par ligne », comparés à ceux de
   son courtier ; un import PDF une fois connecté ; l'appli sur son téléphone.
 - Vérifier le fil sur une vraie valeur en production (VusionGroup) : en local, `/api` ne répond pas.

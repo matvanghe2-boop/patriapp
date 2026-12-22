@@ -783,7 +783,7 @@ export function corrigerPlusValueVente(original, ordre) {
 /** Quantité en dessous de laquelle une position est considérée soldée. */
 const QTY_EPSILON = 1e-9;
 
-const normalizeTicker = (s) => String(s ?? "").trim().toUpperCase();
+export const normalizeTicker = (s) => String(s ?? "").trim().toUpperCase();
 
 /**
  * Ordonne les opérations du plus ancien au plus récent.

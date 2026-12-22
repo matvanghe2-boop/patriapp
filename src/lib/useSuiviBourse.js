@@ -5,10 +5,12 @@ import {
 import { facteurConversion, uniteMonetaire } from "./deviseComptes";
 import { fetchQuotes, fetchTauxChange, fetchHistory, fetchScreen } from "./api";
 import { majDividendeAuto, repartitionMensuelle, dividendesAVerifier } from "./dividendesAuto";
-import { plagePour, joursManquants, reconstituer, indexerClotures, datesCotees, ABSENCE_MAX_JOURS, recalculerReleves, appliquerRecalcul } from "./rattrapage";
+import { plagePour, joursManquants, reconstituer, indexerClotures, devisesCotation, tickersDeLaPeriode, datesCotees, ABSENCE_MAX_JOURS, recalculerReleves, appliquerRecalcul } from "./rattrapage";
 import { BENCHMARKS, CLES_INDICE } from "./benchmarks";
 import { identiteDepuisCotation } from "./identiteLigne";
-import { usePersistentState } from "./storage";
+import { garderCopie } from "./sauvegardeAuto";
+import { STORAGE_KEYS } from "./PatrimoineContext";
+import { usePersistentState, exportAllData, estBacASable } from "./storage";
 import { useToast } from "./ToastContext";
 
 const today = () => todayIso();
@@ -369,8 +371,7 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
     // ouvert. Au-delà d'un an, ce n'est plus une absence.
     if (absence < 2 || absence > ABSENCE_MAX_JOURS) return;
 
-    const tickers = [...new Set(bourse.positions.map((p) => p.ticker))];
-    const symboles = [...tickers, ...BENCHMARKS.map((b) => b.symbol)];
+    const symboles = [...tickersDeLaPeriode(bourse, dernier), ...BENCHMARKS.map((b) => b.symbol)];
 
     try {
       // `interval=1d` explicitement : sur une plage courte la route descendrait
@@ -379,7 +380,7 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
       const reponses = await fetchHistory(symboles, plagePour(absence), "1d");
       const clotures = indexerClotures(reponses);
       const dates = joursManquants(bourseHistory, datesCotees(clotures), today());
-      const releves = reconstituer({ bourse, dates, clotures, indices: CLES_INDICE });
+      const releves = reconstituer({ bourse, dates, clotures, indices: CLES_INDICE, devises: devisesCotation(reponses) });
       if (releves.length === 0) return;
 
       const avant = bourseHistory;
@@ -425,8 +426,7 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
       const profondeur = Math.round(
         (new Date(`${today()}T00:00:00`) - new Date(`${premier}T00:00:00`)) / 86400000
       );
-      const tickers = [...new Set(bourse.positions.map((p) => p.ticker))];
-      const symboles = [...tickers, ...BENCHMARKS.map((b) => b.symbol)];
+      const symboles = [...tickersDeLaPeriode(bourse, premier), ...BENCHMARKS.map((b) => b.symbol)];
       const reponses = await fetchHistory(symboles, plagePour(Math.min(profondeur, ABSENCE_MAX_JOURS)), "1d");
       const clotures = indexerClotures(reponses);
       const changements = recalculerReleves({
@@ -434,6 +434,7 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
         historique: bourseHistory,
         clotures,
         indices: CLES_INDICE,
+        devises: devisesCotation(reponses),
       });
       setApercuRecalcul(changements);
     } catch {
@@ -443,9 +444,11 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
     }
   };
 
-  const validerRecalcul = () => {
+  const validerRecalcul = async () => {
     if (!apercuRecalcul || apercuRecalcul.length === 0) return;
     const avant = bourseHistory;
+    // Le message « Annuler » disparaît en quelques secondes ; la copie reste.
+    if (!estBacASable()) await garderCopie("avant le recalcul de l'historique", exportAllData(STORAGE_KEYS));
     setBourseHistory((h) => appliquerRecalcul(h, apercuRecalcul));
     showToast({
       message: `${apercuRecalcul.length} relevé(s) recalculé(s) à partir du journal.`,
