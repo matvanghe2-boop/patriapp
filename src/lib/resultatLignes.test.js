@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { resultatsParLigne, totalResultats } from "./resultatLignes";
-import { applyOperationsToBourse, computeBuyOperation, computeSellOperation } from "./finance";
+import { anneesAvecResultat, apresImpot, resultatsDeLAnnee, resultatsParLigne, totalResultats } from "./resultatLignes";
+import { applyOperationsToBourse, computeBuyOperation, computeSellOperation, tickersSansNom } from "./finance";
 
 // Chaque montant attendu est calculé à la main, dans le commentaire du test.
 
@@ -137,5 +137,54 @@ describe("resultatsParLigne — bout en bout", () => {
     const titres = bourse.positions.reduce((s, p) => s + p.quantity * p.current_price, 0);
     expect(totalResultats(rows).net).toBeCloseTo(bourse.cash_pocket + titres - 2000, 6);
     expect(ligne(rows, "MC.PA").netResult).toBeCloseTo(-63, 6); // 540 − 603
+  });
+});
+
+describe("par année, après impôt, et nom des lignes soldées", () => {
+  const OPS = [
+    { id: "4", type: "DIVIDENDE", date: "2026-05-01", asset: "AI.PA", amount: 20 },
+    { id: "3", type: "VENTE", date: "2026-02-01", asset: "ORA.PA", quantity: 10, price: 8, fees: 0, montantNet: 80, plusValueRealisee: -20 },
+    { id: "2", type: "VENTE", date: "2025-06-01", asset: "AI.PA", quantity: 5, price: 130, fees: 0, montantNet: 650, plusValueRealisee: 150 },
+    { id: "1", type: "ACHAT", date: "2025-01-01", asset: "AI.PA", quantity: 10, price: 100, fees: 0, montantNet: 1000 },
+  ];
+  const POS = [{ ticker: "AI.PA", name: "Air Liquide", quantity: 5, pru: 100, current_price: 110 }];
+  const NOMS = { "ORA.PA": "Orange" };
+
+  it("ne compte que ce qui a été encaissé dans l'année", () => {
+    expect(anneesAvecResultat(OPS)).toEqual(["2026", "2025"]);
+    const l2026 = resultatsDeLAnnee(OPS, POS, NOMS, "2026");
+    expect(l2026.map((l) => [l.key, l.netResult, l.latentPV, l.statut])).toEqual([
+      ["ORA.PA", -20, 0, "cloturee"],
+      ["AI.PA", 20, 0, "en_position"],
+    ]);
+    expect(resultatsDeLAnnee(OPS, POS, NOMS, "2025").map((l) => [l.key, l.netResult])).toEqual([["AI.PA", 150]]);
+  });
+
+  it("donne son nom à une ligne soldée", () => {
+    expect(resultatsParLigne(OPS, POS, NOMS).find((l) => l.key === "ORA.PA").nom).toBe("Orange");
+  });
+
+  it("calcule l'impôt sur le total, et la colonne s'additionne", () => {
+    const lignes = resultatsParLigne(OPS, POS, NOMS); // 150 + 50 + 20 − 20 = 200
+    const pea = apresImpot(lignes, { enveloppe: "PEA", dureeAnnees: 6 });
+    expect(pea.impot).toBeCloseTo(200 * 0.186, 6);
+    expect(totalResultats(pea.lignes).net).toBeCloseTo(200 - 37.2, 6);
+    // Compte-titres : les 20 € de dividendes reçus ne sont pas imposés deux fois.
+    expect(apresImpot(lignes, { enveloppe: "CTO" }).impot).toBeCloseTo(180 * 0.314, 6);
+  });
+
+  it("n'impose rien quand le total est en perte", () => {
+    const r = apresImpot(resultatsDeLAnnee(OPS, POS, NOMS, "2026"), { enveloppe: "CTO" });
+    expect(r.impot).toBe(0);
+    expect(r.regime).toBeNull();
+  });
+
+  it("le journal retient le nom d'une ligne au moment où elle est soldée", () => {
+    const depart = { positions: [{ id: "p", ticker: "ORA.PA", name: "Orange", quantity: 10, pru: 10, current_price: 8 }], operations: [], cash_pocket: 0 };
+    const apres = applyOperationsToBourse(depart, [{ id: "v", type: "VENTE", date: "2026-02-01", asset: "ORA.PA", quantity: 10, price: 8, fees: 0 }]);
+    expect(apres.positions).toEqual([]);
+    expect(apres.noms).toEqual({ "ORA.PA": "Orange" });
+    expect(tickersSansNom(apres)).toEqual([]);
+    expect(tickersSansNom({ ...apres, noms: undefined })).toEqual(["ORA.PA"]);
   });
 });

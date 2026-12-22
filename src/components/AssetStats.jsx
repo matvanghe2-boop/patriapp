@@ -38,7 +38,7 @@ export default function AssetStats({ bourse }) {
   const operations = useMemo(() => bourse?.operations || [], [bourse]);
   const positions = useMemo(() => bourse?.positions || [], [bourse]);
 
-  const rows = useMemo(() => resultatsParLigne(operations, positions), [operations, positions]);
+  const rows = useMemo(() => resultatsParLigne(operations, positions, bourse?.noms), [operations, positions, bourse?.noms]);
 
   const totals = useMemo(() => totalResultats(rows), [rows]);
 

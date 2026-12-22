@@ -1329,7 +1329,36 @@ export function applyOperationsToBourse(bourse, nextOperations, { modeles = [] }
   // retrait. La jauge de plafond et la courbe Capital investi affichent donc
   // le même nombre, au lieu de vivre chacune de leur côté.
   next.peaVersements = Math.max(0, Math.round(investedCapitalAsOf(computeInvestedCapital(next), todayIso())));
-  return next;
+  const noms = retenirNoms(bourse);
+  return noms ? { ...next, noms } : next;
+}
+
+/**
+ * Noms des sociétés passées par le portefeuille, par ticker.
+ *
+ * Le journal ne connaît que le ticker : une fois la ligne soldée, sa position
+ * disparaît et son nom avec elle. Renvoie le même objet s'il n'apprend rien.
+ */
+export function retenirNoms(bourse, enPlus = {}) {
+  const connus = bourse?.noms;
+  const appris = { ...enPlus };
+  for (const p of bourse?.positions || []) {
+    const ticker = normalizeTicker(p?.ticker);
+    if (ticker && p.name && normalizeTicker(p.name) !== ticker) appris[ticker] = p.name;
+  }
+  const nouveau = Object.keys(appris).some((t) => connus?.[t] !== appris[t]);
+  return nouveau ? { ...connus, ...appris } : connus;
+}
+
+/** Tickers soldés dont on ignore encore le nom, à demander avec les cours. */
+export function tickersSansNom(bourse) {
+  const detenus = new Set((bourse?.positions || []).map((p) => normalizeTicker(p.ticker)));
+  const parNom = new Set((bourse?.positions || []).map((p) => normalizeTicker(p.name)));
+  const absents = (bourse?.operations || [])
+    .map((op) => normalizeTicker(op?.asset))
+    // Certaines écritures désignent le titre par son nom : ce n'est pas un symbole.
+    .filter((t) => /^[A-Z0-9][A-Z0-9.^=-]{0,14}$/.test(t) && !detenus.has(t) && !parNom.has(t) && !bourse?.noms?.[t]);
+  return [...new Set(absents)].slice(0, 20);
 }
 
 /**

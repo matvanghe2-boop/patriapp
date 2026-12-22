@@ -1,8 +1,9 @@
+import { useMemo, useState } from "react";
 import { Wallet } from "lucide-react";
 import { Card, CardLabel, CARD_THEMES } from "./ui";
 import AssetLogo from "./AssetLogo";
-import { eurSigne, pct } from "../lib/finance";
-import { totalResultats } from "../lib/resultatLignes";
+import { computePeaAge, eur, eurSigne, pct, pctPlain } from "../lib/finance";
+import { anneesAvecResultat, apresImpot, resultatsDeLAnnee, totalResultats } from "../lib/resultatLignes";
 
 const estNul = (n) => Math.abs(n) < 0.005;
 
@@ -73,9 +74,27 @@ function DetailCompact({ realise, latent, dividendes, children }) {
  *
  * Ne dépend d'aucun historique de relevés : la carte est là dès la première
  * ligne, contrairement aux indicateurs qui l'entourent.
+ *
+ * Deux lectures de plus, sur demande : une année seule (ce qui a été encaissé
+ * cette année-là) et le résultat après impôt.
  */
-export default function ResultatParLigne({ lignes }) {
-  if (lignes.length === 0) return null;
+export default function ResultatParLigne({ lignes: toutes, bourse = {} }) {
+  const { operations, positions, noms, envelope = "PEA", peaOuverture } = bourse;
+  const [annee, setAnnee] = useState(null); // null = depuis le début
+  const [net, setNet] = useState(false);
+
+  const annees = useMemo(() => anneesAvecResultat(operations), [operations]);
+  // L'année choisie peut disparaître avec l'opération qui la portait.
+  const anneeVue = annees.includes(annee) ? annee : null;
+  const brutes = useMemo(
+    () => (anneeVue ? resultatsDeLAnnee(operations, positions, noms, anneeVue) : toutes),
+    [anneeVue, operations, positions, noms, toutes]
+  );
+  const agePea = computePeaAge(peaOuverture);
+  const fisc = apresImpot(brutes, { enveloppe: envelope, dureeAnnees: envelope === "PEA" ? agePea?.years ?? 0 : 0 });
+  const lignes = net ? fisc.lignes : brutes;
+
+  if (toutes.length === 0) return null;
 
   // Du meilleur au moins bon dans chaque groupe. Sans le titre du second, la
   // liste descendait jusqu'à la pire ligne puis repartait à la hausse : le tri
@@ -87,20 +106,56 @@ export default function ResultatParLigne({ lignes }) {
   ].filter((g) => g.lignes.length > 0);
   const avecTitres = groupes.some((g) => g.titre === "Plus en portefeuille");
   const total = totalResultats(lignes);
+  const bouton = (actif) =>
+    `btn-flash rounded-lg border px-2.5 py-1 text-xs font-medium ${
+      actif ? "border-violet-400/50 bg-violet-500/15 text-violet-200" : "border-slate-700 text-slate-400 hover:text-slate-200"
+    }`;
 
   return (
     <Card accent={CARD_THEMES.violet}>
       <CardLabel icon={Wallet}>Résultat net par ligne</CardLabel>
       <p className="text-xs text-slate-400 mb-2">
-        Réalisé (plus et moins-values des ventes) + latent + dividendes, avant impôt.
+        {anneeVue
+          ? `Ventes et dividendes encaissés en ${anneeVue}, sans le latent, `
+          : "Réalisé (plus et moins-values des ventes) + latent + dividendes, "}
+        {net ? "après impôt." : "avant impôt."}
       </p>
+      <div className="flex flex-wrap items-center gap-1.5 mb-2">
+        {annees.length > 0 && (
+          <div role="group" aria-label="Période du résultat" className="flex flex-wrap gap-1.5">
+            {[null, ...annees].map((a) => (
+              <button key={a ?? "tout"} type="button" aria-pressed={anneeVue === a} onClick={() => setAnnee(a)} className={bouton(anneeVue === a)}>
+                {a ?? "Depuis le début"}
+              </button>
+            ))}
+          </div>
+        )}
+        <button type="button" aria-pressed={net} onClick={() => setNet((n) => !n)} className={`${bouton(net)} sm:ml-auto`}>
+          Après impôt
+        </button>
+      </div>
+      {net && (
+        <p className="text-micro text-slate-400 mb-2">
+          {fisc.regime ? (
+            <>
+              Impôt estimé : <span className="ghost-blur text-slate-200">{eur(fisc.impot, 2)}</span> ({pctPlain(fisc.tauxPct, 1)} du
+              gain total). {fisc.regime}.{" "}
+              {envelope === "PEA" && "Dans un PEA, il n'est dû que si tu retires l'argent. "}
+              {envelope === "PEA" && !agePea && "Date d'ouverture inconnue : moins de 5 ans supposés. "}
+              Chaque ligne en porte sa part ; une ligne en perte l&apos;allège.
+            </>
+          ) : (
+            "Pas de gain au total : aucun impôt."
+          )}
+        </p>
+      )}
       <div className="overflow-x-auto">
         <table aria-label="Résultat net par ligne" className="table-donnees text-sm mt-1">
           <thead>
             <tr className="text-left">
               <th scope="col">Ligne</th>
               <th scope="col" className="col-nombre hidden lg:table-cell">Réalisé</th>
-              <th scope="col" className="col-nombre hidden lg:table-cell">Latent</th>
+              {!anneeVue && <th scope="col" className="col-nombre hidden lg:table-cell">Latent</th>}
               <th scope="col" className="col-nombre hidden lg:table-cell">Dividendes</th>
               <th scope="col" className="col-nombre">Résultat net</th>
             </tr>
@@ -134,7 +189,7 @@ export default function ResultatParLigne({ lignes }) {
                     <Detail valeur={l.realizedPV} />
                     <GainsEtPertes ligne={l} />
                   </td>
-                  <td className="col-nombre hidden lg:table-cell"><Detail valeur={l.latentPV} /></td>
+                  {!anneeVue && <td className="col-nombre hidden lg:table-cell"><Detail valeur={l.latentPV} /></td>}
                   <td className="col-nombre hidden lg:table-cell"><Detail valeur={l.dividendsTotal} /></td>
                   <td className="col-nombre"><ResultatNet valeur={l.netResult} rendementPct={l.rendementPct} /></td>
                 </tr>
@@ -148,7 +203,7 @@ export default function ResultatParLigne({ lignes }) {
                 <DetailCompact realise={total.realise} latent={total.latent} dividendes={total.dividendes} />
               </th>
               <td className="col-nombre hidden lg:table-cell"><Detail valeur={total.realise} /></td>
-              <td className="col-nombre hidden lg:table-cell"><Detail valeur={total.latent} /></td>
+              {!anneeVue && <td className="col-nombre hidden lg:table-cell"><Detail valeur={total.latent} /></td>}
               <td className="col-nombre hidden lg:table-cell"><Detail valeur={total.dividendes} /></td>
               <td className="col-nombre"><ResultatNet valeur={total.net} rendementPct={total.rendementPct} /></td>
             </tr>

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import {
   upsertByDate, computeInvestedCapital, investedCapitalAsOf, todayIso, valeurPosition, prixEnDevise, accorderDevises,
+  retenirNoms, tickersSansNom,
 } from "./finance";
 import { facteurConversion, uniteMonetaire } from "./deviseComptes";
 import { fetchQuotes, fetchTauxChange, fetchHistory, fetchScreen } from "./api";
@@ -249,7 +250,9 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
     if (!silent) { setTrackLoading(true); setTrackError(""); }
     try {
       const tickers = [...new Set(bourse.positions.map((p) => p.ticker))];
-      const allSymbols = [...tickers, ...BENCHMARKS.map((b) => b.symbol)];
+      // Les lignes soldées dont on ignore le nom, demandées une fois avec le reste.
+      const soldes = tickersSansNom(bourse);
+      const allSymbols = [...tickers, ...soldes, ...BENCHMARKS.map((b) => b.symbol)];
       const quotes = allSymbols.length > 0 ? await fetchQuotes(allSymbols) : [];
       const priceMap = {};
       const veilleMap = {};
@@ -290,8 +293,10 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
       // née du journal comptait ses dollars comme des euros, sans le dire,
       // jusqu'à la première pression sur « Actualiser les cours ».
       const versEuro = await chargerTaux(tickers.map((t) => cotationMap[t]).filter(Boolean));
+      const nomsLus = Object.fromEntries(soldes.filter((t) => cotationMap[t]?.name).map((t) => [t, cotationMap[t].name]));
       const majCours = (b) => accorderDevises({
         ...b,
+        noms: retenirNoms(b, nomsLus),
         ...(tickers.some((t) => priceMap[t] != null) ? { pricesUpdatedAt: new Date().toISOString() } : {}),
         positions: b.positions.map((p) =>
           cotationMap[p.ticker]
@@ -306,7 +311,7 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
         ),
       });
       const aJour = majCours(bourse);
-      if (tickers.some((t) => cotationMap[t])) {
+      if ([...tickers, ...soldes].some((t) => cotationMap[t])) {
         signalerPruConverti(aJour);
         setBourseAuto(majCours);
         signalerReclassement((ticker) => cotationMap[ticker]);
@@ -334,8 +339,10 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
       };
       setBourseHistory((h) => upsertByDate(h, entry));
 
-      const failed = quotes.filter((q) => !q.ok).length;
-      if (failed > 0) setTrackError(`${failed} cotation(s) sur ${quotes.length} indisponible(s).`);
+      // Une société soldée a pu quitter la cote : son absence n'est pas une panne.
+      const suivies = quotes.filter((q) => !soldes.includes(q.symbol));
+      const failed = suivies.filter((q) => !q.ok).length;
+      if (failed > 0) setTrackError(`${failed} cotation(s) sur ${suivies.length} indisponible(s).`);
     } catch {
       setTrackError("Mise à jour du suivi impossible — vérifie ta connexion internet.");
     } finally {

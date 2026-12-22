@@ -1,4 +1,5 @@
 import { coutPosition, valeurPosition } from "./finance";
+import { fiscaliteEnveloppe } from "../../shared/horizon";
 
 /**
  * Résultat net de chaque ligne, en euros : ce qu'elle a déjà rapporté (plus et
@@ -19,7 +20,7 @@ import { coutPosition, valeurPosition } from "./finance";
 const normaliser = (s) => String(s ?? "").trim().toUpperCase();
 const somme = (liste, f) => liste.reduce((s, x) => s + (Number(f(x)) || 0), 0);
 
-export function resultatsParLigne(operations = [], positions = []) {
+export function resultatsParLigne(operations = [], positions = [], noms = {}) {
   const lignes = new Map();
   // Le journal désigne un titre par son ticker ou par son nom : les deux
   // doivent mener à la même ligne, sinon son latent compterait deux fois.
@@ -76,7 +77,9 @@ export function resultatsParLigne(operations = [], positions = []) {
     return {
       key,
       label,
-      nom,
+      // Une ligne soldée n'a plus de position : son nom vient de la mémoire
+      // tenue par le journal (`bourse.noms`).
+      nom: nom ?? noms?.[key] ?? null,
       statut: currentQty > 0 ? "en_position" : ventes.length > 0 ? "cloturee" : "inconnu",
       nbOperations: ops.length,
       totalBuyQty: somme(achats, (o) => o.quantity),
@@ -122,5 +125,53 @@ export function totalResultats(rows) {
     dividendes: somme(rows, (r) => r.dividendsTotal),
     net,
     rendementPct: investi > 0 ? (net / investi) * 100 : null,
+  };
+}
+
+/** Années où une vente ou un dividende a été encaissé, de la plus récente à la plus ancienne. */
+export function anneesAvecResultat(operations = []) {
+  const annees = operations.filter((o) => (o?.type === "VENTE" || o?.type === "DIVIDENDE") && o.date).map((o) => o.date.slice(0, 4));
+  return [...new Set(annees)].sort().reverse();
+}
+
+/**
+ * Ce que chaque ligne a rapporté dans une année : ventes et dividendes encaissés.
+ *
+ * Le latent n'y est pas : c'est la valeur d'aujourd'hui, il n'appartient à
+ * aucune année tant que rien n'est vendu.
+ */
+export function resultatsDeLAnnee(operations = [], positions = [], noms = {}, annee) {
+  const statuts = new Map(resultatsParLigne(operations, positions, noms).map((l) => [l.key, l.statut]));
+  const deLAnnee = operations.filter((o) => o?.date?.startsWith(annee) && (o.type === "VENTE" || o.type === "DIVIDENDE"));
+  // Positions vidées : elles ne servent plus qu'à donner les noms.
+  const vides = positions.map((p) => ({ ...p, quantity: 0 }));
+  return resultatsParLigne(deLAnnee, vides, noms)
+    .filter((l) => l.nbOperations > 0)
+    .map((l) => ({ ...l, statut: statuts.get(l.key) ?? l.statut }));
+}
+
+/**
+ * Ce qui resterait après impôt, si tout était vendu et retiré aujourd'hui.
+ *
+ * L'impôt se calcule sur le TOTAL, pas ligne par ligne : les pertes viennent en
+ * déduction des gains. Chaque ligne en porte ensuite sa part, au même taux, pour
+ * que la colonne s'additionne ; une ligne en perte allège donc l'impôt.
+ *
+ * Compte-titres : les dividendes du journal sont ceux REÇUS, déjà nets de
+ * prélèvements. Les imposer ici les taxerait deux fois.
+ */
+export function apresImpot(lignes = [], { enveloppe = "PEA", dureeAnnees = 0 } = {}) {
+  const imposable = (l) => l.realizedPV + l.latentPV + (enveloppe === "CTO" ? 0 : l.dividendsTotal);
+  const base = somme(lignes, imposable);
+  const fisc = base > 0 ? fiscaliteEnveloppe({ enveloppe, montant: base, plusValue: base, dureeDetentionAnnees: dureeAnnees }) : null;
+  const taux = fisc ? fisc.totalPrelevements / base : 0;
+  return {
+    impot: fisc?.totalPrelevements ?? 0,
+    tauxPct: taux * 100,
+    regime: fisc?.regimeApplique ?? null,
+    lignes: lignes.map((l) => {
+      const netResult = l.netResult - imposable(l) * taux;
+      return { ...l, netResult, rendementPct: l.totalInvested > 0 ? (netResult / l.totalInvested) * 100 : null };
+    }),
   };
 }

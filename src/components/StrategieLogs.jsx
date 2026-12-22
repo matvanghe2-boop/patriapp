@@ -1023,7 +1023,7 @@ export default function StrategieLogs({
   }, [notes, search, filtre, aujourdhui]);
 
   const closingNote = closingId ? notes.find((n) => n.id === closingId) : null;
-  const statsLignes = useMemo(() => resultatsParLigne(bourse?.operations || [], positions), [bourse, positions]);
+  const statsLignes = useMemo(() => resultatsParLigne(bourse?.operations || [], positions, bourse?.noms), [bourse, positions]);
   const suggestionCloture = closingNote?.ticker
     ? statsLignes.find((r) => r.key === closingNote.ticker.toUpperCase())?.rendementPct ?? null
     : null;

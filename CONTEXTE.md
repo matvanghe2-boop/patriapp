@@ -77,7 +77,24 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 
 ## Tâche en cours
 
-Aucune. Avant de modifier du code, écrire ici l'objectif, des lignes « Fini quand : … » vérifiables et, au fil du travail, les impasses (pistes essayées qui ont échoué).
+**Objectif** (2026-12-22) : sept améliorations choisies par l'utilisateur. Écartés par lui : plusieurs comptes, bilan fiscal
+annuel, découpage de Performance en onglets, ordres en devise.
+
+- Fini quand (A) : « Résultat net par ligne » se filtre par année (réalisé + dividendes de l'année) et s'affiche après impôt,
+  total compris ; une société soldée garde son nom (`resultatLignes.test.js`, `ResultatParLigne.test.jsx`).
+- Fini quand (B) : un relevé PDF n'écrit rien avant validation de son aperçu, où l'on décoche un ordre (`Operations.test.jsx`).
+- Fini quand (C) : les ordres figés d'une ligne cohérente se reconstruisent sans changer titres ni cash, avec aperçu et
+  « Annuler » ; une ligne incohérente est laissée telle quelle avec la raison (`reconstruction.test.js`).
+- Fini quand (D) : le rééquilibrage compte les frais, écarte les ordres où ils dépassent 1 %, n'annonce un impôt que sur un
+  compte-titres, et donne l'apport qui éviterait toute vente (`reequilibrage.test.js`).
+- Fini quand (E) : un investissement programmé donne sa prochaine date, compare prévu et réel d'après le journal, et rappelle
+  l'achat oublié dans « À faire » (`investissementProgramme.test.js`).
+- Fini quand (F) : Marché montre un fil de toutes les lignes détenues, filtrable par type, avec les annonces nouvelles depuis la
+  dernière visite (`filGlobal.test.jsx`).
+- Fini quand (G) : le service worker, sans l'appli ouverte, compare les seuils aux cours et notifie une seule fois, sans
+  montant personnel (`alertesFermees.test.js`).
+- À vérifier par l'utilisateur : (G) sur son téléphone, appli installée ; (B) avec un vrai relevé.
+- Impasses : aucune.
 
 ## Prochaines étapes / idées en attente
 - À vérifier par l'utilisateur : « Rétablir depuis une sauvegarde » (Bourse → Performance) sur son compte. Les relevés recalculés

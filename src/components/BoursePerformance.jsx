@@ -292,7 +292,7 @@ export default function PerformanceTab({
   const sharpe = useMemo(() => computeSharpeRatio(history), [history]);
   const bestWorst = useMemo(() => computeBestWorst(history), [history]);
   const alphaBeta = useMemo(() => computeAlphaBeta(history, "sp500"), [history]);
-  const resultats = useMemo(() => resultatsParLigne(operations, bourse.positions), [operations, bourse.positions]);
+  const resultats = useMemo(() => resultatsParLigne(operations, bourse.positions, bourse.noms), [operations, bourse.positions, bourse.noms]);
   const rolling = useMemo(() => computeRollingPerformance(history), [history]);
   const feeEfficiency = useMemo(() => computeFeeEfficiency(operations, bourseGainAbs), [operations, bourseGainAbs]);
   const tsr = useMemo(() => computeTSR(history, operations), [history, operations]);
@@ -662,7 +662,7 @@ export default function PerformanceTab({
       {/* ─── Résultat net par ligne ───
           Hors des deux blocs conditionnels : il se calcule sur les positions et
           le journal, sans attendre un historique de relevés. */}
-      <ResultatParLigne lignes={resultats} />
+      <ResultatParLigne lignes={resultats} bourse={bourse} />
 
       {hasEnoughHistory && (
         <>

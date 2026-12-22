@@ -94,6 +94,22 @@ describe("Performance — résultat net par ligne", () => {
     expect(screen.queryByRole("table", { name: /Résultat net par ligne/i })).toBeNull();
   });
 
+  it("se lit année par année, puis après impôt, total compris", () => {
+    performance({ ...BOURSE, noms: { "ORA.PA": "Orange" }, peaOuverture: "2015-01-01" });
+    expect(texte(rangee("ORA.PA"))).toMatch(/Orange/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Après impôt" }));
+    // PEA de plus de cinq ans : 18,6 % de 171 € = 31,81 €.
+    expect(texte(within(tableau()).getByRole("row", { name: /^Total/ }))).toMatch(/\+139,19 €/);
+    fireEvent.click(screen.getByRole("button", { name: "Après impôt" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "2026" }));
+    expect(screen.getByRole("button", { name: "2026" })).toHaveAttribute("aria-pressed", "true");
+    // Le latent (87 €) n'appartient pas à l'année : 76 + 18 − 10.
+    expect(texte(within(tableau()).getByRole("row", { name: /^Total/ }))).toMatch(/\+84,00 €/);
+    expect(within(tableau()).queryByRole("columnheader", { name: "Latent" })).toBeNull();
+  });
+
   it("masque chaque montant en mode discret", () => {
     performance();
     // Tout ce qui reste une fois les montants floutés retirés ne doit plus contenir d'euros.
