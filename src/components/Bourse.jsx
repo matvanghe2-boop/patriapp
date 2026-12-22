@@ -120,9 +120,8 @@ export default function Bourse() {
   };
 
   // ─── État de l'onglet Performance ────────────────────────────────────────
-  const [perfRange, setPerfRange] = useState("MAX"); // "1M" | "3M" | "YTD" | "1A" | "MAX"
+  const [perfRange, setPerfRange] = useState("MAX"); // "1M" | "3M" | "6M" | "YTD" | "1A" | "MAX"
   const [selectedBenchmarks, setSelectedBenchmarks] = useState(["^GSPC", "^FCHI", "URTH"]);
-  const [showDividendsReinvested, setShowDividendsReinvested] = useState(false);
 
   // Retrouve la note de thèse la plus pertinente pour un ticker : priorité à
   // une note active (non clôturée), sinon la plus récente toutes confondues.
@@ -353,6 +352,9 @@ export default function Bourse() {
       <OngletsGlissants
         className="teinte-violet"
         ariaLabel="Sections de PEA & Bourse"
+        // Performance a sa propre barre, celle des parties : une seule reste
+        // collée en haut, sinon elles prendraient un cinquième du téléphone.
+        colle={subTab !== "performance"}
         actif={subTab}
         onChange={setSubTab}
         onglets={[
@@ -898,8 +900,6 @@ export default function Bourse() {
         setPerfRange={setPerfRange}
         selectedBenchmarks={selectedBenchmarks}
         setSelectedBenchmarks={setSelectedBenchmarks}
-        showDividendsReinvested={showDividendsReinvested}
-        setShowDividendsReinvested={setShowDividendsReinvested}
       />
       )}
 

@@ -6,6 +6,7 @@ import { eur, pct, compact } from "../lib/finance";
 import { fetchHistory } from "../lib/api";
 import { memeArgentDansUnIndice } from "../lib/performanceComparee";
 import { usePersistentState } from "../lib/storage";
+import Explication from "./performance/Explication";
 
 /**
  * « Mes choix valent-ils mieux qu'un ETF ? »
@@ -84,9 +85,9 @@ export default function MemeArgentEtf({ history = [] }) {
   return (
     <Card accent={CARD_THEMES.violet}>
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <CardLabel icon={Scale}>Le même argent, aux mêmes dates, dans un ETF</CardLabel>
-        <label className="flex items-center gap-2 text-micro text-slate-500">
-          Comparer à
+        <CardLabel icon={Scale}>Le même argent dans un ETF</CardLabel>
+        <label className="flex items-center gap-2 text-micro text-slate-400">
+          ETF
           <select
             value={ETF.symbole}
             onChange={(e) => setChoix(e.target.value)}
@@ -111,16 +112,15 @@ export default function MemeArgentEtf({ history = [] }) {
         </p>
       ) : (
         <>
-          <p className="text-sm text-slate-200 mt-1">
-            Depuis le {dateCourte(resultat.depuis)}, tes choix ont fait{" "}
-            <span
-              className={`font-data tabular-nums ghost-blur ${resultat.ecart >= 0 ? "text-emerald-300" : "text-rose-300"}`}
-            >
+          <p className="flex items-baseline gap-x-2 flex-wrap mt-2">
+            <span className={`font-display text-2xl ghost-blur ${resultat.ecart >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
               {resultat.ecart >= 0 ? "+" : "−"}
               {eur(Math.abs(resultat.ecart))}
-            </span>{" "}
-            {resultat.ecart >= 0 ? "de mieux" : "de moins"} qu&apos;un {ETF.detail} acheté avec le même argent
-            {resultat.ecartPct != null && <> ({pct(resultat.ecartPct)})</>}.
+            </span>
+            <span className="text-xs text-slate-400">
+              {resultat.ecartPct != null && <>({pct(resultat.ecartPct)}) </>}
+              {resultat.ecart >= 0 ? "de plus" : "de moins"} que dans l&apos;ETF, depuis le {dateCourte(resultat.depuis)}
+            </span>
           </p>
 
           <div style={{ height: 180 }} className="mt-3 ghost-blur">
@@ -138,7 +138,7 @@ export default function MemeArgentEtf({ history = [] }) {
                   tick={{ fill: "rgb(var(--c-slate-500))", fontSize: 10 }}
                   axisLine={false}
                   tickLine={false}
-                  width={40}
+                  width={56}
                   tickFormatter={(v) => compact(v)}
                   domain={["auto", "auto"]}
                 />
@@ -161,12 +161,16 @@ export default function MemeArgentEtf({ history = [] }) {
             </span>
           </div>
 
-          <p className="text-micro text-slate-500 mt-2">
-            Au premier relevé, toute la valeur du portefeuille est placée dans l&apos;ETF ; chaque versement
-            suivant y est investi le jour même, chaque retrait en revend des parts. L&apos;ETF est
-            capitalisant : il réinvestit ses dividendes comme ton portefeuille compte les tiens. Ses frais de
-            gestion sont déjà dans son cours ; les frais de courtage de l&apos;achat ne sont pas comptés.
-          </p>
+          <Explication>
+            <p>
+              Au premier relevé, toute la valeur du portefeuille est placée dans l&apos;ETF {ETF.detail} ; chaque versement suivant y
+              est investi le jour même, chaque retrait en revend des parts.
+            </p>
+            <p>
+              L&apos;ETF est capitalisant : il réinvestit ses dividendes comme ton portefeuille compte les tiens. Ses frais de
+              gestion sont déjà dans son cours ; les frais de courtage de l&apos;achat ne sont pas comptés.
+            </p>
+          </Explication>
         </>
       )}
     </Card>

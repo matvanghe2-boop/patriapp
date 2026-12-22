@@ -352,6 +352,16 @@ src/components/graphiques.test.jsx
 src/components/modeDiscret.test.jsx
 src/components/nouveauxWidgets.test.jsx
 src/components/ongletsRefondus.test.jsx
+src/components/performance/ChiffresCles.jsx
+src/components/performance/ChoixPeriode.jsx
+src/components/performance/Comparer.jsx
+src/components/performance/CourbeValeur.jsx
+src/components/performance/Essentiel.jsx
+src/components/performance/Explication.jsx
+src/components/performance/OutilsHistorique.jsx
+src/components/performance/Risque.jsx
+src/components/performance/TriParLigne.jsx
+src/components/performance/decoupage.test.jsx
 src/components/refonte.test.jsx
 src/components/scenes.test.jsx
 src/components/ui.jsx

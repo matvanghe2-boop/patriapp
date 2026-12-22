@@ -20,7 +20,10 @@ export function lireHash(hash = typeof window !== "undefined" ? window.location.
   return { onglet, sous };
 }
 
-const versHash = (onglet, sous) => `#/${onglet}${sous ? `/${sous}` : ""}`;
+/** Troisième segment, la PARTIE d'un sous-onglet : `#/bourse/performance/risque` → "risque". */
+const lirePartie = () => (typeof window !== "undefined" ? window.location.hash : "").split("?")[0].split("/")[3] || "";
+
+const versHash = (onglet, sous, partie = "") => `#/${onglet}${sous ? `/${sous}${partie ? `/${partie}` : ""}` : ""}`;
 
 /**
  * Navigation depuis n'importe quel composant, sans avoir à faire descendre un
@@ -109,7 +112,7 @@ export function useHashRoute(validTabs, defaultTab, aliases = {}) {
       const resolved = read();
       const { onglet, sous } = lireHash();
       setTabState(resolved);
-      const attendu = versHash(resolved, onglet === resolved ? sous : "");
+      const attendu = versHash(resolved, onglet === resolved ? sous : "", lirePartie());
       if (window.location.hash !== attendu) {
         window.history.replaceState(null, "", attendu);
       }
@@ -143,15 +146,27 @@ export function useHashRoute(validTabs, defaultTab, aliases = {}) {
  * @param {string}   defaut  Sous-onglet affiché sans indication dans l'URL.
  */
 export function useSousOnglet(ids, defaut) {
+  return useSegment(ids, defaut, "sous");
+}
+
+/**
+ * Partie d'un sous-onglet, dans le troisième segment du hash, avec les mêmes
+ * règles. Changer de sous-onglet l'efface : elle n'appartient qu'à lui.
+ */
+export function usePartie(ids, defaut) {
+  return useSegment(ids, defaut, "partie");
+}
+
+function useSegment(ids, defaut, segment) {
   // Les appelants passent un littéral, recréé à chaque rendu : on se cale sur
   // son CONTENU pour que les rappels ci-dessous restent stables.
   const cle = ids.join("|");
   const valides = useMemo(() => cle.split("|"), [cle]);
 
   const lire = useCallback(() => {
-    const { sous } = lireHash();
-    return valides.includes(sous) ? sous : defaut;
-  }, [valides, defaut]);
+    const lu = segment === "partie" ? lirePartie() : lireHash().sous;
+    return valides.includes(lu) ? lu : defaut;
+  }, [valides, defaut, segment]);
 
   const [sous, setSousState] = useState(lire);
 
@@ -169,13 +184,14 @@ export function useSousOnglet(ids, defaut) {
       const valeur = typeof suivant === "function" ? suivant(lire()) : suivant;
       if (!valides.includes(valeur)) return;
       setSousState(valeur);
-      const { onglet } = lireHash();
+      const { onglet, sous: sousLu } = lireHash();
+      const ecrit = valeur === defaut ? "" : valeur;
       if (onglet) {
-        window.history.replaceState(null, "", versHash(onglet, valeur === defaut ? "" : valeur));
+        window.history.replaceState(null, "", segment === "partie" ? versHash(onglet, sousLu, ecrit) : versHash(onglet, ecrit));
         window.dispatchEvent(new Event(EVENEMENT_SOUS_ONGLET));
       }
     },
-    [lire, valides, defaut]
+    [lire, valides, defaut, segment]
   );
 
   return [sous, setSous];

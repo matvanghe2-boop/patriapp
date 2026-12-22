@@ -6,6 +6,7 @@ import { fetchHistory, fetchTauxChange } from "../lib/api";
 import { ventesAvecRecul, qualiteAchats, periodeNecessaire, TIERS } from "../lib/decisions";
 import { uniteMonetaire } from "../lib/deviseComptes";
 import { useMaintenant } from "../lib/useMaintenant";
+import Explication, { Depliant, VoirPlus } from "./performance/Explication";
 
 /**
  * Mes ventes avec le recul, et la qualité de mes points d'entrée.
@@ -88,10 +89,16 @@ export default function MesDecisions({ bourse }) {
 
   if (!listeTickers) return null;
 
+  const noms = Object.fromEntries(
+    [...Object.entries(bourse?.noms || {}), ...(bourse?.positions || []).map((p) => [p.ticker, p.name])]
+      .filter(([, nom]) => nom)
+      .map(([t, nom]) => [String(t).toUpperCase(), nom])
+  );
+
   return (
     <>
-      <CarteVentes ventes={ventes} erreur={erreur} />
-      <CarteAchats achats={achats} erreur={erreur} />
+      <CarteVentes ventes={ventes} erreur={erreur} noms={noms} />
+      <CarteAchats achats={achats} erreur={erreur} noms={noms} />
     </>
   );
 }
@@ -122,7 +129,11 @@ function AchatsEcartes({ achats }) {
   );
 }
 
-function CarteVentes({ ventes, erreur }) {
+const VENTES_VISIBLES = 4;
+
+function CarteVentes({ ventes, erreur, noms }) {
+  const [tout, setTout] = useState(false);
+  const reste = (ventes?.ventes.length ?? 0) - VENTES_VISIBLES;
   return (
     <Card accent={CARD_THEMES.violet}>
       <CardLabel icon={Undo2}>Mes ventes, avec le recul</CardLabel>
@@ -134,53 +145,62 @@ function CarteVentes({ ventes, erreur }) {
         <>
           {ventes.nbComptees > 0 && (
             <>
-              <p className="text-sm text-slate-300 mt-1">
-                {ventes.bilan >= 0 ? "Garder aurait rapporté " : "Vendre t'a évité "}
-                <span className={`font-data font-semibold ghost-blur ${ventes.bilan >= 0 ? "text-rose-400" : "text-emerald-400"}`}>
+              <p className="flex items-baseline gap-x-2 flex-wrap">
+                <span className={`font-display text-2xl ghost-blur ${ventes.bilan >= 0 ? "text-rose-400" : "text-emerald-400"}`}>
+                  {ventes.bilan >= 0 ? "+" : "−"}
                   {eur(Math.abs(ventes.bilan), 0)}
                 </span>
-                {ventes.bilan >= 0 ? " de plus que tes ventes, dividendes compris." : " par rapport au fait de garder, dividendes compris."}
+                <span className="text-xs text-slate-400">si tu avais tout gardé au lieu de vendre</span>
               </p>
-              <p className="text-micro text-slate-500 mt-0.5">
-                Sur {ventes.nbComptees} vente{ventes.nbComptees > 1 ? "s" : ""} : <span className="ghost-blur">{eur(ventes.manque, 0)}</span> manqués
-                sur les titres repartis à la hausse, <span className="ghost-blur">{eur(ventes.evite, 0)}</span> évités sur ceux qui ont baissé.
+              {/* Les deux montants, à la même échelle : ce que vendre a coûté, ce
+                  que vendre a évité. */}
+              <div className="flex h-2.5 gap-0.5 mt-3 rounded-full overflow-hidden" aria-hidden="true">
+                {ventes.manque > 0 && <div className="bg-rose-400" style={{ flexGrow: ventes.manque }} />}
+                {ventes.evite > 0 && <div className="bg-emerald-400" style={{ flexGrow: ventes.evite }} />}
+              </div>
+              <p className="flex justify-between gap-3 text-micro text-slate-400 mt-1">
+                <span><span className="ghost-blur">{eur(ventes.manque, 0)}</span> manqués</span>
+                <span className="text-right"><span className="ghost-blur">{eur(ventes.evite, 0)}</span> évités</span>
               </p>
             </>
           )}
 
           <ul className="mt-3 divide-y divide-slate-800/60">
-            {ventes.ventes.slice(0, 12).map((v) => (
-              <li key={v.id || `${v.ticker}-${v.date}`} className="flex items-center gap-3 py-2 text-xs">
-                <span className="w-24 shrink-0 text-slate-500">{dateFr(v.date)}</span>
+            {(tout ? ventes.ventes : ventes.ventes.slice(0, VENTES_VISIBLES)).map((v) => (
+              <li key={v.id || `${v.ticker}-${v.date}`} className="flex items-center gap-3 py-2 text-sm">
                 <span className="min-w-0 flex-1">
-                  <span className="font-data text-slate-200">{v.ticker}</span>
-                  <span className="text-slate-500"> · {nombre(v.quantite, v.quantite % 1 ? 2 : 0)} vendus à {prixEnDevise(v.prixVente, v.unite)}</span>
-                  {v.statut === "ok" && (
-                    <span className="text-slate-500">
-                      {" "}→ {prixEnDevise(v.cours, v.unite)} aujourd&apos;hui ({pct(v.variationPct, 0)})
-                    </span>
-                  )}
+                  <span className="text-slate-200">{noms[v.ticker] || v.ticker}</span>
+                  <span className="text-micro text-slate-500"> · {dateFr(v.date)}</span>
+                  <span className="block text-micro text-slate-400">
+                    <span className="ghost-blur">{nombre(v.quantite, v.quantite % 1 ? 2 : 0)}</span> vendus à {prixEnDevise(v.prixVente, v.unite)}
+                    {v.statut === "ok" ? <> → {prixEnDevise(v.cours, v.unite)} ({pct(v.variationPct, 0)})</> : <> · {RAISONS[v.statut]}</>}
+                  </span>
                 </span>
-                {v.statut === "ok" ? (
+                {v.statut === "ok" && (
                   <span
                     className={`font-data tabular-nums shrink-0 ghost-blur ${v.ecart >= 0 ? "text-rose-400" : "text-emerald-400"}`}
                     title={v.dividendesManques > 0 ? `dont ${nombre(v.dividendesManques, 2)} ${v.devise} de dividendes détachés depuis` : undefined}
                   >
                     {v.ecartEuro != null ? `${v.ecart >= 0 ? "+" : "−"}${eur(Math.abs(v.ecartEuro), 0)}` : `${nombre(v.ecart, 0)} ${v.devise}`}
                   </span>
-                ) : (
-                  <span className="text-micro text-slate-500 shrink-0 max-w-[12rem] text-right">{RAISONS[v.statut]}</span>
                 )}
               </li>
             ))}
           </ul>
+          {reste > 0 && (
+            <VoirPlus ouvert={tout} onClick={() => setTout((t) => !t)}>
+              {tout ? "Voir moins" : reste > 1 ? `Voir les ${reste} autres ventes` : "Voir l'autre vente"}
+            </VoirPlus>
+          )}
 
-          <p className="text-micro text-slate-500 mt-2">
-            En <span className="text-rose-400">rouge</span>, ce que garder aurait rapporté de plus ; en{" "}
-            <span className="text-emerald-400">vert</span>, la baisse évitée. Écart = (cours d&apos;aujourd&apos;hui − prix de
-            vente) × quantité, plus les dividendes détachés depuis. Hors frais et fiscalité ; divisions d&apos;actions du journal
-            prises en compte.
-          </p>
+          <Explication titre="Comment lire ces montants">
+            <p>
+              En <span className="text-rose-400">rouge</span>, ce que garder aurait rapporté de plus ; en{" "}
+              <span className="text-emerald-400">vert</span>, la baisse évitée. Écart = (cours d&apos;aujourd&apos;hui − prix de
+              vente) × quantité, plus les dividendes détachés depuis.
+            </p>
+            <p>Hors frais et fiscalité ; divisions d&apos;actions du journal prises en compte.</p>
+          </Explication>
         </>
       )}
     </Card>
@@ -189,7 +209,7 @@ function CarteVentes({ ventes, erreur }) {
 
 const COULEURS_TIERS = { bas: "bg-emerald-400", milieu: "bg-amber-300", haut: "bg-rose-400" };
 
-function CarteAchats({ achats, erreur }) {
+function CarteAchats({ achats, erreur, noms }) {
   if (achats && achats.achats.length === 0) return null;
   const total = achats ? achats.repartition.bas + achats.repartition.milieu + achats.repartition.haut : 0;
 
@@ -205,20 +225,9 @@ function CarteAchats({ achats, erreur }) {
         </>
       ) : (
         <>
-          <p className="text-sm text-slate-300 mt-1">
-            En moyenne, tu as acheté à{" "}
-            <span className="font-data font-semibold text-slate-50">{pctPlain(achats.positionMoyennePct, 0)}</span> de la fourchette
-            des 52 semaines précédentes
-            {achats.ecartMoisMoyenPct != null && (
-              <>
-                {" "}— soit{" "}
-                <span className={`font-data ${achats.ecartMoisMoyenPct <= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                  {pct(achats.ecartMoisMoyenPct, 1)}
-                </span>{" "}
-                par rapport au cours moyen du mois d&apos;achat
-              </>
-            )}
-            .
+          <p className="flex items-baseline gap-x-2 flex-wrap">
+            <span className="font-display text-2xl text-slate-50">{pctPlain(achats.positionMoyennePct, 0)}</span>
+            <span className="text-xs text-slate-400">de la fourchette de l&apos;année ({pctPlain(0, 0)} = au plus bas, {pctPlain(100, 0)} = au plus haut)</span>
           </p>
 
           <div className="mt-3">
@@ -228,17 +237,18 @@ function CarteAchats({ achats, erreur }) {
               )}
             </div>
             <div className="flex justify-between text-micro text-slate-500 mt-1">
-              <span>{achats.repartition.bas} dans le tiers bas</span>
+              <span>{achats.repartition.bas} achetés bas</span>
               <span>{achats.repartition.milieu} au milieu</span>
-              <span>{achats.repartition.haut} dans le tiers haut</span>
+              <span>{achats.repartition.haut} achetés haut</span>
             </div>
           </div>
 
           {achats.parLigne.length > 1 && (
-            <div className="mt-4 flex flex-col gap-1.5">
-              {achats.parLigne.slice(0, 10).map((l) => (
+            <Depliant titre="Voir action par action">
+              <div className="flex flex-col gap-2">
+              {achats.parLigne.map((l) => (
                 <div key={l.ticker} className="flex items-center gap-3 text-xs">
-                  <span className="w-24 shrink-0 font-data text-slate-200 truncate">{l.ticker}</span>
+                  <span className="w-28 sm:w-44 shrink-0 text-slate-200 truncate">{noms[l.ticker] || l.ticker}</span>
                   <span className="relative h-1.5 flex-1 rounded-full bg-gradient-to-r from-emerald-400/40 via-amber-300/40 to-rose-400/40">
                     <span className="absolute -top-[3px] w-2.5 h-2.5 rounded-full bg-slate-50 border border-slate-950" style={{ left: `calc(${l.positionMoyennePct}% - 5px)` }} />
                   </span>
@@ -247,14 +257,25 @@ function CarteAchats({ achats, erreur }) {
                   </span>
                 </div>
               ))}
-            </div>
+              </div>
+            </Depliant>
           )}
 
-          <p className="text-micro text-slate-500 mt-3">
-            0 % = acheté au plus bas des 52 semaines qui ont précédé l&apos;achat, 100 % = au plus haut ; tiers bas sous{" "}
-            {nombre(TIERS.bas, 0)} %, tiers haut au-delà de {nombre(TIERS.haut, 0)} %. Moyennes pondérées par le montant investi.
-            Cours moyen du mois = moyenne des clôtures hebdomadaires.
-          </p>
+          <Explication>
+            <p>
+              Fourchette = plus bas et plus haut des 52 semaines qui ont précédé chaque achat. Bas : sous {nombre(TIERS.bas, 0)} % ;
+              haut : au-delà de {nombre(TIERS.haut, 0)} %. Moyenne pondérée par le montant investi.
+            </p>
+            {achats.ecartMoisMoyenPct != null && (
+              <p>
+                Tu as payé en moyenne{" "}
+                <span className={`font-data ${achats.ecartMoisMoyenPct <= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                  {pct(achats.ecartMoisMoyenPct, 1)}
+                </span>{" "}
+                par rapport au cours moyen du mois d&apos;achat (moyenne des clôtures hebdomadaires).
+              </p>
+            )}
+          </Explication>
           <AchatsEcartes achats={achats} />
         </>
       )}

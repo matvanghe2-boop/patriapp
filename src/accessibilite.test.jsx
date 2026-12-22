@@ -119,11 +119,21 @@ describe("accessibilité de Performance", () => {
     fireEvent.click(autre);
     expect(choisies()).toEqual([autre]);
 
-    const indices = screen.getByRole("group", { name: "Indices comparés" });
-    expect(within(indices).getAllByRole("button", { pressed: false }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /Corriger l'historique/ }));
     expect(within(container).getByRole("button", { name: "Supprimer le point du 01/11/26", hidden: true })).toBeInTheDocument();
-    // Les panneaux repliés aussi : axe ignore ce qui est caché.
-    container.querySelectorAll("details").forEach((d) => { d.open = true; });
-    expect(await violations(container)).toEqual([]);
+
+    // Chaque partie, tout déplié : axe ignore ce qui est caché.
+    const parties = screen.getByRole("tablist", { name: "Parties de Performance" });
+    for (const partie of within(parties).getAllByRole("tab")) {
+      fireEvent.click(partie);
+      const panneau = screen.getByRole("tabpanel", { name: partie.textContent });
+      within(panneau).queryAllByRole("button", { expanded: false }).forEach((b) => fireEvent.click(b));
+      container.querySelectorAll("details").forEach((d) => { d.open = true; });
+      expect(await violations(container)).toEqual([]);
+      if (partie.textContent === "Comparer") {
+        const indices = screen.getByRole("group", { name: "Indices comparés" });
+        expect(within(indices).getAllByRole("button", { pressed: false }).length).toBeGreaterThan(0);
+      }
+    }
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import { useHashRoute, useSousOnglet, useSousOngletActuel, allerVersMaintenant, lireHash } from "./useHashRoute";
+import { useHashRoute, useSousOnglet, usePartie, useSousOngletActuel, allerVersMaintenant, lireHash } from "./useHashRoute";
 
 const ONGLETS = ["dashboard", "simulation", "bourse"];
 
@@ -63,5 +63,20 @@ describe("navigation synchrone et suivi du sous-onglet", () => {
 
     act(() => screen.getByRole("button", { name: "immobilier" }).click());
     expect(screen.getByTestId("sous")).toHaveTextContent("(défaut)");
+  });
+
+  it("garde la partie d'un sous-onglet, et l'oublie quand on change de sous-onglet", () => {
+    function PageEnParties() {
+      const [partie, setPartie] = usePartie(["resume", "detail"], "resume");
+      return <button type="button" onClick={() => setPartie("detail")}>partie {partie}</button>;
+    }
+    window.history.replaceState(null, "", "#/simulation/immobilier/detail");
+    render(<><Coquille /><PageEnParties /></>);
+    // La mise en ordre de l'adresse au chargement ne doit pas couper la fin.
+    expect(window.location.hash).toBe("#/simulation/immobilier/detail");
+    expect(screen.getByRole("button", { name: "partie detail" })).toBeInTheDocument();
+
+    act(() => screen.getByRole("button", { name: "immobilier" }).click());
+    expect(window.location.hash).toBe("#/simulation");
   });
 });

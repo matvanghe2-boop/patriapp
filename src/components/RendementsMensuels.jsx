@@ -3,6 +3,7 @@ import { Grid3x3 } from "lucide-react";
 import { Card, CardLabel, CARD_THEMES } from "./ui";
 import { pct } from "../lib/finance";
 import { rendementsMensuels } from "../lib/performanceComparee";
+import Explication from "./performance/Explication";
 
 /**
  * Rendements mois par mois, une ligne par année.
@@ -22,6 +23,8 @@ function fond(pctValeur) {
   return pctValeur >= 0 ? `rgba(52, 211, 153, ${intensite})` : `rgba(251, 113, 133, ${intensite})`;
 }
 
+const nomComplet = (annee, i) => new Date(Date.UTC(annee, i, 15)).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+
 export default function RendementsMensuels({ history = [] }) {
   const annees = useMemo(() => rendementsMensuels(history), [history]);
   if (annees.length === 0) return null;
@@ -29,59 +32,43 @@ export default function RendementsMensuels({ history = [] }) {
   return (
     <Card accent={CARD_THEMES.violet}>
       <CardLabel icon={Grid3x3}>Rendements mois par mois</CardLabel>
-      <div className="overflow-x-auto mt-2 -mx-1 px-1">
-        <table className="w-full min-w-[40rem] border-separate border-spacing-[3px] text-micro">
-          <thead>
-            <tr>
-              <th className="text-left font-normal text-slate-500 pr-2" scope="col">
-                Année
-              </th>
-              {MOIS.map((m) => (
-                <th key={m} className="font-normal text-slate-500" scope="col">
-                  {m}
-                </th>
-              ))}
-              <th className="font-normal text-slate-300" scope="col">
-                Année
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {annees.map((a) => (
-              <tr key={a.annee}>
-                <th className="text-left font-data text-slate-400 pr-2" scope="row">
-                  {a.annee}
-                </th>
-                {MOIS.map((_, i) => {
-                  const c = a.mois[i + 1];
-                  return (
-                    <td
-                      key={i}
-                      className={`text-center font-data tabular-nums rounded px-1 py-1.5 ${
-                        c ? "text-slate-100" : "text-slate-700"
-                      } ${c?.partiel ? "italic opacity-70" : ""}`}
-                      style={{ background: fond(c?.pct) }}
-                      title={c?.partiel ? "Mois couvert en partie seulement par l'historique" : undefined}
-                    >
-                      {c ? pct(c.pct, 1) : "·"}
-                    </td>
-                  );
-                })}
-                <td
-                  className="text-center font-data tabular-nums font-semibold rounded px-1 py-1.5 text-slate-50"
-                  style={{ background: fond(a.total) }}
-                >
-                  {pct(a.total, 1)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* Un bloc par année : en tableau, les derniers mois et le total sortaient
+          de l'écran d'un téléphone. */}
+      <div className="flex flex-col gap-4 mt-1">
+        {[...annees].sort((a, b) => b.annee - a.annee).map((a) => (
+          <div key={a.annee}>
+            <p className="flex items-baseline gap-2 mb-1.5">
+              <span className="font-data text-sm text-slate-200">{a.annee}</span>
+              <span className={`font-data tabular-nums text-sm font-semibold ${a.total >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{pct(a.total, 1)}</span>
+            </p>
+            <ul className="grid grid-cols-6 lg:grid-cols-12 gap-[3px]" aria-label={`Rendements de ${a.annee}`}>
+              {MOIS.map((m, i) => {
+                const c = a.mois[i + 1];
+                return (
+                  <li
+                    key={m}
+                    className={`rounded px-0.5 py-1 text-center text-micro ${c ? "" : "bg-slate-800/30"}`}
+                    style={{ background: fond(c?.pct) }}
+                    title={c?.partiel ? "Mois couvert en partie seulement par l'historique" : undefined}
+                  >
+                    <span className={`block ${c ? "text-slate-200" : "text-slate-400"}`} aria-hidden="true">{m}</span>
+                    <span className="sr-only">{nomComplet(a.annee, i)} : </span>
+                    <span className={`block font-data tabular-nums ${c ? "text-slate-100" : "text-slate-500"} ${c?.partiel ? "italic" : ""}`}>
+                      {c ? pct(c.pct, 1) : "—"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </div>
-      <p className="text-micro text-slate-500 mt-2">
-        Versements et retraits neutralisés : chaque case mesure ce que le marché a fait de l&apos;argent
-        présent. En italique, un mois que l&apos;historique ne couvre qu&apos;en partie.
-      </p>
+      <Explication>
+        <p>
+          Versements et retraits neutralisés : chaque case mesure ce que le marché a fait de l&apos;argent présent. En
+          italique, un mois que l&apos;historique ne couvre qu&apos;en partie.
+        </p>
+      </Explication>
     </Card>
   );
 }

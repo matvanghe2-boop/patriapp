@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, Wallet } from "lucide-react";
+import { Check, ChevronDown, Wallet } from "lucide-react";
 import { Card, CardLabel, CARD_THEMES } from "./ui";
 import AssetLogo from "./AssetLogo";
 import { computePeaAge, eur, eurSigne, pct, pctPlain } from "../lib/finance";
@@ -46,7 +46,10 @@ function Rangee({ ligne }) {
         className="btn-flash flex w-full items-center gap-2 py-1.5 text-left hover:bg-slate-800/40"
       >
         <span aria-hidden="true" className="shrink-0"><AssetLogo ticker={ligne.label} size="xs" /></span>
-        <span className="min-w-0 flex-1 truncate text-sm text-slate-200">{ligne.nom || ligne.label}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-1 text-sm text-slate-200">
+          <span className="truncate">{ligne.nom || ligne.label}</span>
+          <ChevronDown size={12} aria-hidden="true" className={`shrink-0 text-slate-500 transition-transform ${ouverte ? "rotate-180" : ""}`} />
+        </span>
         <span className={`ghost-blur shrink-0 font-data tabular-nums text-sm font-semibold ${ton(ligne.netResult)}`}>
           {eurSigne(ligne.netResult, 0)}
         </span>
@@ -128,7 +131,18 @@ export default function ResultatParLigne({ lignes: toutes, bourse = {} }) {
               ))}
             </div>
           )}
-          <button type="button" aria-pressed={net} onClick={() => setNet((n) => !n)} className={bouton(net)}>
+          {/* Une autre question que l'année : à part, avec sa case. */}
+          <button
+            type="button"
+            aria-pressed={net}
+            onClick={() => setNet((n) => !n)}
+            className={`btn-flash sm:ml-2 flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
+              net ? "border-violet-500/50 bg-violet-500/20 text-violet-200" : "border-slate-700 text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <span aria-hidden="true" className={`flex h-3 w-3 items-center justify-center rounded-[3px] border ${net ? "border-violet-300 bg-violet-400 text-slate-950" : "border-slate-500"}`}>
+              {net && <Check size={10} strokeWidth={3} />}
+            </span>
             Après impôt
           </button>
         </div>
@@ -171,8 +185,7 @@ export default function ResultatParLigne({ lignes: toutes, bourse = {} }) {
       </div>
 
       <p className="text-micro text-slate-500 mt-2">
-        {anneeVue ? `Ventes et dividendes encaissés en ${anneeVue}, frais compris.` : "Ventes, latent et dividendes, frais compris."} Clique
-        sur une action pour le détail.
+        {anneeVue ? `Ventes et dividendes encaissés en ${anneeVue}, frais compris.` : "Ventes, latent et dividendes, frais compris."}
       </p>
     </Card>
   );

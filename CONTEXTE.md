@@ -48,8 +48,11 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - **Taux fiscaux : une seule source, `shared/horizon.js`**, un taux de prélèvements sociaux par enveloppe (18,6 % ou 17,2 %).
   Aucun taux en dur dans un écran (`ratesCatalog.test.js`). CEL et PEL : sources contradictoires, justice.fr suivi.
 - **Mode discret** : tout montant personnel, quantité × prix comprise, porte `ghost-blur` (`modeDiscret.test.jsx`).
-- **Écartés par l'utilisateur** (2026-12-22), ne pas reproposer : plusieurs comptes, bilan fiscal annuel, découpage de
-  Performance en onglets, ordres en devise.
+- **Performance en cinq parties** (demandé le 2026-12-22, après un premier refus) : une question par partie, une seule montée à la
+  fois, dans l'adresse (`usePartie`, 3e segment du hash). Le chiffre d'abord, le texte de méthode replié (`Explication.jsx`) ou au clic
+  (`ChiffresCles.jsx`) : ne pas remettre de paragraphe sous les cartes. Retiré exprès : le bouton « Avec / Sans dividendes » du
+  graphique des indices, qui ne changeait que son propre texte (la courbe compte toujours les dividendes).
+- **Écartés par l'utilisateur** (2026-12-22), ne pas reproposer : plusieurs comptes, bilan fiscal annuel, ordres en devise.
 - **« Annuler » s'enregistre** : `usePersistentState` ignore l'état lu au chargement seulement tant que rien ne l'a remplacé. Avant
   un geste qui réécrit des données en masse : `copieAvant(raison)` (`gestesEnMasse.test.jsx`).
 - **Alertes appli fermée sans serveur d'envoi** : le service worker est réveillé par le navigateur (`periodicsync`), donc Chrome et
@@ -57,6 +60,8 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
+- **Performance découpée et allégée** (2026-12-22, `src/components/performance/`, en ligne) : de 9,9 écrans de téléphone à 2,8 au plus par
+  partie, mêmes données. Toutes les cartes d'avant sont là ; `decoupage.test.jsx` le vérifie, avec le mode discret partie par partie.
 - **Sept améliorations en ligne** (2026-12-22) : « Résultat net par ligne » par année, après impôt, en version courte ; aperçu à
   valider avant l'import d'un relevé (`ApercuImport.jsx`) ; « Anciens ordres à recalculer » (`reconstruction.js`) ; frais et impôt
   du rééquilibrage (impôt sur un CTO seulement : l'annoncer dans un PEA était faux) ; investissement programmé, avec pauses
@@ -91,7 +96,12 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 Aucune.
 
 ## Prochaines étapes / idées en attente
-- À vérifier par l'utilisateur : « Rétablir depuis une sauvegarde » (Bourse → Performance) sur son compte. Les relevés recalculés
+- **À discuter avec l'utilisateur, sa demande du 2026-12-22** : animations, motion design 3D et plus de couleurs dans toute l'appli
+  (« pour plus de visuel intéressant et moins de monotonie »). À cadrer avec lui avant tout code : où, à quel point, et le téléphone.
+- Idée notée en découpant Performance : « Le vrai coût de tes frais » et la projection des dividendes prolongent le rythme **mesuré**,
+  énorme après une bonne année. Le taux est maintenant écrit dans la phrase ; un taux prudent par défaut reste à décider.
+- À vérifier par l'utilisateur : si le découpage de Performance lui convient, sur ses vraies données et son téléphone.
+- À vérifier par l'utilisateur : « Rétablir depuis une sauvegarde » (Bourse → Performance → Corriger l'historique) sur son compte. Les relevés recalculés
   postérieurs à sa sauvegarde gardent leur valeur de clôture : l'original n'existe plus.
 - À vérifier par l'utilisateur : une alerte de cours appli fermée (Chrome ou Edge, Patrium installé, notifications autorisées) ;
   l'aperçu d'import avec un vrai relevé ; « Anciens ordres à recalculer » sur son compte.

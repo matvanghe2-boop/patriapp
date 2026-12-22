@@ -40,7 +40,6 @@ const performance = (bourse = BOURSE) =>
         trackLoading={false} trackError={null} captureSnapshot={rien}
         hasEnoughHistory={false} hasEnoughBase100={false} perfRange="MAX" setPerfRange={rien}
         selectedBenchmarks={[]} setSelectedBenchmarks={rien}
-        showDividendsReinvested={false} setShowDividendsReinvested={rien}
         apercuRecalcul={null} recalculEnCours={false}
         onPreparerRecalcul={rien} onValiderRecalcul={rien} onAnnulerRecalcul={rien}
       />
@@ -121,8 +120,9 @@ describe("Performance — résultat net par ligne", () => {
 
   it("ajoute le résultat net en euros au taux de rendement interne", () => {
     performance();
+    fireEvent.click(screen.getByRole("tab", { name: "Mes choix" }));
     const net = screen.getByTestId("tri-net-AI.PA");
-    expect(texte(net)).toMatch(/\+181,00 €/);
+    expect(texte(net)).toMatch(/\+181 €/);
     expect(net).toHaveClass("ghost-blur");
   });
 });
