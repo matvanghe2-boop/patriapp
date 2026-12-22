@@ -147,7 +147,7 @@ export default function FiscaliteSortie({ bourse, bourseGainAbs, bourseTotal, re
             prorata de la plus-value qu'il contient.
           </p>
           <p>
-            Prélèvements sociaux : {pctPlain(BAREMES_FISCAUX.prelevementsSociauxPct, 1)} · PFU (impôt) :{" "}
+            Prélèvements sociaux : {pctPlain(fisc.tauxPrelevementsSociauxPct, 1)} · PFU (impôt) :{" "}
             {pctPlain(BAREMES_FISCAUX.pfuImpotPct, 1)}.
           </p>
           <p className="flex items-start gap-1.5">

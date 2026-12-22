@@ -54,12 +54,13 @@ export function construireIndex({
   compteEnrichies = [],
 }) {
   const items = [];
-  // `motsCles` élargit la recherche sans s'afficher.
+  // `motsCles` élargit la recherche sans s'afficher. `montant` est à part du
+  // détail : lui seul se masque en mode discret.
   const pousser = (o) =>
-    items.push({ ...o, cle: sansAccent(`${o.libelle} ${o.categorie} ${o.detail} ${o.motsCles || ""}`) });
+    items.push({ ...o, cle: sansAccent([o.libelle, o.categorie, o.detail, o.montant, o.motsCles].filter(Boolean).join(" ")) });
 
   livrets.forEach((l) =>
-    pousser({ id: `livret-${l.id}`, onglet: "livrets", categorie: "Livret", libelle: l.name, detail: eur(l.balance) })
+    pousser({ id: `livret-${l.id}`, onglet: "livrets", categorie: "Livret", libelle: l.name, montant: eur(l.balance) })
   );
   (bourse.positions || []).forEach((p) =>
     pousser({
@@ -67,7 +68,8 @@ export function construireIndex({
       onglet: "bourse",
       categorie: "Position",
       libelle: `${p.name || p.ticker}`,
-      detail: `${p.ticker} · ${eur(valeurPosition(p))}`,
+      detail: p.ticker,
+      montant: eur(valeurPosition(p)),
     })
   );
   (bourse.operations || []).forEach((op) =>
@@ -81,7 +83,7 @@ export function construireIndex({
     })
   );
   dettes.forEach((d) =>
-    pousser({ id: `dette-${d.id}`, onglet: "dashboard", categorie: "Passif", libelle: d.name, detail: eur(d.amount) })
+    pousser({ id: `dette-${d.id}`, onglet: "dashboard", categorie: "Passif", libelle: d.name, montant: eur(d.amount) })
   );
   watchlist.forEach((w) =>
     pousser({ id: `watch-${w.id}`, onglet: "bourse", sous: "marche", categorie: "Watchlist", libelle: w.name || w.ticker, detail: w.ticker })
@@ -96,7 +98,7 @@ export function construireIndex({
     })
   );
   enveloppes.forEach((e) =>
-    pousser({ id: `env-${e.id}`, onglet: "livrets", categorie: "Enveloppe", libelle: e.label, detail: eur(e.amount) })
+    pousser({ id: `env-${e.id}`, onglet: "livrets", categorie: "Enveloppe", libelle: e.label, montant: eur(e.amount) })
   );
   objectifs.forEach((o) =>
     pousser({ id: `obj-${o.id}`, onglet: "dashboard", categorie: "Objectif", libelle: o.libelle, detail: o.echeance || "" })
@@ -107,7 +109,8 @@ export function construireIndex({
       onglet: "abonnements",
       categorie: s.statut === "resilie" ? "Abonnement résilié" : "Abonnement",
       libelle: s.label || "Abonnement",
-      detail: `${s.category || ""} · ${eur(Number(s.montant) || 0, 2)}`,
+      detail: s.category || "",
+      montant: eur(Number(s.montant) || 0, 2),
     })
   );
   contracts.forEach((c) =>
@@ -126,10 +129,23 @@ export function construireIndex({
       onglet: "compte",
       categorie: "Compte courant",
       libelle: op.analyse?.titre || op.libelle || "Opération",
-      detail: `${op.date} · ${eur((op.montant || 0) / 100, 2)}`,
+      detail: op.date,
+      montant: eur((op.montant || 0) / 100, 2),
     })
   );
   return items;
+}
+
+/** Détail d'une entrée : ce qui la situe, puis sa somme, masquable. */
+export function DetailEntree({ entree }) {
+  const { detail, montant, categorie } = entree;
+  if (!montant) return detail || categorie;
+  return (
+    <>
+      {detail && `${detail} · `}
+      <span className="ghost-blur">{montant}</span>
+    </>
+  );
 }
 
 export default function PaletteCommandes({ ouvert, onFermer, index = [], actions = [], onNaviguer }) {
@@ -251,7 +267,9 @@ export default function PaletteCommandes({ ouvert, onFermer, index = [], actions
             >
               {r.icone && <r.icone size={14} className="shrink-0 opacity-70" aria-hidden="true" />}
               <span className="truncate flex-1">{r.libelle}</span>
-              <span className="text-micro text-slate-500 shrink-0">{r.detail || r.categorie}</span>
+              <span className="text-micro text-slate-500 shrink-0">
+                <DetailEntree entree={r} />
+              </span>
               {i === selection && <CornerDownLeft size={12} className="text-slate-500 shrink-0" aria-hidden="true" />}
             </button>
           ))}

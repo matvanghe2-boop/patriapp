@@ -66,13 +66,36 @@ function readLocal(key, initialValue) {
   }
 }
 
+/**
+ * Valeurs que le navigateur a refusé d'enregistrer (quota atteint, stockage
+ * bloqué), par clé. Elles ne vivent plus qu'en mémoire : l'écran le dit
+ * (BandeauStockage) et l'export les prend ici plutôt que l'ancienne version.
+ */
+const ecrituresRefusees = new Map();
+const abonnesRefus = new Set();
+const signalerRefus = () => abonnesRefus.forEach((f) => f());
+
 function writeLocal(key, value, updatedAt) {
   try {
     localStorage.setItem(PREFIX + key, JSON.stringify(value));
     if (updatedAt) localStorage.setItem(META_PREFIX + key, updatedAt);
+    if (ecrituresRefusees.delete(key)) signalerRefus();
   } catch (e) {
     console.warn("Sauvegarde locale impossible :", e);
+    ecrituresRefusees.set(key, value);
+    signalerRefus();
   }
+}
+
+/** Nombre de rubriques dont la dernière version n'est pas enregistrée ici. */
+export function useEcrituresRefusees() {
+  return useSyncExternalStore(
+    (f) => {
+      abonnesRefus.add(f);
+      return () => abonnesRefus.delete(f);
+    },
+    () => ecrituresRefusees.size
+  );
 }
 
 /**
@@ -988,6 +1011,7 @@ export function usePersistentState(key, initialValue) {
  * instances du hook, ils survivent donc au démontage des composants.
  */
 export function _resetStorageCache() {
+  ecrituresRefusees.clear();
   bacASable = false;
   valeursBac.clear();
   session = { userId: null, accessToken: null };
@@ -1043,6 +1067,10 @@ export function exportAllData(keys) {
   // refusera de restaurer ce qu'elle ne saurait pas lire.
   const dump = { __versionDonnees: VERSION_DONNEES };
   keys.forEach((k) => {
+    if (ecrituresRefusees.has(k)) {
+      dump[k] = ecrituresRefusees.get(k);
+      return;
+    }
     const raw = localStorage.getItem(PREFIX + k);
     if (raw) {
       try {
@@ -1075,7 +1103,9 @@ export function clearAllData(keys) {
     // valeurs qu'on vient d'effacer.
     latestValues.delete(k);
     dirtyKeys.delete(k);
+    ecrituresRefusees.delete(k);
   });
+  signalerRefus();
 }
 
 export async function clearCloudData(keys) {

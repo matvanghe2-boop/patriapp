@@ -677,8 +677,8 @@ describe("fiscaliteEnveloppe", () => {
       dureeDetentionAnnees: 7,
     });
     expect(r.impotDu).toBe(0);
-    expect(r.prelevementsSociaux).toBeCloseTo(1720, 6); // 10 000 × 17,2 %
-    expect(r.totalPrelevements).toBeCloseTo(1720, 6);
+    expect(r.prelevementsSociaux).toBeCloseTo(1860, 6); // 10 000 × 18,6 % depuis 2026
+    expect(r.totalPrelevements).toBeCloseTo(1860, 6);
   });
 
   it("applique le PFU à un PEA de moins de 5 ans", () => {
@@ -689,13 +689,19 @@ describe("fiscaliteEnveloppe", () => {
       dureeDetentionAnnees: 3,
     });
     expect(r.impotDu).toBeCloseTo(1280, 6);
-    expect(r.totalPrelevements).toBeCloseTo(3000, 6); // 30 % au total
+    expect(r.totalPrelevements).toBeCloseTo(3140, 6); // 31,4 % au total
   });
 
-  it("applique 30 % au compte-titres ordinaire", () => {
+  it("applique 31,4 % au compte-titres ordinaire", () => {
     const r = fiscaliteEnveloppe({ enveloppe: "CTO", montant: 30000, plusValue: 10000 });
-    expect(r.totalPrelevements).toBeCloseTo(3000, 6);
-    expect(r.tauxEffectifPct).toBeCloseTo(30, 6);
+    expect(r.totalPrelevements).toBeCloseTo(3140, 6);
+    expect(r.tauxEffectifPct).toBeCloseTo(31.4, 6);
+  });
+
+  it("laisse l'assurance-vie à 17,2 % de prélèvements sociaux", () => {
+    const jeune = fiscaliteEnveloppe({ enveloppe: "AV", montant: 30000, plusValue: 10000, dureeDetentionAnnees: 3 });
+    expect(jeune.prelevementsSociaux).toBeCloseTo(1720, 6);
+    expect(jeune.tauxEffectifPct).toBeCloseTo(30, 6);
   });
 
   it("applique l'abattement d'assurance-vie après 8 ans", () => {
@@ -723,7 +729,7 @@ describe("fiscaliteEnveloppe", () => {
 
   it("calcule le net après impôt", () => {
     const r = fiscaliteEnveloppe({ enveloppe: "CTO", montant: 30000, plusValue: 10000 });
-    expect(r.netApresImpot).toBeCloseTo(27000, 6);
+    expect(r.netApresImpot).toBeCloseTo(26860, 6);
   });
 
   it("expose sa source pour affichage", () => {

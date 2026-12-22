@@ -20,6 +20,7 @@
 
 import pdfParse from "pdf-parse";
 import { withApi, httpError } from "./_lib/http.js";
+import { exigerUtilisateur } from "./_lib/auth.js";
 import { parseStatementText } from "./_lib/pdfParsing.js";
 
 const MAX_PDF_BYTES = 8 * 1024 * 1024; // 8 Mo de PDF décodé
@@ -47,6 +48,10 @@ export const config = {
 const PDF_MAGIC = "%PDF-";
 
 async function handler(req, res) {
+  // Avant tout le reste : c'est la route la plus lourde, un inconnu ne doit pas
+  // pouvoir la faire tourner (même règle que /api/advisor et /api/resume).
+  await exigerUtilisateur(req);
+
   const { data } = req.body || {};
   if (!data || typeof data !== "string") throw httpError(400, "Aucun fichier reçu.");
 

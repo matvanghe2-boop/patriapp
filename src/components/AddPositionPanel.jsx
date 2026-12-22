@@ -25,6 +25,9 @@ export default function AddPositionPanel({ open, onClose, onSubmit }) {
   // Remise à zéro à la FERMETURE, décidée pendant le rendu plutôt que dans un
   // effet : sinon le panneau se rouvrait brièvement avec la saisie précédente
   // encore affichée, le temps que l'effet s'exécute.
+  // PRU et dividende se gardent dans la devise de cotation, en face du cours :
+  // le champ disait « € » pour une action américaine.
+  const unite = !manual && selected?.currency && selected.currency !== "EUR" ? selected.currency : "€";
   const [ouvertPrecedent, setOuvertPrecedent] = useState(open);
   if (open !== ouvertPrecedent) {
     setOuvertPrecedent(open);
@@ -126,11 +129,11 @@ export default function AddPositionPanel({ open, onClose, onSubmit }) {
             <input id={`${idsChamps}-quantite`} required type="number" step="0.0001" value={quantity} onChange={(e) => setQuantity(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm font-data focus:outline-none focus:border-amber-400/60" />
           </div>
           <div>
-            <label htmlFor={`${idsChamps}-prix-de-revient`} className="text-micro text-slate-500">Prix de revient unitaire (€)</label>
+            <label htmlFor={`${idsChamps}-prix-de-revient`} className="text-micro text-slate-500">Prix de revient unitaire ({unite})</label>
             <input id={`${idsChamps}-prix-de-revient`} required type="number" step="0.01" value={pru} onChange={(e) => setPru(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm font-data focus:outline-none focus:border-amber-400/60" />
           </div>
           <div className="col-span-2">
-            <label htmlFor={`${idsChamps}-dividende-annuel-par`} className="text-micro text-slate-500">Dividende annuel par action (€) — optionnel</label>
+            <label htmlFor={`${idsChamps}-dividende-annuel-par`} className="text-micro text-slate-500">Dividende annuel par action ({unite}) — optionnel</label>
             <input id={`${idsChamps}-dividende-annuel-par`} type="number" step="0.01" placeholder="Ex : 1.20" value={annualDividend} onChange={(e) => setAnnualDividend(e.target.value)} className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm font-data focus:outline-none focus:border-amber-400/60" />
           </div>
         </div>

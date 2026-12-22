@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within, fireEvent } from "@testing-library/react";
 import axe from "axe-core";
 
 /**
@@ -93,3 +93,37 @@ for (const [cas, preparer] of [
     }
   });
 }
+
+/**
+ * Le sous-onglet Performance n'était jamais monté par les contrôles ci-dessus,
+ * et ses boutons avaient dérivé : une croix sans nom par point d'historique,
+ * et des choix de période et d'indices dont seul la couleur disait l'état.
+ */
+describe("accessibilité de Performance", () => {
+  it("nomme chaque bouton et dit lequel est choisi", async () => {
+    for (const [cle, valeur] of Object.entries(DEMO_DATASET)) {
+      localStorage.setItem(`patrimoine:${cle}`, JSON.stringify(valeur));
+    }
+    const historique = Array.from({ length: 40 }, (_, i) => ({
+      date: new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10),
+      valeur: 10000 + i * 50, capital: 10000, cac40: 8000 + i, sp500: 6000 + i, msciWorld: 100 + i,
+    }));
+    localStorage.setItem("patrimoine:bourseHistory", JSON.stringify(historique));
+    window.location.hash = "#/bourse/performance";
+    const { container } = monter();
+
+    const periodes = await screen.findByRole("group", { name: "Période du suivi" }, { timeout: 60_000 });
+    const choisies = () => within(periodes).getAllByRole("button", { pressed: true });
+    expect(choisies()).toHaveLength(1);
+    const autre = within(periodes).getAllByRole("button", { pressed: false })[0];
+    fireEvent.click(autre);
+    expect(choisies()).toEqual([autre]);
+
+    const indices = screen.getByRole("group", { name: "Indices comparés" });
+    expect(within(indices).getAllByRole("button", { pressed: false }).length).toBeGreaterThan(0);
+    expect(within(container).getByRole("button", { name: "Supprimer le point du 01/11/26", hidden: true })).toBeInTheDocument();
+    // Les panneaux repliés aussi : axe ignore ce qui est caché.
+    container.querySelectorAll("details").forEach((d) => { d.open = true; });
+    expect(await violations(container)).toEqual([]);
+  });
+});

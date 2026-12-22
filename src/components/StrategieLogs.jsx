@@ -10,10 +10,11 @@ import OngletsGlissants from "./OngletsGlissants";
 import MenuActions from "./MenuActions";
 import AssetLogo from "./AssetLogo";
 import Operations from "./Operations";
-import AssetStats, { buildAssetStats } from "./AssetStats";
+import AssetStats from "./AssetStats";
+import { resultatsParLigne } from "../lib/resultatLignes";
 import Timeline from "./Timeline";
 import FriseUnifiee from "./FriseUnifiee";
-import { pct, pctPlain, nombre, uid, lireNombre, todayIso } from "../lib/finance";
+import { pct, pctPlain, nombre, uid, lireNombre, todayIso, prixEnDevise, tauxPosition } from "../lib/finance";
 import { useToast } from "../lib/ToastContext";
 import { usePersistentState } from "../lib/storage";
 import { fetchFundamentals, fetchQuotes } from "../lib/api";
@@ -35,8 +36,10 @@ function ilYA(iso, aujourdhui = todayIso()) {
 }
 
 /** Prix dans la devise de cotation : un objectif en dollars ne s'écrit pas en euros. */
-const prix = (v, devise = "EUR") =>
-  Number.isFinite(v) ? `${nombre(v, 2)} ${!devise || devise === "EUR" ? "€" : devise}` : "—";
+const prix = prixEnDevise;
+
+/** Cours d'une ligne en euros, l'unité du journal d'opérations. */
+const coursEnEuros = (p) => (p?.current_price > 0 ? p.current_price * tauxPosition(p) : undefined);
 
 const CHAMP =
   "w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-rose-400/60";
@@ -808,7 +811,7 @@ function BilanDecisions({ notes, bourse }) {
             const pm = n.postmortem;
             const dec = DECISIONS[pm.decision] || DECISIONS.bonne_decision;
             const position = (bourse?.positions || []).find((p) => String(p.ticker).toUpperCase() === String(n.ticker || "").toUpperCase() && Number(p.quantity) > 0);
-            const coursActuel = position?.current_price ?? cours[String(n.ticker || "").toUpperCase()];
+            const coursActuel = coursEnEuros(position) ?? cours[String(n.ticker || "").toUpperCase()];
             const depuis = n.ticker ? depuisVente(bourse?.operations, n.ticker, coursActuel) : null;
             return (
               <li key={n.id} className="py-3">
@@ -1020,12 +1023,12 @@ export default function StrategieLogs({
   }, [notes, search, filtre, aujourdhui]);
 
   const closingNote = closingId ? notes.find((n) => n.id === closingId) : null;
-  const statsLignes = useMemo(() => buildAssetStats(bourse?.operations || [], positions), [bourse, positions]);
+  const statsLignes = useMemo(() => resultatsParLigne(bourse?.operations || [], positions), [bourse, positions]);
   const suggestionCloture = closingNote?.ticker
     ? statsLignes.find((r) => r.key === closingNote.ticker.toUpperCase())?.rendementPct ?? null
     : null;
   const depuisCloture = closingNote?.ticker
-    ? depuisVente(bourse?.operations, closingNote.ticker, positionDe(closingNote)?.current_price)
+    ? depuisVente(bourse?.operations, closingNote.ticker, coursEnEuros(positionDe(closingNote)))
     : null;
 
   return (

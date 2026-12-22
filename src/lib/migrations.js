@@ -1,6 +1,7 @@
 import { lireNombre } from "./finance";
 import { FREQUENCES, STATUTS } from "./abonnements";
 import { STATUTS_THESE } from "./theses";
+import { FLAT_TAX_AVANT_2026, tauxNetDepuisBrut, versDecimal } from "./epargne";
 
 /**
  * Migrations des données stockées.
@@ -54,7 +55,33 @@ const nombreOu = (v, defaut) => {
   return n == null ? defaut : n;
 };
 
+/**
+ * Taux net enregistré à partir d'un brut avec l'ancienne flat tax : refait avec
+ * celle en vigueur. Un taux qui ne vaut pas exactement ce calcul a été saisi
+ * autrement, on n'y touche pas.
+ */
+const netAJour = (net, brut) => {
+  if (brut == null || net !== versDecimal(tauxNetDepuisBrut(brut, FLAT_TAX_AVANT_2026))) return null;
+  const juste = versDecimal(tauxNetDepuisBrut(brut));
+  return juste === net ? null : juste;
+};
+
 export const ETAPES = {
+  livrets: [
+    {
+      version: 4,
+      description: "Taux net des livrets fiscalisés à la flat tax de 2026 (31,4 %)",
+      migrer: chaqueElement((l) => {
+        if (!l.fiscalise) return l;
+        const rate = netAJour(l.rate, l.tauxBrut);
+        const tauxApres = l.boost ? netAJour(l.boost.tauxApres, l.boost.tauxApresBrut) : null;
+        return avec(l, {
+          ...(rate != null ? { rate } : {}),
+          ...(tauxApres != null ? { boost: { ...l.boost, tauxApres } } : {}),
+        });
+      }),
+    },
+  ],
   subs: [
     {
       version: 1,
@@ -113,9 +140,8 @@ export const ETAPES = {
 /**
  * Plancher de `VERSION_DONNEES`. L'étape 3 mettait en forme le coffre à
  * papiers, retiré depuis avec son onglet. Les sauvegardes exportées entre-temps
- * portent `__versionDonnees: 3` : sans ce plancher, le numéro retomberait à 2
- * et elles seraient refusées comme « trop récentes ». La prochaine étape
- * prendra donc le numéro 4.
+ * portent `__versionDonnees: 3` : sans ce plancher, le numéro pourrait retomber
+ * sous 3 et elles seraient refusées comme « trop récentes ».
  */
 const VERSION_PLANCHER = 3;
 

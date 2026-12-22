@@ -578,14 +578,13 @@ export function SliderField({ label, value, onChange, min, max, step, unit = "",
   // Chaque étiquette est reliée à son champ (voir C-05) : `useId` garantit
   // des identifiants uniques même si ce formulaire est monté deux fois.
   const idsChamps = useId();
+  const affiche = `${format ? format(value) : value}${unit}`;
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
         <label htmlFor={`${idsChamps}-champ`} className="text-xs text-slate-400">{label}</label>
-        <span className="font-data tabular-nums text-sm text-amber-300">
-          {format ? format(value) : value}
-          {unit}
-        </span>
+        {/* Une somme se masque en mode discret ; une durée ou un taux, non. */}
+        <span className={`font-data tabular-nums text-sm text-amber-300 ${affiche.includes("€") ? "ghost-blur" : ""}`}>{affiche}</span>
       </div>
       <input id={`${idsChamps}-champ`}
         type="range"
@@ -609,7 +608,7 @@ export function CustomTooltip({ active, payload, label }) {
         <div key={p.dataKey} className="flex items-center gap-2 font-data tabular-nums">
           <span className="w-2 h-2 rounded-full" style={{ background: p.color }} />
           <span className="text-slate-400">{p.name} :</span>
-          <span className="text-slate-100">{eur(p.value)}</span>
+          <span className="text-slate-100 ghost-blur">{eur(p.value)}</span>
         </div>
       ))}
     </div>

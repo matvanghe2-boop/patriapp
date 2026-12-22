@@ -102,7 +102,7 @@ export default function AssistantHorizon({ contexte, facteurBase100 = 0, montant
         {/* En mode montants réels, l'assistant répond déjà en euros : rappeler
             un taux de conversion de 1 pour 1 n'aiderait personne. */}
         {!montantsReels && facteurBase100 > 0 && (
-          <span className="text-xs text-slate-500">1 point = {eur(facteurBase100)}</span>
+          <span className="text-xs text-slate-500">1 point = <span className="ghost-blur">{eur(facteurBase100)}</span></span>
         )}
       </div>
 

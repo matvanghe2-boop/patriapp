@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useCallback, useRef } from "react";
 import { Check, X, AlertTriangle } from "lucide-react";
+import TexteMasque from "../components/TexteMasque";
 import { uid } from "./finance";
 
 const ToastContext = createContext(null);
@@ -50,7 +51,7 @@ function ToastItem({ toast, onDismiss }) {
   return (
     <div className={`btn-flash flex items-center gap-3 rounded-xl border bg-slate-900 shadow-2xl px-4 py-2.5 text-sm animate-[fadeIn_0.2s_ease-out] ${tone}`}>
       <Icon size={15} className="shrink-0" aria-hidden="true" />
-      <span className="text-slate-200">{toast.message}</span>
+      <span className="text-slate-200"><TexteMasque>{toast.message}</TexteMasque></span>
       {toast.onUndo && (
         <button
           onClick={() => { toast.onUndo(); onDismiss(); }}

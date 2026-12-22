@@ -1,6 +1,6 @@
 import { useState, useId } from "react";
 import { X, Check, TrendingUp, TrendingDown, Coins, Split, ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { todayIso, lireNombre } from "../lib/finance";
+import { todayIso, lireNombre, tauxPosition } from "../lib/finance";
 import Modal from "./Modal";
 
 /**
@@ -10,7 +10,7 @@ import Modal from "./Modal";
  * "Nouvelle Opération" (ou via la passerelle "Déclarer une opération" depuis
  * une thèse).
  */
-export default function OperationForm({ open, onClose, onSubmit, positions = [], preset }) {
+export default function OperationForm({ open, onClose, onSubmit, positions = [], preset, erreur = null }) {
   // Chaque étiquette est reliée à son champ (voir C-05) : `useId` garantit
   // des identifiants uniques même si ce formulaire est monté deux fois.
   const idsChamps = useId();
@@ -31,6 +31,10 @@ export default function OperationForm({ open, onClose, onSubmit, positions = [],
   // Montant de versement illisible : le dire, au lieu d'abandonner la
   // validation sans un mot — c'était l'autre façon dont « rien ne se passait ».
   const [erreurMontant, setErreurMontant] = useState(null);
+  // Un achat changé en vente n'aurait pas de plus-value : le PRU à sa date n'est
+  // écrit nulle part, et la position d'aujourd'hui compte déjà les ordres
+  // suivants. Mieux vaut l'empêcher qu'enregistrer un réalisé faux.
+  const venteImpossible = Boolean(preset?.id) && preset.type !== "VENTE";
 
   /**
    * Pré-remplissage à l'ouverture, décidé PENDANT LE RENDU.
@@ -67,6 +71,11 @@ export default function OperationForm({ open, onClose, onSubmit, positions = [],
 
   if (!open) return null;
 
+  // Ligne cotée dans une autre devise : l'ordre se saisit quand même en euros,
+  // comme sur l'avis d'opéré. À dire là où l'on tape le prix.
+  const etrangere = positions.find(
+    (p) => String(p.ticker || "").toUpperCase() === values.asset.trim().toUpperCase() && p.currency && p.currency !== "EUR"
+  );
   const isDividende = values.type === "DIVIDENDE";
   const isSplit = values.type === "SPLIT";
   // Versement et retrait ne portent sur aucun titre : ils déplacent de
@@ -180,7 +189,9 @@ export default function OperationForm({ open, onClose, onSubmit, positions = [],
           <button
             type="button"
             onClick={() => setValues((v) => ({ ...v, type: "VENTE" }))}
-            className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-sm font-semibold transition-colors ${
+            disabled={venteImpossible}
+            aria-describedby={venteImpossible ? `${idsChamps}-vente-impossible` : undefined}
+            className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-sm font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
               values.type === "VENTE"
                 ? "bg-rose-500/15 border-rose-500/50 text-rose-300"
                 : "border-slate-700 text-slate-500 hover:text-slate-300"
@@ -233,6 +244,12 @@ export default function OperationForm({ open, onClose, onSubmit, positions = [],
             <ArrowUpRight size={15} /> Retrait
           </button>
         </div>
+        {venteImpossible && (
+          <p id={`${idsChamps}-vente-impossible`} className="text-micro text-slate-500 -mt-2">
+            Une opération enregistrée ne peut pas devenir une vente : sa plus-value serait fausse. Supprime celle-ci,
+            saisis la vente comme une nouvelle opération, puis vérifie la quantité de la ligne.
+          </p>
+        )}
 
         {/* Un mouvement d'argent se décrit par un montant et une date, rien
             d'autre : ni titre, ni quantité, ni prix. */}
@@ -332,6 +349,7 @@ export default function OperationForm({ open, onClose, onSubmit, positions = [],
             />
           </div>
         ) : (
+        <>
         <div className="grid grid-cols-3 gap-3">
           <div>
             <label htmlFor={`${idsChamps}-quantite`} className="text-micro text-slate-500">Quantité</label>
@@ -370,6 +388,14 @@ export default function OperationForm({ open, onClose, onSubmit, positions = [],
             />
           </div>
         </div>
+        {etrangere && (
+          <p className="text-micro text-slate-500 -mt-2">
+            {etrangere.ticker} cote en {etrangere.currency}, mais l&apos;ordre se saisit en euros, comme sur l&apos;avis
+            d&apos;opéré.{" "}
+            {tauxPosition(etrangere) !== 1 && <>Ton PRU est converti en {etrangere.currency} au dernier taux connu.</>}
+          </p>
+        )}
+        </>
         )}
 
         <div>
@@ -382,6 +408,12 @@ export default function OperationForm({ open, onClose, onSubmit, positions = [],
             className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-sm font-data focus:outline-none focus:border-cyan-400/60"
           />
         </div>
+
+        {erreur && (
+          <p role="alert" className="text-xs text-amber-300 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2">
+            {erreur}
+          </p>
+        )}
 
         <div className="flex justify-end gap-2 mt-1">
           <button type="button" onClick={onClose} className="text-xs text-slate-500 hover:text-slate-300 px-3 py-1.5">

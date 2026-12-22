@@ -1,4 +1,7 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
+import { BAREMES_FISCAUX } from "./horizon.js";
 import {
   RATES_CATALOG,
   RATE_CATEGORIES,
@@ -123,5 +126,34 @@ describe("findOfficialRateFor", () => {
 
   it("renvoie undefined pour un support non réglementé", () => {
     expect(findOfficialRateFor("Assurance-Vie Fonds Euro")).toBeUndefined();
+  });
+});
+
+/**
+ * Un taux d'impôt écrit en dur devient faux un 1er janvier sans que rien ne
+ * casse : l'application affichait encore 17,2 % et 30 % fin 2026, un an après
+ * la hausse. Un seul endroit les porte désormais, et le reste s'y accorde.
+ */
+describe("taux d'impôt : une seule source", () => {
+  const fiche = (id) => RATES_CATALOG.find((r) => r.id === id);
+
+  it("le catalogue dit la même chose que le barème qui calcule", () => {
+    const { pfuImpotPct, prelevementsSociauxPct } = BAREMES_FISCAUX;
+    expect(fiche("ps-livrets-imposables").value).toBe(prelevementsSociauxPct);
+    expect(fiche("flat-tax").value).toBeCloseTo(pfuImpotPct + prelevementsSociauxPct, 6);
+  });
+
+  it("les taux nets affichés suivent la flat tax", () => {
+    for (const r of RATES_CATALOG.filter((x) => x.netValue != null)) {
+      expect(r.netValue, r.id).toBeCloseTo(r.value * (1 - fiche("flat-tax").value / 100), 2);
+    }
+  });
+
+  it("aucun écran n'écrit un taux de prélèvement en dur", () => {
+    const dossier = join(process.cwd(), "src", "components");
+    const fautifs = readdirSync(dossier)
+      .filter((nom) => nom.endsWith(".jsx") && !nom.includes(".test."))
+      .filter((nom) => /\b(17,2|18,6|31,4)\s?%/.test(readFileSync(join(dossier, nom), "utf8")));
+    expect(fautifs).toEqual([]);
   });
 });

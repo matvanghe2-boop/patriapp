@@ -3,7 +3,7 @@ import { Star, RefreshCw, Target, ArrowUpDown, ArrowUp, ArrowDown, Bell, BellRin
 import { CarteRepliable, GhostButton, IconTrash, EmptyState, SkeletonTable } from "./ui";
 import AssetLogo from "./AssetLogo";
 import { useFlip } from "../lib/useFlip";
-import { eur, pct, uid, computeReturnMetrics, lireNombre, pctPlain } from "../lib/finance";
+import { pct, uid, computeReturnMetrics, lireNombre, pctPlain, prixEnDevise } from "../lib/finance";
 import { searchSecurity, fetchHistory, fetchQuotes } from "../lib/api";
 import { usePersistentState } from "../lib/storage";
 import { creerAlerte, SENS, libelleSens } from "../lib/alertes";
@@ -73,13 +73,14 @@ function DailyVariation({ ticker, dailyData }) {
   if (!d) {
     return <span className="text-slate-500 text-xs font-data">—</span>;
   }
-  const { changeAbs, changePct } = d;
+  const { changeAbs, changePct, currency } = d;
+  if (!Number.isFinite(changeAbs)) return <span className="text-slate-500 text-xs font-data">—</span>;
   const pos = changeAbs >= 0;
   return (
     <div className={`flex items-center gap-1 font-data tabular-nums text-xs ${pos ? "text-emerald-400" : "text-rose-400"}`}>
       {pos ? <ArrowUp size={11} /> : <ArrowDown size={11} />}
       <span>
-        {pos ? "+" : ""}{eur(changeAbs, 2)}
+        {pos ? "+" : ""}{prixEnDevise(changeAbs, currency)}
         <span className="opacity-70 ml-1">({pos ? "+" : ""}{pctPlain(changePct, 2)})</span>
       </span>
     </div>
@@ -238,6 +239,7 @@ export default function Watchlist({ watchlist, setWatchlist, onOpenMarket, alert
         // l'application, sans avoir à ouvrir l'onglet Watchlist.
         newDailyData[q.symbol] = {
           price: q.price,
+          currency: q.currency || "EUR",
           priceAt: new Date().toISOString(),
           ...(q.previousClose
             ? {
@@ -310,15 +312,12 @@ export default function Watchlist({ watchlist, setWatchlist, onOpenMarket, alert
     }
   }, [watchlist, sort, metricsBySymbol]);
 
-  // ─── Total daily variation ────────────────────────────────────────────────
-  const totalDailyChange = useMemo(() => {
-    let total = 0;
-    let hasData = false;
-    watchlist.forEach((w) => {
-      const d = dailyData[w.ticker];
-      if (d) { total += d.changeAbs; hasData = true; }
-    });
-    return hasData ? total : null;
+  // ─── Variation moyenne du jour ────────────────────────────────────────────
+  // En pourcentage : additionner les écarts de cours de titres qu'on ne détient
+  // pas donnait plus de poids au titre le plus cher, toutes devises mêlées.
+  const variationMoyenne = useMemo(() => {
+    const variations = watchlist.map((w) => dailyData[w.ticker]?.changePct).filter(Number.isFinite);
+    return variations.length ? variations.reduce((s, v) => s + v, 0) / variations.length : null;
   }, [watchlist, dailyData]);
 
   const isLoading = loading || refreshingQuotes;
@@ -357,11 +356,10 @@ export default function Watchlist({ watchlist, setWatchlist, onOpenMarket, alert
         Des valeurs que tu envisages d'acheter — distinctes de ton portefeuille réel.
       </p>
 
-      {/* Variation totale du jour */}
-      {totalDailyChange !== null && (
-        <div className={`flex items-center gap-1 text-xs mb-3 font-data ${totalDailyChange >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-          {totalDailyChange >= 0 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
-          Variation totale : {totalDailyChange >= 0 ? "+" : ""}{eur(totalDailyChange)} aujourd'hui
+      {variationMoyenne !== null && (
+        <div className={`flex items-center gap-1 text-xs mb-3 font-data ${variationMoyenne >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+          {variationMoyenne >= 0 ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
+          Variation moyenne : {pct(variationMoyenne, 2)} aujourd'hui
         </div>
       )}
 
@@ -424,7 +422,7 @@ export default function Watchlist({ watchlist, setWatchlist, onOpenMarket, alert
                         </div>
                       </button>
                     </td>
-                    <td data-label="Cours actuel" className="py-3 pr-3 font-data tabular-nums">{current != null ? eur(current, 2) : "—"}</td>
+                    <td data-label="Cours actuel" className="py-3 pr-3 font-data tabular-nums">{current != null ? prixEnDevise(current, dailyData[w.ticker]?.currency) : "—"}</td>
                     <td data-label="Variation du jour" className="py-3 pr-3">
                       <DailyVariation ticker={w.ticker} dailyData={dailyData} />
                     </td>

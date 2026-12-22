@@ -96,6 +96,8 @@ export default function FriseUnifiee({ operations = [], objectifs = [], theses =
         type: op.type,
         libelle: `${t.libelle}${op.asset ? ` · ${op.asset}` : ""}`,
         detail: op.quantity ? `${op.quantity} × ${lireNombre(op.price) ?? 0} €` : op.broker || "",
+        // Quantité et prix disent le montant : masqués en mode discret.
+        detailSensible: Boolean(op.quantity),
         montant: montantDe(op),
       });
     }
@@ -157,7 +159,7 @@ export default function FriseUnifiee({ operations = [], objectifs = [], theses =
                       </span>
                       <span className="block text-micro text-slate-500 mt-0.5">
                         {formatDate(e.date)}
-                        {e.detail && ` · ${e.detail}`}
+                        {e.detail && <> · <span className={e.detailSensible ? "ghost-blur" : undefined}>{e.detail}</span></>}
                       </span>
                     </div>
                     {Number.isFinite(e.montant) && (

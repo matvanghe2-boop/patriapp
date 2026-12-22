@@ -110,12 +110,23 @@ export async function parseOperationPdf(file) {
     reader.readAsDataURL(file);
   });
 
+  const { supabase, isSupabaseConfigured } = await import("./supabaseClient");
+  let jeton = null;
+  if (isSupabaseConfigured) {
+    const { data } = await supabase.auth.getSession();
+    jeton = data?.session?.access_token ?? null;
+  }
+
   const res = await fetch(`${BASE}/parse-pdf`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}),
+    },
     body: JSON.stringify({ filename: file.name, data: base64 }),
   });
   const body = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new Error("Connecte-toi à ton compte pour importer un PDF : l'analyse se fait sur le serveur.");
   if (!res.ok) throw new Error(body.error || "Analyse du PDF impossible");
   return body; // { broker, transactionId, date, asset, type, quantity, price, fees }
 }

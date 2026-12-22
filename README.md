@@ -50,6 +50,7 @@ L'application démarre **vide** : aucun patrimoine fictif n'est préchargé. Un 
 - **Dividendes & TRI** — dans Performance : dividendes attendus confrontés aux dividendes réellement encaissés, **projection à 5 ou 10 ans** au rythme de croissance mesuré sur ton propre historique (taux composé, ajustable à la main), rendement sur prix de revient, et **taux de rendement interne par ligne**
 
   Le TRI n'est affiché que si le journal d'opérations couvre **toute** la position. Sans le coût d'achat initial, la série se résume à une petite sortie récente suivie de la valeur totale d'aujourd'hui — ce qui produit des rendements de plusieurs centaines de pourcents. Les lignes incomplètes sont listées avec le nombre de titres retracés, plutôt que dotées d'un chiffre flatteur et faux.
+- **Résultat net par ligne** — dans Performance : pour chaque ligne, en euros, plus et moins-values réalisées + latent + dividendes, avant impôt, lignes soldées comprises. Même calcul que le Bilan de Stratégie & Logs (`src/lib/resultatLignes.js`)
 - **Stratégie & Logs** — journal des thèses d'investissement, timeline des jalons, opérations, **export CSV du journal** (déclaration, changement de courtier)
 - **Abonnements** — dépenses récurrentes, contrats et échéances de résiliation
 - **Sauvegarde** — export/import JSON depuis le menu latéral
@@ -58,7 +59,7 @@ L'application démarre **vide** : aucun patrimoine fictif n'est préchargé. Un 
 
 La synchronisation bancaire automatique demande un contrat d'agrégateur professionnel ; l'onglet part donc du document que la banque fournit déjà, le **relevé mensuel PDF** (« Extrait de votre compte en EUR » chez BoursoBank).
 
-- **Lu dans le navigateur.** `src/lib/lirePdf.js` charge pdf.js à la demande (jamais au démarrage) et en tire le texte positionné ; `src/lib/releveBourso.js` le transforme en opérations. Le PDF ne quitte pas l'appareil, l'import marche hors ligne et sans `vercel dev`. L'import de relevés de courtage, lui, reste sur `/api/parse-pdf`.
+- **Lu dans le navigateur.** `src/lib/lirePdf.js` charge pdf.js à la demande (jamais au démarrage) et en tire le texte positionné ; `src/lib/releveBourso.js` le transforme en opérations. Le PDF ne quitte pas l'appareil, l'import marche hors ligne et sans `vercel dev`. L'import de relevés de courtage, lui, reste sur `/api/parse-pdf` et demande d'être connecté.
 - **Les positions, pas le texte.** Un montant ne dit pas seul s'il est un débit ou un crédit : c'est sa colonne qui le dit. Le lecteur repère les en-têtes « Débit » et « Crédit » et range chaque montant selon son abscisse. Les libellés coupés en fin de ligne (« DUPONTE » / « LLIER ») sont recollés.
 - **Chaque relevé est vérifié.** Solde de départ + opérations doit redonner exactement le nouveau solde, en centimes entiers. L'aperçu le dit avant toute écriture ; un écart signale une ligne mal lue. Entre deux relevés, un solde de clôture différent du solde d'ouverture suivant signale un mois manquant.
 - **Pas de doublons.** Une empreinte (date, montant, libellé, référence, rang d'apparition) rend le réimport sans effet, sans fusionner pour autant deux virements identiques le même jour.
@@ -207,17 +208,25 @@ Toutes les données de marché — cours, change, fondamentaux, calendrier, fich
 
 Le contrôle porte sur la **valeur** renvoyée, pas sur le statut HTTP : le mode d'échec le plus courant de cette source est une réponse 200 au corps vide.
 
+### Journal et prix de revient
+
+Le journal d'opérations fait foi. Chaque écriture ajoutée, modifiée ou supprimée le fait rejouer en entier dans l'ordre des dates : prix de revient, quantités et plus-value de chaque vente en sortent recalculés. Une vente sans titres à sa date est refusée, comme la suppression d'un achat dont une vente dépend. Le journal est tenu en euros ; une position garde son cours et son prix de revient dans sa devise de cotation.
+
+### Fiscalité
+
+Les barèmes sont datés dans `shared/horizon.js`, seule source des taux affichés. Depuis 2026 les prélèvements sociaux dépendent de l'enveloppe : 18,6 % sur les gains du PEA, du compte-titres et des livrets fiscalisés (flat tax à 31,4 %), 17,2 % sur l'assurance-vie et l'immobilier (30 %).
+
 ### Devises
 
 Les positions cotées hors zone euro sont converties au taux du jour, récupéré en même temps que les cours (`/api/market?action=fx`). Le prix de revient est converti à ce même taux : la plus-value affichée inclut donc l'effet de change sans le distinguer de la performance du titre — l'interface le signale. Une position dont le taux n'a pas pu être récupéré est comptée à parité 1:1, et l'avertissement le dit explicitement.
 
 ### Mode Ghost
 
-Le bouton en forme d'œil floute tous les montants, y compris les graduations des graphiques, pour pouvoir montrer son écran sans exposer ses chiffres. Survoler une valeur la révèle temporairement. Les graphiques de données publiques (performance sectorielle) ne sont pas floutés.
+Le bouton en forme d'œil floute tous les montants, y compris les graduations des graphiques, pour pouvoir montrer son écran sans exposer ses chiffres. Tout montant personnel porte la classe `ghost-blur` ; `modeDiscret.test.jsx` cherche ceux qui l'auraient oubliée. Survoler une valeur la révèle temporairement. Les graphiques de données publiques (performance sectorielle) ne sont pas floutés.
 
 ### Sécurité de l'assistant
 
-`/api/advisor` exige un jeton de session Supabase valide dès que Supabase est configuré. C'est la seule route dont l'abus coûte quelque chose : une question déclenche jusqu'à douze appels au fournisseur de modèle. Le contrôle d'origine ne suffisait pas — une requête sans en-tête `Origin` est le cas nominal du navigateur en same-origin, mais aussi celui d'un `curl`.
+`/api/advisor` exige un jeton de session Supabase valide dès que Supabase est configuré, comme `/api/resume` et `/api/parse-pdf` : ce sont les trois routes dont l'abus coûte quelque chose. Une question à l'assistant déclenche jusqu'à douze appels au fournisseur de modèle. Le contrôle d'origine ne suffisait pas — une requête sans en-tête `Origin` est le cas nominal du navigateur en same-origin, mais aussi celui d'un `curl`.
 
 ## Stack technique
 
@@ -225,7 +234,7 @@ Le bouton en forme d'œil floute tous les montants, y compris les graduations de
 - **Backend** : fonctions serverless Vercel dans `api/` (aucun framework). **Trois fonctions seulement**, et c'est une contrainte assumée : Vercel compte une fonction par fichier de `api/`, et le plan Hobby en autorise douze.
   - `api/market.js` — routeur unique des données de marché : `?action=quote|search|history|calendar|profile|fx|screen|fundamentals|rates|health`. Chaque route garde ses propres quotas et sa propre durée de cache, déclarés dans `api/_lib/routes/`.
   - `api/advisor.js` — assistant Horizon (`maxDuration: 60`, authentification obligatoire).
-  - `api/parse-pdf.js` — import de relevés (corps jusqu'à 12 Mo).
+  - `api/parse-pdf.js` — import de relevés (corps jusqu'à 12 Mo, authentification obligatoire).
 
   Les fichiers de test qui vivent à côté des endpoints sont exclus par `.vercelignore` : Vercel les déployait comme de vraies fonctions, ce qui les rendait publiquement accessibles et les faisait compter dans le quota.
 - **Code partagé** : `shared/` regroupe les modules chargés à la fois par le navigateur et par les fonctions serverless (moteur Horizon, anonymiseur, adaptateurs de modèles, catalogue de taux). La frontière est explicite plutôt que dissimulée dans des imports `../src/lib`
@@ -345,7 +354,7 @@ Recommandation si l'app devait un jour se doubler d'un fournisseur de secours : 
 
 ### Protections des endpoints `api/*`
 
-Les fonctions sont publiques par nature (pas d'authentification, elles ne servent que des données de marché publiques), mais elles ne sont plus un proxy ouvert :
+Les routes de marché sont publiques par nature (pas d'authentification, elles ne servent que des données de marché publiques), mais elles ne sont plus un proxy ouvert :
 
 - **Origine** : les requêtes navigateur venant d'un domaine non autorisé sont rejetées (403). Sont acceptés : le domaine de production (`VERCEL_PROJECT_PRODUCTION_URL`), l'URL du déploiement courant (`VERCEL_URL`) et tout ce que liste `ALLOWED_ORIGINS`.
 
@@ -633,7 +642,7 @@ Passer à un schéma relationnel (tables `positions`, `operations`, `livrets`…
 
 - Poursuivre le découpage : `Bourse.jsx` (~880 lignes, logique réseau dans `useSuiviBourse`) et `Dashboard.jsx` (~1 120) lisent désormais `usePatrimoine()` ; restent `ProChart.jsx` (~850), `FinancialCalendar.jsx` (~1 190) et les autres pages, qui reçoivent encore l'état complet en props
 - Passer à un schéma Supabase relationnel (voir ci-dessus)
-- Support multi-devises (l'euro est aujourd'hui codé en dur dans le formatage et le parsing PDF)
+- Ordres saisis en devise étrangère (le journal est en euros, et l'import PDF ne lit que des montants en euros)
 - Virtualisation des longues listes d'opérations
 - Quota de débit partagé entre instances serverless (Vercel KV)
 - Rééquilibrage de portefeuille PEA + diversification sectorielle/géographique

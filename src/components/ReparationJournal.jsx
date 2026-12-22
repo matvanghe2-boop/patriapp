@@ -129,7 +129,7 @@ export default function ReparationJournal({ bourse, setBourse, appliquerJournal 
                         <span className="text-micro font-bold uppercase tracking-wide px-1.5 py-0.5 rounded border border-slate-700 text-slate-400">
                           {operation.type}
                         </span>
-                        <span className="font-data tabular-nums text-slate-300 text-sm">
+                        <span className="font-data tabular-nums text-slate-300 text-sm ghost-blur">
                           {eur(montant, 2)}
                         </span>
                         {certitude === "sure" ? (
@@ -153,12 +153,12 @@ export default function ReparationJournal({ bourse, setBourse, appliquerJournal 
               <span>
                 <span className="text-slate-200">{selection.size} écriture(s) sélectionnée(s).</span>{" "}
                 <span className="font-medium">Convertir</span> garde ton solde inchangé et retire{" "}
-                <span className="font-data tabular-nums text-slate-200">{eur(Math.abs(impact), 2)}</span>{" "}
+                <span className="font-data tabular-nums text-slate-200 ghost-blur">{eur(Math.abs(impact), 2)}</span>{" "}
                 {impact >= 0 ? "du capital investi" : "de retraits comptés à tort"} — c&apos;est la
                 performance qui redevient juste. <span className="font-medium">Supprimer</span>{" "}
                 retire l&apos;écriture entièrement et{" "}
                 <span className="text-amber-300">modifie donc ta poche cash</span> de{" "}
-                <span className="font-data tabular-nums">{eur(-impact, 2)}</span>.
+                <span className="font-data tabular-nums ghost-blur">{eur(-impact, 2)}</span>.
               </span>
             </p>
           </div>

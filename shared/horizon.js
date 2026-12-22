@@ -660,8 +660,18 @@ export function anneesJusqua(dateCible, aujourdhui = new Date()) {
  * l'UI. `aVerifier: true` signale une valeur qui n'a pas encore été confirmée
  * à la source par un humain.
  */
+/*
+ * Prélèvements sociaux : 18,6 % depuis le 1er janvier 2026 (loi de financement
+ * de la Sécurité sociale 2026), contre 17,2 % avant. L'assurance-vie est restée
+ * à 17,2 % — d'où deux taux. Relevé le 2026-12-22 :
+ *  · https://www.economie.gouv.fr/particuliers/impots-et-fiscalite/gerer-mes-autres-impots-et-taxes/comment-fonctionne-le-prelevement-forfaitaire-unique-pfu
+ *  · https://www.justice.fr/fiche/prelevements-sociaux-csg-crds-revenus-patrimoine-placements
+ * À revoir chaque 1er janvier. `ratesCatalog.test.js` vérifie que le catalogue
+ * des taux dit la même chose qu'ici.
+ */
 export const BAREMES_FISCAUX = {
-  prelevementsSociauxPct: 17.2,
+  prelevementsSociauxPct: 18.6,
+  prelevementsSociauxAvPct: 17.2,
   pfuImpotPct: 12.8,
   avAbattementCelibataire: 4600,
   avAbattementCouple: 9200,
@@ -675,6 +685,10 @@ export const BAREMES_FISCAUX = {
     aVerifier: true,
   },
 };
+
+/** Taux de prélèvements sociaux d'une enveloppe : l'assurance-vie a le sien. */
+export const prelevementsSociauxPct = (enveloppe) =>
+  enveloppe === "AV" ? BAREMES_FISCAUX.prelevementsSociauxAvPct : BAREMES_FISCAUX.prelevementsSociauxPct;
 
 /**
  * Imposition d'un retrait selon l'enveloppe et sa durée de détention.
@@ -691,7 +705,8 @@ export function fiscaliteEnveloppe({
 }) {
   const pv = Math.max(0, plusValue || 0);
   const b = BAREMES_FISCAUX;
-  const ps = (pv * b.prelevementsSociauxPct) / 100;
+  const tauxPs = prelevementsSociauxPct(enveloppe);
+  const ps = (pv * tauxPs) / 100;
 
   let impot = 0;
   let regime = "";
@@ -737,6 +752,7 @@ export function fiscaliteEnveloppe({
     plusValue: pv,
     impotDu: impot,
     prelevementsSociaux: ps,
+    tauxPrelevementsSociauxPct: tauxPs,
     totalPrelevements: impot + ps,
     netApresImpot: (montant || 0) - impot - ps,
     tauxEffectifPct: pv > 0 ? ((impot + ps) / pv) * 100 : 0,

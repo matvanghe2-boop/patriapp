@@ -112,7 +112,7 @@ export default function RevenusPassifs({
             <p className="text-sm text-slate-200">
               Ton argent te rapporte{" "}
               <span className="font-data tabular-nums text-emerald-300 ghost-blur">{eur(parJour, 2)}</span> par jour
-              ({eur(parJour / 24, 2)} par heure), soit{" "}
+              (<span className="ghost-blur">{eur(parJour / 24, 2)}</span> par heure), soit{" "}
               <span className="font-data tabular-nums ghost-blur">{eur(revenus.total)}</span> par an.
             </p>
             <p className="text-micro text-slate-500 mt-0.5 ghost-blur">

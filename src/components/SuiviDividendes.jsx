@@ -4,7 +4,8 @@ import {
   ResponsiveContainer, ComposedChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Cell,
 } from "recharts";
 import { Card, CardLabel, EmptyState, CARD_THEMES } from "./ui";
-import { eur, pctPlain, compact, triPosition, lireNombre, pct, nombre } from "../lib/finance";
+import { eur, eurSigne, pctPlain, compact, triPosition, lireNombre, pct, nombre } from "../lib/finance";
+import { resultatsParLigne } from "../lib/resultatLignes";
 import {
   totalAttendu, comparerAttenduPercu, rendementSurPrixDeRevient,
   percusParActif, serieAvecProjection, totalRetenueSource,
@@ -60,6 +61,12 @@ export default function SuiviDividendes({ bourse }) {
         .map((p) => ({ position: p, ...triPosition(p, operations, { baseline: bourse?.ledgerBaseline }) }))
         .sort((a, b) => (b.tri ?? -Infinity) - (a.tri ?? -Infinity)),
     [positions, operations, bourse]
+  );
+  // Un taux ne dit pas combien : le même chiffre, en euros, que la carte
+  // « Résultat net par ligne ».
+  const netParLigne = useMemo(
+    () => new Map(resultatsParLigne(operations, positions).map((r) => [r.key, r.netResult])),
+    [operations, positions]
   );
   const trisCalculables = tris.filter((l) => l.tri != null);
   const trisIncomplets = tris.filter((l) => !l.complet);
@@ -198,7 +205,7 @@ export default function SuiviDividendes({ bourse }) {
                     <YAxis stroke="rgb(var(--c-slate-500))" fontSize={10} tickFormatter={compact} width={58} axisLine={false} tickLine={false} />
                     <Tooltip
                       contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 8, fontSize: 12 }}
-                      formatter={(v) => eur(v, 2)}
+                      formatter={(v) => <span className="ghost-blur">{eur(v, 2)}</span>}
                     />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
                     {/* Trois natures, trois couleurs : encaissé, année en cours
@@ -324,8 +331,16 @@ export default function SuiviDividendes({ bourse }) {
                     </span>
                   )}
                 </div>
-                <span className={`font-data tabular-nums text-sm font-semibold ${tri >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                  {pct(tri, 2)} / an
+                <span className="shrink-0 text-right font-data tabular-nums">
+                  <span className={`block text-sm font-semibold ${tri >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                    {pct(tri, 2)} / an
+                  </span>
+                  <span
+                    data-testid={`tri-net-${position.ticker}`}
+                    className="block text-micro text-slate-400 ghost-blur"
+                  >
+                    Résultat {eurSigne(netParLigne.get(String(position.ticker || "").trim().toUpperCase()) ?? 0)}
+                  </span>
                 </span>
               </div>
             ))}
@@ -364,6 +379,7 @@ export default function SuiviDividendes({ bourse }) {
           <p className="text-micro text-slate-500 mt-3">
             Le TRI tient compte des dates : deux lignes affichant « +30 % » n'ont rien à voir si
             l'une a mis six ans et l'autre six mois. Dividendes encaissés inclus.
+            Résultat = réalisé + latent + dividendes, avant impôt.
           </p>
         )}
       </Card>

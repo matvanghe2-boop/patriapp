@@ -309,15 +309,17 @@ function Ventilation({ livretsTotal, livrets = [], enveloppes, setEnveloppes }) 
                 const colors = ENVELOPPE_COLORS[e.colorIdx ?? i % ENVELOPPE_COLORS.length];
                 const pct = livretsTotal > 0 ? (e.amount / livretsTotal) * 100 : 0;
                 return (
-                  <div key={e.id} className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 ${colors.bg}`}>
+                  // En largeur réduite, le nom prend sa ligne et les réglages passent dessous :
+                  // sur une seule, le montant et la croix sortaient de l'écran.
+                  <div key={e.id} className={`flex flex-wrap lg:flex-nowrap items-center gap-x-2 lg:gap-x-3 gap-y-2 rounded-xl border px-3 py-2.5 ${colors.bg}`}>
                     <span className={`w-2 h-2 rounded-full shrink-0 ${colors.dot}`} />
-                    <span className="flex-1 min-w-0 text-sm font-medium truncate">{e.label}</span>
+                    <span className="grow basis-[calc(100%-1rem)] lg:basis-0 min-w-0 text-sm font-medium truncate">{e.label}</span>
                     {livrets.length > 0 && (
                       <select
                         aria-label={`Livret qui porte « ${e.label} »`}
                         value={e.livretId || ""}
                         onChange={(ev) => rattacher(e.id, ev.target.value)}
-                        className="max-w-[8rem] bg-black/20 border border-white/10 rounded-lg px-1.5 py-1 text-micro focus:outline-none focus:border-white/30"
+                        className="grow basis-16 lg:grow-0 lg:basis-auto min-w-0 max-w-[8rem] bg-black/20 border border-white/10 rounded-lg px-1.5 py-1 text-micro focus:outline-none focus:border-white/30"
                       >
                         <option value="">Tous livrets</option>
                         {livrets.map((l) => (

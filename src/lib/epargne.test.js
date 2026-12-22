@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { migrer } from "./migrations";
 import {
   ajouterMois, tauxNetDepuisBrut, projectionVirement, verifierVirement, dateObjectif, serieSoldeLivret, serieVarie,
   interetsFinAnnee, boostsAFinir, rendementReel, manqueMatelas, enveloppesEnDepassement, livretsReglementes,
@@ -23,6 +24,17 @@ describe("calendrier", () => {
 });
 
 describe("fiscalité et taux boostés", () => {
+  it("refait à la flat tax de 2026 les taux nets enregistrés avec l'ancienne", () => {
+    // 3 % brut : 2,1 % net avant 2026, 2,058 % depuis.
+    const avant = { id: "b", name: "Livret Boost", fiscalise: true, tauxBrut: 3, rate: 0.021, boost: { fin: "2027-01-31", tauxApres: 0.007, tauxApresBrut: 1 } };
+    const [apres] = migrer("livrets", [avant]);
+    expect(apres.rate).toBeCloseTo(0.02058, 8);
+    expect(apres.boost).toMatchObject({ fin: "2027-01-31", tauxApres: 0.00686 });
+    // Déjà à jour, non fiscalisé ou saisi autrement : rien ne bouge.
+    const justes = [apres, { id: "a", name: "Livret A", rate: 0.021 }, { ...avant, boost: null, rate: 0.02 }];
+    expect(migrer("livrets", justes)).toBe(justes);
+  });
+
   it("déduit la flat tax d'un taux brut", () => {
     expect(tauxNetDepuisBrut(3, 30)).toBeCloseTo(2.1, 6);
     expect(tauxNetDepuisBrut("", 30)).toBeNull();

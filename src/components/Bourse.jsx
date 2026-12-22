@@ -17,7 +17,7 @@ import { serieSparkline } from "../lib/marqueursCourbe";
 import OngletsGlissants from "./OngletsGlissants";
 import EtatVide from "./EtatVide";
 import { useTirerPourRafraichir, IndicateurRafraichissement } from "./gestes";
-import { eur, pctPlain, pct, uid, rebaseTo100, computeDividendSummary, rebaselineLedger, valeurPosition, lireNombre, variationDuJour } from "../lib/finance";
+import { eur, pctPlain, pct, uid, rebaseTo100, computeDividendSummary, rebaselineLedger, valeurPosition, coutPosition, tauxPosition, prixEnDevise, lireNombre, variationDuJour } from "../lib/finance";
 
 import { usePersistentState } from "../lib/storage";
 import { useToast } from "../lib/ToastContext";
@@ -277,7 +277,7 @@ export default function Bourse() {
   const sortedPositions = useMemo(() => {
     const positions = [...bourse.positions];
     const getVal = (p) => valeurPosition(p);
-    const getPnl = (p) => (p.current_price - p.pru) * p.quantity;
+    const getPnl = (p) => valeurPosition(p) - coutPosition(p);
     const getDaily = (p) => {
       const d = dailyData[p.ticker];
       return d ? d.changePct : 0;
@@ -606,7 +606,7 @@ export default function Bourse() {
                 {sortedPositions.map((p) => {
                   const isEditing = editingId === p.id;
                   const value = valeurPosition(p);
-                  const gainAbs = (p.current_price - p.pru) * p.quantity;
+                  const gainAbs = value - coutPosition(p);
                   const gainPct = p.pru > 0 ? ((p.current_price - p.pru) / p.pru) * 100 : 0;
                   const weight = bourseTotal > 0 ? (value / bourseTotal) * 100 : 0;
 
@@ -668,8 +668,8 @@ export default function Bourse() {
                         </button>
                       </td>
                       <td data-label="Qté" className="py-3 pr-3 font-data tabular-nums">{p.quantity}</td>
-                      <td data-label="PRU" className="py-3 pr-3 font-data tabular-nums ghost-blur">{eur(p.pru, 2)}</td>
-                      <td data-label="Cours" className="py-3 pr-3 font-data tabular-nums ghost-blur">{eur(p.current_price, 2)}</td>
+                      <td data-label="PRU" className="py-3 pr-3 font-data tabular-nums ghost-blur">{prixEnDevise(p.pru, p.currency)}</td>
+                      <td data-label="Cours" className="py-3 pr-3 font-data tabular-nums ghost-blur">{prixEnDevise(p.current_price, p.currency)}</td>
                       <td data-label="Variation du jour" className="py-3 pr-3">
                         <div className="flex items-center gap-2.5">
                           <DailyVariation position={p} dailyData={dailyData} />
@@ -717,7 +717,7 @@ export default function Bourse() {
                                   : "Dividende saisi à la main."
                               }
                             >
-                              {eur(p.annual_dividend * p.quantity, 2)}
+                              {eur(p.annual_dividend * p.quantity * tauxPosition(p), 2)}
                               {p.dividendeSource === "auto" && (
                                 <span className="ml-1 text-[9px] uppercase tracking-wide text-slate-500">auto</span>
                               )}
@@ -827,7 +827,7 @@ export default function Bourse() {
                     active && payload?.length ? (
                       <div className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs shadow-xl">
                         <span className="text-slate-100 font-data">{payload[0].name}</span>
-                        <div className="text-slate-400">{eur(payload[0].value)}</div>
+                        <div className="text-slate-400 ghost-blur">{eur(payload[0].value)}</div>
                       </div>
                     ) : null
                   } />

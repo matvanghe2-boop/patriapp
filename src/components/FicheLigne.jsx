@@ -4,7 +4,7 @@ import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, ReferenceL
 import Modal from "./Modal";
 import AssetLogo, { urlLogo } from "./AssetLogo";
 import { styleMarque } from "../lib/couleursMarques";
-import { eur, pct, pctPlain, nombre, valeurPosition, coutPosition, compact } from "../lib/finance";
+import { eur, pct, pctPlain, nombre, valeurPosition, coutPosition, prixEnDevise, compact } from "../lib/finance";
 import { fetchHistory } from "../lib/api";
 import { secteurDe } from "../lib/sectors";
 import { compositionDe } from "../lib/compositionEtf";
@@ -188,7 +188,7 @@ export default function FicheLigne({
             libelle="Cours"
             valeur={
               <>
-                {eur(position.current_price, 2)}
+                {prixEnDevise(position.current_price, position.currency)}
                 {variationJour != null && (
                   <span className={`ml-1 text-micro ${variationJour >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
                     {pct(variationJour, 1)}
@@ -197,7 +197,7 @@ export default function FicheLigne({
               </>
             }
           />
-          <Chiffre libelle="Quantité · PRU" valeur={`${nombre(position.quantity, position.quantity % 1 ? 2 : 0)} · ${eur(position.pru, 2)}`} flou />
+          <Chiffre libelle="Quantité · PRU" valeur={`${nombre(position.quantity, position.quantity % 1 ? 2 : 0)} · ${prixEnDevise(position.pru, position.currency)}`} flou />
           <Chiffre libelle="Valeur" valeur={eur(valeur)} flou />
           <Chiffre
             libelle="Plus-value latente"
@@ -241,7 +241,7 @@ export default function FicheLigne({
                     ))}
                     <Line type="monotone" dataKey="cours" stroke="#a78bfa" strokeWidth={1.6} dot={false} isAnimationActive={false} />
                     <Tooltip
-                      formatter={(v) => [eur(v, 2), "Cours"]}
+                      formatter={(v) => [prixEnDevise(v, position.currency), "Cours"]}
                       labelFormatter={dateCourte}
                       contentStyle={{ background: "rgb(var(--c-slate-950))", border: "1px solid rgb(var(--c-slate-700))", borderRadius: 8, fontSize: 11 }}
                     />
@@ -260,7 +260,7 @@ export default function FicheLigne({
           <p className="text-xs text-slate-300">
             {position.annual_dividend > 0 ? (
               <>
-                {eur(position.annual_dividend, 2)} par action
+                {prixEnDevise(position.annual_dividend, position.currency)} par action
                 <span className="text-slate-500"> ({position.dividendeSource === "auto" ? "source de marché" : "saisi à la main"})</span>
                 {moisDetachement.length > 0 && <> · détaché en {moisDetachement.join(", ")} l&apos;an dernier</>}.
               </>
@@ -291,7 +291,7 @@ export default function FicheLigne({
                 <div className="text-micro text-slate-500 mt-0.5">
                   {n.objectif_cours && (
                     <>
-                      Objectif de cours {eur(Number(n.objectif_cours), 2)}
+                      Objectif de cours {prixEnDevise(Number(n.objectif_cours), position.currency)}
                       {position.current_price > 0 && Number(n.objectif_cours) > 0 && (
                         <> ({pct(((Number(n.objectif_cours) - position.current_price) / position.current_price) * 100, 0)} du cours actuel)</>
                       )}

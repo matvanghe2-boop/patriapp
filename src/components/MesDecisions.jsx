@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Undo2, ShoppingCart } from "lucide-react";
 import { Card, CardLabel, EmptyState, CARD_THEMES } from "./ui";
-import { eur, nombre, pct, pctPlain } from "../lib/finance";
+import { eur, nombre, pct, pctPlain, prixEnDevise } from "../lib/finance";
 import { fetchHistory, fetchTauxChange } from "../lib/api";
 import { ventesAvecRecul, qualiteAchats, periodeNecessaire, TIERS } from "../lib/decisions";
+import { uniteMonetaire } from "../lib/deviseComptes";
 import { useMaintenant } from "../lib/useMaintenant";
 
 /**
@@ -20,7 +21,7 @@ const dateFr = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR",
 export default function MesDecisions({ bourse }) {
   const operations = useMemo(() => bourse?.operations || [], [bourse]);
   const [historiques, setHistoriques] = useState(null);
-  const [versEuro, setVersEuro] = useState({});
+  const [change, setChange] = useState({ versEuro: {}, tauxHistoriques: new Map() });
   const [erreur, setErreur] = useState("");
 
   const maintenant = useMaintenant();
@@ -46,10 +47,21 @@ export default function MesDecisions({ bourse }) {
       .then(async (reponses) => {
         const carte = new Map();
         for (const r of reponses.flat()) if (r?.ok) carte.set(r.symbol.toUpperCase(), r);
-        const devises = [...new Set([...carte.values()].map((r) => (r.currency === "GBp" ? "GBP" : r.currency)).filter((d) => d && d !== "EUR"))];
-        const taux = devises.length ? await fetchTauxChange(devises).catch(() => []) : [];
+        const devises = [...new Set([...carte.values()].map((r) => uniteMonetaire(r.currency).base).filter((d) => d && d !== "EUR"))];
+        // Le taux du jour pour les titres gardés, celui de chaque semaine pour
+        // les ordres passés : un prix payé en euros il y a trois ans ne se
+        // compare pas à un cours en dollars avec le change d'aujourd'hui.
+        const [taux, passes] = devises.length
+          ? await Promise.all([
+              fetchTauxChange(devises).catch(() => []),
+              fetchHistory(devises.map((d) => `EUR${d}=X`), periode, "1wk").catch(() => []),
+            ])
+          : [[], []];
         if (annule) return;
-        setVersEuro(Object.fromEntries(taux.filter((t) => t.ok).map((t) => [t.devise, t.versEuro])));
+        setChange({
+          versEuro: Object.fromEntries(taux.filter((t) => t.ok).map((t) => [t.devise, t.versEuro])),
+          tauxHistoriques: new Map(passes.filter((r) => r?.ok).map((r) => [r.symbol.slice(3, 6), r.series])),
+        });
         setHistoriques(carte);
         setErreur("");
       })
@@ -66,10 +78,13 @@ export default function MesDecisions({ bourse }) {
     [bourse]
   );
   const ventes = useMemo(
-    () => (historiques ? ventesAvecRecul({ operations, historiques, coursActuels, versEuro }) : null),
-    [operations, historiques, coursActuels, versEuro]
+    () => (historiques ? ventesAvecRecul({ operations, historiques, coursActuels, ...change }) : null),
+    [operations, historiques, coursActuels, change]
   );
-  const achats = useMemo(() => (historiques ? qualiteAchats({ operations, historiques }) : null), [operations, historiques]);
+  const achats = useMemo(
+    () => (historiques ? qualiteAchats({ operations, historiques, ...change }) : null),
+    [operations, historiques, change]
+  );
 
   if (!listeTickers) return null;
 
@@ -139,10 +154,10 @@ function CarteVentes({ ventes, erreur }) {
                 <span className="w-24 shrink-0 text-slate-500">{dateFr(v.date)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="font-data text-slate-200">{v.ticker}</span>
-                  <span className="text-slate-500"> · {nombre(v.quantite, v.quantite % 1 ? 2 : 0)} vendus à {nombre(v.prixVente, 2)}</span>
+                  <span className="text-slate-500"> · {nombre(v.quantite, v.quantite % 1 ? 2 : 0)} vendus à {prixEnDevise(v.prixVente, v.unite)}</span>
                   {v.statut === "ok" && (
                     <span className="text-slate-500">
-                      {" "}→ {nombre(v.cours, 2)} aujourd&apos;hui ({pct(v.variationPct, 0)})
+                      {" "}→ {prixEnDevise(v.cours, v.unite)} aujourd&apos;hui ({pct(v.variationPct, 0)})
                     </span>
                   )}
                 </span>

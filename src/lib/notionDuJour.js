@@ -6,6 +6,7 @@ import {
   valeurPosition,
   coutPosition,
   tauxPosition,
+  prixEnDevise,
   computePeaAge,
   plafondPea,
   computeDividendSummary,
@@ -67,7 +68,8 @@ const EXEMPLES = {
     if (!ligne) return null;
     const { p } = ligne;
     const ecart = p.current_price - p.pru;
-    return `Tu détiens ${nombre(p.quantity, 0)} ${nomCourt(p)} à un PRU de ${eur(p.pru, 2)}. Au cours de ${eur(p.current_price, 2)}, chaque titre est en ${ecart >= 0 ? "plus" : "moins"}-value de ${eur(Math.abs(ecart), 2)} (${pct((ecart / p.pru) * 100)}).`;
+    const prix = (v) => prixEnDevise(v, p.currency);
+    return `Tu détiens ${nombre(p.quantity, 0)} ${nomCourt(p)} à un PRU de ${prix(p.pru)}. Au cours de ${prix(p.current_price)}, chaque titre est en ${ecart >= 0 ? "plus" : "moins"}-value de ${prix(Math.abs(ecart))} (${pct((ecart / p.pru) * 100)}).`;
   },
 
   "plus-value-latente": ({ positions, envelope, operations }) => {
@@ -90,9 +92,10 @@ const EXEMPLES = {
     if (!ligne) return null;
     const { p } = ligne;
     const surCours = (p.annual_dividend / p.current_price) * 100;
+    const prix = (v) => prixEnDevise(Number(v), p.currency);
     return (
-      `${nomCourt(p)} verse ${eur(p.annual_dividend, 2)} par action et par an. Au cours de ${eur(p.current_price, 2)}, ça fait un rendement de ${pctPlain(surCours)}` +
-      (Number(p.pru) > 0 ? ` ; sur ton PRU de ${eur(p.pru, 2)}, ${pctPlain((p.annual_dividend / p.pru) * 100)}.` : ".")
+      `${nomCourt(p)} verse ${prix(p.annual_dividend)} par action et par an. Au cours de ${prix(p.current_price)}, ça fait un rendement de ${pctPlain(surCours)}` +
+      (Number(p.pru) > 0 ? ` ; sur ton PRU de ${prix(p.pru)}, ${pctPlain((p.annual_dividend / p.pru) * 100)}.` : ".")
     );
   },
 

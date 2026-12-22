@@ -1,5 +1,11 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { fetchRates, fetchScreen } from "./api";
+import { fetchRates, fetchScreen, parseOperationPdf } from "./api";
+
+const { session } = vi.hoisted(() => ({ session: { jeton: null } }));
+vi.mock("./supabaseClient", () => ({
+  isSupabaseConfigured: true,
+  supabase: { auth: { getSession: async () => ({ data: { session: session.jeton ? { access_token: session.jeton } : null } }) } },
+}));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -112,5 +118,28 @@ describe("fetchScreen", () => {
   it("remonte l'erreur d'une tranche plutôt que de rendre un résultat partiel", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, json: async () => ({ error: "Quota dépassé" }) })));
     await expect(fetchScreen(["A"])).rejects.toThrow("Quota dépassé");
+  });
+});
+
+describe("parseOperationPdf", () => {
+  const envoyer = async (reponse) => {
+    const fetchMock = vi.fn().mockResolvedValue(reponse);
+    vi.stubGlobal("fetch", fetchMock);
+    const resultat = await parseOperationPdf(new File(["%PDF-1.4"], "avis.pdf")).catch((e) => e);
+    return { resultat, entetes: fetchMock.mock.calls[0]?.[1].headers, appels: fetchMock.mock.calls.length };
+  };
+
+  it("joint le jeton de la session : la route refuse les inconnus", async () => {
+    session.jeton = "jeton-1";
+    const { resultat, entetes } = await envoyer({ ok: true, json: async () => ({ orders: [] }) });
+    expect(entetes.Authorization).toBe("Bearer jeton-1");
+    expect(resultat).toEqual({ orders: [] });
+  });
+
+  it("sans session, explique qu'il faut se connecter", async () => {
+    session.jeton = null;
+    const { resultat, entetes } = await envoyer({ ok: false, status: 401, json: async () => ({ error: "Authentification requise." }) });
+    expect(entetes).not.toHaveProperty("Authorization");
+    expect(resultat.message).toMatch(/Connecte-toi/);
   });
 });

@@ -371,6 +371,16 @@ describe("ancrage sur le total verse PEA saisi a la main", () => {
 });
 
 describe("computeInvestedCapital", () => {
+  it("convertit une ligne en dollars : 10 titres à 100 USD valent 900 € investis", () => {
+    const start = {
+      cash_pocket: 100,
+      positions: [{ id: "p1", ticker: "NVDA", quantity: 10, pru: 100, current_price: 100, currency: "USD", fxRate: 0.9 }],
+      operations: [],
+    };
+    expect(computeInvestedCapital(start).opening).toBe(1000);
+    expect(applyOperationsToBourse(start, []).ledgerBaseline.investedOpening).toBe(1000);
+  });
+
   it("ne descend jamais apres une vente", () => {
     const start = {
       cash_pocket: 1000,

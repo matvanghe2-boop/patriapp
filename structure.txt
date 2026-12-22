@@ -58,6 +58,7 @@ api/health.test.js
 api/history.test.js
 api/market.js
 api/parse-pdf.js
+api/parse-pdf.test.js
 api/rates.test.js
 api/resume.js
 api/resume.test.js
@@ -176,6 +177,8 @@ src/components/AvertissementsPortefeuille.jsx
 src/components/BackupReminder.jsx
 src/components/BadgeFraicheurCours.jsx
 src/components/Badges.jsx
+src/components/BandeauStockage.jsx
+src/components/BandeauStockage.test.jsx
 src/components/BilanMensuel.jsx
 src/components/BilanMensuel.test.jsx
 src/components/BlocsCompteDashboard.jsx
@@ -299,6 +302,8 @@ src/components/ReglagesLivret.jsx
 src/components/RemonterLeTemps.jsx
 src/components/RendementsMensuels.jsx
 src/components/ReparationJournal.jsx
+src/components/ResultatParLigne.jsx
+src/components/ResultatParLigne.test.jsx
 src/components/ResumePublications.jsx
 src/components/Retrospective.jsx
 src/components/RevenusPassifs.jsx
@@ -320,6 +325,7 @@ src/components/StrategieLogs.jsx
 src/components/SuiviDividendes.jsx
 src/components/SyncIndicator.jsx
 src/components/TableauPositionsOutils.jsx
+src/components/TexteMasque.jsx
 src/components/ThermometreMarche.jsx
 src/components/Timeline.jsx
 src/components/TrajectoireObjectif.jsx
@@ -329,9 +335,11 @@ src/components/badges/CelebrationBadges.jsx
 src/components/badges/Medaille.css
 src/components/badges/Medaille.jsx
 src/components/badges/iconesBadges.js
+src/components/devisesEcrans.test.jsx
 src/components/gestes.jsx
 src/components/graphiques.jsx
 src/components/graphiques.test.jsx
+src/components/modeDiscret.test.jsx
 src/components/nouveauxWidgets.test.jsx
 src/components/ongletsRefondus.test.jsx
 src/components/refonte.test.jsx
@@ -477,10 +485,13 @@ src/lib/records.js
 src/lib/records.test.js
 src/lib/reflet.js
 src/lib/refonteGlobale.test.jsx
+src/lib/rejeuJournal.test.js
 src/lib/releveBourso.js
 src/lib/releveBourso.test.js
 src/lib/reparations.js
 src/lib/reparations.test.js
+src/lib/resultatLignes.js
+src/lib/resultatLignes.test.js
 src/lib/retrospective.js
 src/lib/retrospective.test.js
 src/lib/revelation.js

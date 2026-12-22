@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
-import { eur, upsertByDate, computeInvestedCapital, investedCapitalAsOf, todayIso, valeurPosition } from "./finance";
+import {
+  upsertByDate, computeInvestedCapital, investedCapitalAsOf, todayIso, valeurPosition, prixEnDevise, accorderDevises,
+} from "./finance";
+import { facteurConversion, uniteMonetaire } from "./deviseComptes";
 import { fetchQuotes, fetchTauxChange, fetchHistory, fetchScreen } from "./api";
 import { majDividendeAuto, repartitionMensuelle, dividendesAVerifier } from "./dividendesAuto";
 import { plagePour, joursManquants, reconstituer, indexerClotures, datesCotees, ABSENCE_MAX_JOURS, recalculerReleves, appliquerRecalcul } from "./rattrapage";
@@ -9,6 +12,35 @@ import { usePersistentState } from "./storage";
 import { useToast } from "./ToastContext";
 
 const today = () => todayIso();
+
+/**
+ * Taux vers l'euro des devises rencontrées dans des cotations. Demandés par
+ * devise MÈRE : Londres cote en pence (« GBp »), que la route de change ne
+ * connaît pas — le taux n'était jamais retrouvé et un penny comptait pour un
+ * euro. Un échec rend un objet vide : les cours restent à jour, les lignes
+ * étrangères gardent leur ancien taux et l'avertissement subsiste.
+ */
+async function chargerTaux(quotes) {
+  const devises = [...new Set(quotes.filter((q) => q.ok && q.currency).map((q) => uniteMonetaire(q.currency).base))].filter(
+    (d) => d !== "EUR"
+  );
+  if (devises.length === 0) return {};
+  const taux = await fetchTauxChange(devises).catch(() => []);
+  return Object.fromEntries(taux.filter((t) => t.ok).map((t) => [t.devise, t.versEuro]));
+}
+
+/**
+ * Devise de cotation ET taux de conversion d'une ligne. Sans ce taux, un titre
+ * coté en dollars était compté à parité 1:1 dans la valeur du portefeuille, la
+ * plus-value et la répartition.
+ */
+function deviseEtTaux(p, q, versEuro) {
+  const devise = q.currency || p.currency || "EUR";
+  if (devise === "EUR") return { currency: devise, fxRate: 1 };
+  const frais = facteurConversion(devise, "EUR", versEuro);
+  if (frais != null) return { currency: devise, fxRate: frais, fxUpdatedAt: new Date().toISOString() };
+  return { currency: devise, fxRate: p.currency === devise ? p.fxRate ?? null : null };
+}
 
 /**
  * Suivi des cours du portefeuille — la partie « réseau » de l'onglet Bourse.
@@ -66,7 +98,7 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
       .map((p) => {
         const maj = majDividendeAuto(p, ratiosPar.get(String(p.ticker || "").toUpperCase()), aujourdhui);
         return maj && "annual_dividend" in maj && Number(maj.annual_dividend) !== Number(p.annual_dividend || 0)
-          ? `${p.ticker} ${eur(maj.annual_dividend, 2)}`
+          ? `${p.ticker} ${prixEnDevise(Number(maj.annual_dividend), p.currency)}`
           : null;
       })
       .filter(Boolean);
@@ -112,6 +144,19 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
     }
   };
 
+  /**
+   * Un achat saisi en euros sur un titre dont la devise vient d'être connue :
+   * son PRU passe dans la devise de cotation. À dire, pour la même raison.
+   */
+  const signalerPruConverti = (suivante) => {
+    const convertis = suivante.positions
+      .filter((p) => p.currency !== "EUR" && bourse.positions.some((a) => a.id === p.id && Math.abs((a.pru || 0) - (p.pru || 0)) > 1e-9))
+      .map((p) => `${p.ticker} ${prixEnDevise(p.pru, p.currency)}`);
+    if (convertis.length > 0) {
+      showToast({ message: `PRU converti dans la devise de cotation : ${convertis.join(", ")}.` });
+    }
+  };
+
   const refreshPrices = async () => {
     if (bourse.positions.length === 0) return;
     setRefreshing(true);
@@ -124,28 +169,9 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
       // boucle ci-dessous, puis persistées en une seule écriture.
       const serieParTicker = { ...(seriesCours || {}) };
       const refreshedAt = new Date().toISOString();
+      const versEuro = await chargerTaux(quotes);
 
-      // Taux de change des devises effectivement rencontrées dans les cours
-      // qu'on vient de recevoir — la devise d'une position peut changer au
-      // premier rafraîchissement, quand elle n'était pas encore connue.
-      const devises = [...new Set(
-        quotes.filter((q) => q.ok && q.currency && q.currency !== "EUR").map((q) => q.currency)
-      )];
-      let tauxParDevise = {};
-      if (devises.length > 0) {
-        try {
-          const taux = await fetchTauxChange(devises);
-          tauxParDevise = Object.fromEntries(
-            taux.filter((t) => t.ok).map((t) => [t.devise, t.versEuro])
-          );
-        } catch {
-          // Échec des taux : les cours restent à jour, les positions étrangères
-          // gardent leur ancien taux (ou aucun) et l'avertissement subsiste.
-          tauxParDevise = {};
-        }
-      }
-
-      setBourseAuto((b) => ({
+      const majCours = (b) => accorderDevises({
         ...b,
         // Date de dernière actualisation des cours — c'est elle qui mesure la
         // fraîcheur réelle des données affichées. Le Dashboard s'appuyait
@@ -183,11 +209,6 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
               const ancienne = (serieParTicker[p.ticker] || []).filter((pt) => pt.d !== jour);
               serieParTicker[p.ticker] = [...ancienne, { d: jour, p: q.price }].slice(-60);
             }
-            // Devise de cotation ET taux de conversion vers l'euro. Sans ce
-            // taux, un titre coté en dollars était compté à parité 1:1 dans la
-            // valeur du portefeuille, la plus-value et la répartition.
-            const devise = q.currency || p.currency || "EUR";
-            const taux = devise === "EUR" ? 1 : tauxParDevise[devise] ?? p.fxRate ?? null;
             return {
               ...p,
               ...identiteDepuisCotation(p, q),
@@ -198,14 +219,14 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
               // un lundi, l'avant-veille après un jour férié — ce qui évite d'avoir
               // à tenir un calendrier boursier par place.
               previousClose: q.previousClose ?? p.previousClose ?? null,
-              currency: devise,
-              fxRate: taux,
-              fxUpdatedAt: taux != null && devise !== "EUR" ? refreshedAt : p.fxUpdatedAt ?? null,
+              ...deviseEtTaux(p, q, versEuro),
             };
           }
           return p;
         }),
-      }));
+      });
+      signalerPruConverti(majCours(bourse));
+      setBourseAuto(majCours);
       // Mettre à jour les données persistées (fusionner avec les existantes)
       setDailyData((prev) => ({ ...prev, ...newDailyData }));
       setSeriesCours(serieParTicker);
@@ -263,21 +284,29 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
        * d'ordres, typé « Action » par défaut, est reconnu ici, à l'ouverture
        * de l'onglet, sans attendre qu'on presse « Actualiser les cours ».
        */
-      if (Object.keys(veilleMap).length > 0 || Object.keys(priceMap).length > 0) {
-        setBourseAuto((b) => ({
-          ...b,
-          ...(tickers.some((t) => priceMap[t] != null) ? { pricesUpdatedAt: new Date().toISOString() } : {}),
-          positions: b.positions.map((p) =>
-            veilleMap[p.ticker] != null || priceMap[p.ticker] != null
-              ? {
-                  ...p,
-                  ...identiteDepuisCotation(p, cotationMap[p.ticker]),
-                  ...(veilleMap[p.ticker] != null ? { previousClose: veilleMap[p.ticker] } : {}),
-                  ...(priceMap[p.ticker] != null ? { current_price: priceMap[p.ticker] } : {}),
-                }
-              : p
-          ),
-        }));
+      // La devise et son taux avec, pour la même raison : une ligne américaine
+      // née du journal comptait ses dollars comme des euros, sans le dire,
+      // jusqu'à la première pression sur « Actualiser les cours ».
+      const versEuro = await chargerTaux(tickers.map((t) => cotationMap[t]).filter(Boolean));
+      const majCours = (b) => accorderDevises({
+        ...b,
+        ...(tickers.some((t) => priceMap[t] != null) ? { pricesUpdatedAt: new Date().toISOString() } : {}),
+        positions: b.positions.map((p) =>
+          cotationMap[p.ticker]
+            ? {
+                ...p,
+                ...identiteDepuisCotation(p, cotationMap[p.ticker]),
+                ...(veilleMap[p.ticker] != null ? { previousClose: veilleMap[p.ticker] } : {}),
+                ...(priceMap[p.ticker] != null ? { current_price: priceMap[p.ticker] } : {}),
+                ...deviseEtTaux(p, cotationMap[p.ticker], versEuro),
+              }
+            : p
+        ),
+      });
+      const aJour = majCours(bourse);
+      if (tickers.some((t) => cotationMap[t])) {
+        signalerPruConverti(aJour);
+        setBourseAuto(majCours);
         signalerReclassement((ticker) => cotationMap[ticker]);
       }
 
@@ -286,11 +315,7 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
       // change : une ligne en dollars entrait dans l'instantané quotidien à
       // parité 1:1, alors que le reste de l'application la convertit. La
       // courbe de valeur et la variation du jour en héritaient.
-      const valeur =
-        bourse.positions.reduce(
-          (sum, p) => sum + valeurPosition({ ...p, current_price: priceMap[p.ticker] ?? p.current_price }),
-          0
-        ) + bourse.cash_pocket;
+      const valeur = aJour.positions.reduce((sum, p) => sum + valeurPosition(p), 0) + bourse.cash_pocket;
       // Cumul des versements, dérivé du journal d'opérations — et non plus
       // `Σ quantité × PRU + cash`, qui chutait à chaque vente alors qu'aucun
       // argent n'était sorti du compte.

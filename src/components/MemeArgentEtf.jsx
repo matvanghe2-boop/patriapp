@@ -145,7 +145,7 @@ export default function MemeArgentEtf({ history = [] }) {
                 <Line type="monotone" dataKey="reel" name="Ton portefeuille" stroke="#a78bfa" strokeWidth={1.8} dot={false} isAnimationActive={false} />
                 <Line type="monotone" dataKey="indice" name={ETF.detail} stroke="#34d399" strokeWidth={1.6} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
                 <Tooltip
-                  formatter={(v, nom) => [eur(v), nom]}
+                  formatter={(v, nom) => [<span key="v" className="ghost-blur">{eur(v)}</span>, nom]}
                   labelFormatter={dateCourte}
                   contentStyle={{ background: "rgb(var(--c-slate-950))", border: "1px solid rgb(var(--c-slate-700))", borderRadius: 8, fontSize: 11 }}
                 />

@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { X, Check } from "lucide-react";
 import { lireNombre, pctPlain } from "../lib/finance";
-import { flatTaxPct, tauxNetDepuisBrut } from "../lib/epargne";
+import { flatTaxPct, tauxNetDepuisBrut, versDecimal } from "../lib/epargne";
 
 /**
  * Réglages d'un livret : ce que le tableau ne montre pas mais qui change les
@@ -16,8 +16,6 @@ import { flatTaxPct, tauxNetDepuisBrut } from "../lib/epargne";
 const CHAMP =
   "w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:border-indigo-400/60";
 
-// Arrondi au millième de point : 2,8 / 100 donnerait 0,027999… en virgule flottante.
-const versDecimal = (pct) => Math.round(pct * 1000) / 100000;
 const versPct = (decimal) => (Number.isFinite(Number(decimal)) ? Math.round(Number(decimal) * 100000) / 1000 : "");
 
 export default function ReglagesLivret({ livret, onEnregistrer, onAnnuler }) {
@@ -66,7 +64,7 @@ export default function ReglagesLivret({ livret, onEnregistrer, onAnnuler }) {
         <legend className="col-span-full text-micro uppercase tracking-wide text-slate-500 mb-1">Taux</legend>
         <label className="col-span-2 flex items-center gap-2 text-xs text-slate-300">
           <input type="checkbox" checked={v.fiscalise} onChange={champ("fiscalise")} className="accent-indigo-400" />
-          Livret fiscalisé (flat tax {pctPlain(flatTax, 0)}) — je saisis le taux brut affiché par la banque
+          Livret fiscalisé (flat tax {pctPlain(flatTax, 1)}) — je saisis le taux brut affiché par la banque
         </label>
         <div>
           <label htmlFor={`${ids}-taux`} className="text-micro text-slate-500">Taux {v.fiscalise ? "brut" : "net"} (%)</label>

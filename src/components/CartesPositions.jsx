@@ -2,7 +2,7 @@ import { forwardRef, useState } from "react";
 import { RotateCcw, BookOpen, NotebookPen, Coins, CalendarClock, ArrowUpRight, ArrowDownRight, Crown } from "lucide-react";
 import AssetLogo from "./AssetLogo";
 import { Sparkline } from "./graphiques";
-import { eur, pct, pctPlain, valeurPosition, todayIso } from "../lib/finance";
+import { eur, pct, pctPlain, valeurPosition, coutPosition, tauxPosition, todayIso } from "../lib/finance";
 import { styleMarque } from "../lib/couleursMarques";
 
 /**
@@ -58,7 +58,7 @@ export default CartesPositions;
 export function meilleureLigne(positions = []) {
   let meilleure = null;
   for (const p of positions) {
-    const cout = (Number(p.pru) || 0) * (Number(p.quantity) || 0);
+    const cout = coutPosition(p);
     if (cout <= 0) continue;
     const gainPct = (valeurPosition(p) - cout) / cout;
     if (gainPct > 0 && (!meilleure || gainPct > meilleure.gainPct)) meilleure = { id: p.id, gainPct };
@@ -88,16 +88,16 @@ function prochainEvenement(evenements, ticker) {
 function CartePosition({ rang, position: p, total, these, prochain, serie = [], jour = null, meilleure = false, onOuvrirFiche }) {
   const [retournee, setRetournee] = useState(false);
   const valeur = valeurPosition(p);
-  const cout = (Number(p.pru) || 0) * (Number(p.quantity) || 0);
+  const cout = coutPosition(p);
   const gain = valeur - cout;
   const gainPct = cout > 0 ? (gain / cout) * 100 : 0;
   const poids = total > 0 ? (valeur / total) * 100 : 0;
-  const dividende = (Number(p.annual_dividend) || 0) * (Number(p.quantity) || 0);
+  const dividende = (Number(p.annual_dividend) || 0) * (Number(p.quantity) || 0) * tauxPosition(p);
   const nom = p.name || p.ticker;
   // Variation de la séance, comme la colonne « Var. J » du tableau : depuis
   // la clôture de la veille, relevée au dernier « Actualiser les cours ».
   const jourPct = Number.isFinite(jour?.changePct) ? jour.changePct : null;
-  const jourMontant = Number.isFinite(jour?.changeAbs) ? jour.changeAbs * (Number(p.quantity) || 0) : null;
+  const jourMontant = Number.isFinite(jour?.changeAbs) ? jour.changeAbs * (Number(p.quantity) || 0) * tauxPosition(p) : null;
 
   return (
     <div

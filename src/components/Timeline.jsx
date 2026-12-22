@@ -169,7 +169,7 @@ export default function Timeline({ bourse, historyPast, patrimoineNet, epargneMe
       {epargneMensuelle != null && (
         <Card>
           <p className="text-sm text-slate-300">
-            💡 Ce mois-ci, ton effort d'épargne représente <span className="font-data font-semibold text-emerald-400">{eur(epargneMensuelle, 0)}</span>
+            💡 Ce mois-ci, ton effort d'épargne représente <span className="font-data font-semibold text-emerald-400 ghost-blur">{eur(epargneMensuelle, 0)}</span>
             {tauxEpargne != null && (
               <> soit <span className="font-data font-semibold text-emerald-400">{pctPlain(tauxEpargne, 0)}</span> de tes revenus.</>
             )}

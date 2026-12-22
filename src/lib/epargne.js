@@ -37,14 +37,20 @@ const valeurCatalogue = (id) => RATES_CATALOG.find((r) => r.id === id) || null;
 
 /** Flat tax en vigueur, lue dans le catalogue des taux (source unique). */
 export function flatTaxPct() {
-  return valeurCatalogue("flat-tax")?.value ?? 30;
+  return valeurCatalogue("flat-tax")?.value ?? 31.4;
 }
+
+/** Celle d'avant 2026 : sert à reconnaître les taux nets enregistrés avec elle (voir migrations.js). */
+export const FLAT_TAX_AVANT_2026 = 30;
 
 /** Taux net (%) d'un taux brut (%) soumis à la flat tax. */
 export function tauxNetDepuisBrut(brutPct, flatTax = flatTaxPct()) {
   const b = lireNombre(brutPct);
   return b == null ? null : Math.round(b * (1 - flatTax / 100) * 1000) / 1000;
 }
+
+/** Taux en % → décimal, arrondi au millième de point (2,8 / 100 donne 0,027999…). */
+export const versDecimal = (pct) => Math.round(pct * 1000) / 100000;
 
 // ─── Virement programmé ──────────────────────────────────────────────────────
 

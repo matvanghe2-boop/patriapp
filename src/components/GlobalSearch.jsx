@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import { Search, X } from "lucide-react";
-import { sansAccent } from "./PaletteCommandes";
+import { sansAccent, DetailEntree } from "./PaletteCommandes";
 
 // ─── Recherche globale ─────────────────────────────────────────────────────
 // Cherche dans l'index de toutes les sections de l'app (le même que la
@@ -65,7 +65,9 @@ export default function GlobalSearch({ index = [], onNavigate }) {
                   <span className="text-slate-200">{r.libelle}</span>
                   <span className="text-micro text-slate-500">{r.categorie}</span>
                 </span>
-                <span className="text-slate-500 font-data tabular-nums shrink-0">{r.detail}</span>
+                <span className="text-slate-500 font-data tabular-nums shrink-0">
+                  {(r.detail || r.montant) && <DetailEntree entree={r} />}
+                </span>
               </button>
             ))
           )}

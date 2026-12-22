@@ -213,8 +213,8 @@ export default function Reequilibrage({ bourse, setBourse, replie, onBasculer })
       {fisc && (
         <p className="flex items-start gap-1.5 text-micro text-amber-200 mt-2">
           <AlertTriangle size={11} className="shrink-0 mt-0.5" aria-hidden="true" />
-          Les ventes exposeraient environ {eur(plan.plusValueCedeeTotale)} de plus-value, soit{" "}
-          <strong>{eur(fisc.totalPrelevements)}</strong> de prélèvements estimés. Un rééquilibrage par
+          Les ventes exposeraient environ <span className="ghost-blur">{eur(plan.plusValueCedeeTotale)}</span> de plus-value, soit{" "}
+          <strong className="ghost-blur">{eur(fisc.totalPrelevements)}</strong> de prélèvements estimés. Un rééquilibrage par
           apport, sans vente, n'en déclencherait aucun.
         </p>
       )}

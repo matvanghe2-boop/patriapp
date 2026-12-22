@@ -2,10 +2,11 @@ import React, { useMemo, useRef, useState } from "react";
 import { UploadCloud, FileDown, Loader2, AlertTriangle, CheckCircle2, Wallet, Percent, TrendingUp, Sparkles, Trash2, Coins } from "lucide-react";
 import { Card, CardLabel, GhostButton } from "./ui";
 import {
-  eur, pctPlain, computeBuyOperation, computeSellOperation, generateOperationHash, sanitizeOperation,
-  applyOperationsToBourse, uid,
+  eur, pctPlain, corrigerPlusValueVente, generateOperationHash, sanitizeOperation, coutPosition, valeurPosition,
+  applyOperationsToBourse, operationFigee, ventesDecouvertes, formatDateShort, uid,
 } from "../lib/finance";
 import { parseOperationPdf } from "../lib/api";
+import TexteMasque from "./TexteMasque";
 import OperationForm from "./OperationForm";
 import OperationList from "./OperationList";
 import OrderSimulator from "./OrderSimulator";
@@ -76,10 +77,42 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
    */
   const applyLedger = applyOperationsToBourse;
 
+  /**
+   * Dernier état connu, tenu à jour dans le fil des écritures.
+   *
+   * Un relevé PDF peut porter un achat PUIS la vente du même titre. Les deux
+   * sont comptabilisés dans le même geste, avant tout nouveau rendu : contrôler
+   * le second sur l'état affiché le refuserait faute de titres.
+   */
+  const dernier = useRef(bourse);
+  React.useEffect(() => {
+    dernier.current = bourse;
+  }, [bourse]);
+  const ecrire = (suite) => {
+    dernier.current = suite(dernier.current);
+    setBourse(suite);
+  };
+
+  const decrire = (op) => `la vente de ${op.quantity} ${op.asset} du ${formatDateShort(op.date)}`;
+
+  /** Refuse un ajout qui laisserait une vente sans titres, la sienne ou une autre. */
+  const refuserSiDecouvert = (nouvelle) => {
+    const decouvertes = ventesDecouvertes(dernier.current, [nouvelle, ...(dernier.current?.operations || [])]);
+    if (decouvertes.length === 0) return false;
+    setFeedback({
+      type: "error",
+      message: decouvertes.includes(nouvelle)
+        ? `Vente rejetée : quantité détenue insuffisante pour ${nouvelle.asset} au ${formatDateShort(nouvelle.date)}.`
+        : `${nouvelle.type === "SPLIT" ? "Split refusé" : "Vente refusée"} : ${decrire(decouvertes[0])} n'aurait plus assez de titres. Vérifie la date, ou corrige d'abord cette vente.`,
+    });
+    return true;
+  };
+
   // ─── Comptabilisation d'un ordre (commune import PDF / saisie manuelle) ──
   const commitOperation = (order) => {
+    const existantes = dernier.current?.operations || [];
     const dedupeKey = order.transactionId || generateOperationHash(order);
-    const alreadyExists = operations.some((op) => (op.transactionId || generateOperationHash(op)) === dedupeKey);
+    const alreadyExists = existantes.some((op) => (op.transactionId || generateOperationHash(op)) === dedupeKey);
     if (alreadyExists) {
       setFeedback({ type: "error", message: `Ordre déjà comptabilisé (${order.asset || order.type}, ${order.date}) — import ignoré.` });
       return false;
@@ -102,7 +135,7 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
         id: uid(), ...order, asset: null, amount: montant, montantNet: montant,
         quantity: null, price: null, fees: 0, plusValueRealisee: null,
       });
-      setBourse((b) => applyLedger(b, [newOperation, ...(b.operations || [])]));
+      ecrire((b) => applyLedger(b, [newOperation, ...(b.operations || [])]));
       setFeedback({
         type: "success",
         message: `${order.type === "VERSEMENT" ? "Versement" : "Retrait"} enregistré : ${order.type === "VERSEMENT" ? "+" : "−"}${eur(montant, 2)} sur la poche cash.`,
@@ -118,33 +151,30 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
     // ne touche à aucune position ni PRU.
     if (order.type === "DIVIDENDE") {
       const newOperation = sanitizeOperation({ id: uid(), ...order, montantNet: order.amount, plusValueRealisee: null });
-      setBourse((b) => applyLedger(b, [newOperation, ...(b.operations || [])]));
+      ecrire((b) => applyLedger(b, [newOperation, ...(b.operations || [])]));
       setFeedback({ type: "success", message: `Dividende enregistré : +${eur(order.amount, 2)} (${order.asset || "n/c"}).` });
       return true;
     }
 
-    const tickerKey = order.asset.toUpperCase();
-    const existingPosition = positions.find((p) => p.ticker?.toUpperCase() === tickerKey);
-
-    let montantNet, plusValueRealisee = null;
-
-    if (order.type === "ACHAT") {
-      montantNet = computeBuyOperation(existingPosition, order).montantNet;
-    } else {
-      if (!existingPosition || existingPosition.quantity < order.quantity) {
-        setFeedback({ type: "error", message: `Vente rejetée : quantité détenue insuffisante pour ${order.asset}.` });
-        return false;
-      }
-      const sell = computeSellOperation(existingPosition, order);
-      montantNet = sell.montantNet;
-      plusValueRealisee = sell.plusValueRealisee;
+    // Split : ni argent ni plus-value, seulement un nombre de titres.
+    if (order.type === "SPLIT") {
+      const newOperation = sanitizeOperation({ id: uid(), ...order, montantNet: 0, plusValueRealisee: null });
+      if (refuserSiDecouvert(newOperation)) return false;
+      ecrire((b) => applyLedger(b, [newOperation, ...(b.operations || [])]));
+      setFeedback({ type: "success", message: `Split enregistré : ${order.asset}, ${order.ratio} titre(s) pour 1.` });
+      return true;
     }
 
-    const newOperation = sanitizeOperation({ id: uid(), ...order, montantNet, plusValueRealisee });
+    const brut = order.quantity * order.price;
+    const montantNet = order.type === "ACHAT" ? brut + (order.fees || 0) : brut - (order.fees || 0);
+    // La plus-value n'est pas calculée ici : `applyLedger` la tire du rejeu, sur
+    // le PRU que la ligne avait À LA DATE de la vente.
+    const newOperation = sanitizeOperation({ id: uid(), ...order, montantNet, plusValueRealisee: null });
+    if (refuserSiDecouvert(newOperation)) return false;
 
     // Les positions ne sont plus retouchées à la main ici : `applyLedger` les
     // redéduit intégralement du journal mis à jour.
-    setBourse((b) => applyLedger(b, [newOperation, ...(b.operations || [])]));
+    ecrire((b) => applyLedger(b, [newOperation, ...(b.operations || [])]));
     setFeedback({ type: "success", message: `Opération enregistrée : ${order.type} ${order.quantity} ${order.asset}.` });
     return true;
   };
@@ -173,16 +203,25 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
           setFeedback({ type: "error", message: `${file.name} : aucun mouvement reconnu dans ce document.` });
           continue;
         }
-        let committedCount = 0;
-        for (const order of orders) {
-          if (order.complete) {
-            if (commitOperation(order)) committedCount += 1;
-          } else {
-            pendingReview.push(order);
-          }
-        }
+        const complets = orders.filter((order) => order.complete);
+        pendingReview.push(...orders.filter((order) => !order.complete));
+        // Du plus ancien au plus récent. Un relevé liste souvent à l'envers : on
+        // le retourne d'abord, pour garder l'ordre des mouvements d'un même jour.
+        const dateDe = (o) => String(o.date);
+        if (complets.length > 1 && dateDe(complets[0]) > dateDe(complets.at(-1))) complets.reverse();
+        complets.sort((a, b) => dateDe(a).localeCompare(dateDe(b)));
+        // Second essai pour les refusés : une vente lue avant l'achat du même
+        // jour n'avait pas encore ses titres.
+        const recales = complets.filter((order) => !commitOperation(order));
+        const refuses = recales.filter((order) => !commitOperation(order)).length;
+        const committedCount = complets.length - refuses;
         if (committedCount > 0) {
-          setFeedback({ type: "success", message: `${file.name} : ${committedCount} mouvement(s) importé(s).` });
+          setFeedback({
+            type: refuses > 0 ? "error" : "success",
+            message:
+              `${file.name} : ${committedCount} mouvement(s) importé(s)` +
+              (refuses > 0 ? `, ${refuses} laissé(s) de côté (déjà enregistrés, ou vente sans titres à sa date).` : "."),
+          });
         } else if (!rawExcerpt && orders.length === 0) {
           setFeedback({ type: "error", message: `${file.name} : format non reconnu.` });
         }
@@ -227,7 +266,7 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
       .reduce((s, op) => s + op.quantity * op.price + (op.fees || 0), 0);
     const tauxEffort = totalVerse > 0 ? (totalFees / totalVerse) * 100 : 0;
     const plusValuesRealisees = operations.reduce((s, op) => s + (op.plusValueRealisee || 0), 0);
-    const plusValuesLatentes = positions.reduce((s, p) => s + (p.current_price - p.pru) * p.quantity, 0);
+    const plusValuesLatentes = positions.reduce((s, p) => s + valeurPosition(p) - coutPosition(p), 0);
     const dividendesTotal = operations
       .filter((op) => op.type === "DIVIDENDE")
       .reduce((s, op) => s + (op.amount ?? op.montantNet ?? 0), 0);
@@ -255,17 +294,36 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
     } else {
       const montantNet =
         order.type === "ACHAT" ? order.quantity * order.price + (order.fees || 0) : order.quantity * order.price - (order.fees || 0);
-      // La plus-value réalisée d'une vente dépend du PRU au moment de l'ordre ;
-      // on la conserve telle quelle plutôt que de la recalculer à l'aveugle.
-      updated = sanitizeOperation({ ...order, montantNet, plusValueRealisee: order.type === "VENTE" ? original.plusValueRealisee : null });
+      // Une vente rejouée tire sa plus-value du rejeu. Celle que la ligne de base
+      // a figée garde le PRU de son enregistrement, et suit le prix corrigé.
+      const plusValueRealisee = order.type === "VENTE" ? corrigerPlusValueVente(original, order) ?? original.plusValueRealisee : null;
+      // Le taux de change de l'ordre reste le sien tant qu'il porte sur le même titre.
+      const fxRate = order.asset === original.asset ? original.fxRate : undefined;
+      updated = sanitizeOperation({ ...order, montantNet, plusValueRealisee, fxRate });
     }
 
-    setBourse((b) => applyLedger(b, (b.operations || []).map((op) => (op.id === order.id ? updated : op))));
-    setFeedback({ type: "success", message: "Opération modifiée — positions, PRU et cash recalculés." });
+    const figee = operationFigee(bourse, order.id);
+    const suivantes = operations.map((op) => (op.id === order.id ? updated : op));
+    const [decouverte] = ventesDecouvertes(bourse, suivantes);
+    if (decouverte) {
+      setFeedback({
+        type: "error",
+        message: `Modification refusée : ${decrire(decouverte)} n'aurait plus assez de titres. Corrige ou supprime d'abord cette vente.`,
+      });
+      return false;
+    }
+    ecrire((b) => applyLedger(b, (b.operations || []).map((op) => (op.id === order.id ? updated : op))));
+    setFeedback({
+      type: "success",
+      message: figee
+        ? "Opération modifiée dans l'historique. Titres et cash ne bougent pas : ils ont été fixés après elle, par ta dernière saisie à la main."
+        : "Opération modifiée — positions, PRU, cash et plus-values recalculés.",
+    });
     return true;
   };
 
   const handleEditClick = (op) => {
+    setFeedback(null);
     setFormPreset(op);
     setFormOpen(true);
   };
@@ -276,12 +334,39 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
   // suppression annule bien l'effet comptable de l'ordre, ce qui n'était pas
   // le cas avant (le journal changeait, le portefeuille non).
   const deleteOperation = (id) => {
-    const removed = operations.find((op) => op.id === id);
-    if (!removed) return;
-    setBourse((b) => applyLedger(b, (b.operations || []).filter((op) => op.id !== id)));
+    const rang = operations.findIndex((op) => op.id === id);
+    if (rang < 0) return;
+    const removed = operations[rang];
+    const suivantes = operations.filter((op) => op.id !== id);
+    const [decouverte] = ventesDecouvertes(bourse, suivantes);
+    if (decouverte) {
+      // En notification : le bandeau du haut est loin de la ligne qu'on vient de cliquer.
+      showToast({ type: "error", message: `Suppression refusée : ${decrire(decouverte)} n'aurait plus assez de titres. Supprime d'abord cette vente.` });
+      return;
+    }
+    const lignesPerdues = positions.length - applyLedger(bourse, suivantes).positions.length;
+    ecrire((b) => applyLedger(b, (b.operations || []).filter((op) => op.id !== id)));
     showToast({
-      message: `Opération supprimée : ${removed.type} ${removed.asset || ""}.`.trim(),
-      onUndo: () => setBourse((b) => applyLedger(b, [removed, ...(b.operations || [])])),
+      message:
+        `Opération supprimée : ${removed.type} ${removed.asset || ""}`.trim() +
+        (lignesPerdues > 0 ? `. La ligne ${removed.asset} part avec elle.` : "."),
+      // Remise à SA place : à date égale, c'est l'ordre de la liste qui dit
+      // lequel de deux ordres est venu en premier.
+      onUndo: () => {
+        const remettre = (b) => {
+          const remises = [...(b.operations || [])];
+          remises.splice(Math.min(rang, remises.length), 0, removed);
+          return remises;
+        };
+        // Le journal a pu changer entre-temps : ses titres sont peut-être déjà
+        // revendus, ou l'achat dont elle dépend supprimé à son tour.
+        const [prise] = ventesDecouvertes(dernier.current, remettre(dernier.current), bourse);
+        if (prise) {
+          showToast({ type: "error", message: `Annulation refusée : ${decrire(prise)} n'aurait plus assez de titres.` });
+          return;
+        }
+        ecrire((b) => applyLedger(b, remettre(b), { modeles: positions }));
+      },
     });
   };
 
@@ -290,10 +375,13 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
   const clearAllOperations = () => {
     if (operations.length === 0) return;
     const previousOperations = operations;
-    setBourse((b) => applyLedger(b, []));
+    const lignesPerdues = positions.length - applyLedger(bourse, []).positions.length;
+    ecrire((b) => applyLedger(b, []));
     showToast({
-      message: `Historique effacé (${previousOperations.length} opération(s)).`,
-      onUndo: () => setBourse((b) => applyLedger(b, previousOperations)),
+      message:
+        `Historique effacé (${previousOperations.length} opération(s))` +
+        (lignesPerdues > 0 ? `. ${lignesPerdues} ligne(s) achetée(s) par ces ordres partent avec eux.` : "."),
+      onUndo: () => ecrire((b) => applyLedger(b, previousOperations, { modeles: positions })),
     });
   };
 
@@ -326,7 +414,7 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
             >
               Exporter en CSV
             </GhostButton>
-            <GhostButton onClick={() => { setFormPreset(null); setFormOpen(true); }} theme="cyan">
+            <GhostButton onClick={() => { setFeedback(null); setFormPreset(null); setFormOpen(true); }} theme="cyan">
               Nouvelle Opération
             </GhostButton>
           </div>
@@ -369,7 +457,7 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
             }`}
           >
             {feedback.type === "success" ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
-            {feedback.message}
+            <span><TexteMasque>{feedback.message}</TexteMasque></span>
           </div>
         )}
       </Card>
@@ -428,6 +516,7 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
         }}
         positions={positions}
         preset={formPreset}
+        erreur={feedback?.type === "error" ? feedback.message : null}
       />
     </div>
   );

@@ -10,8 +10,14 @@
  * contrôlée contre le cours de sa semaine, et écartée si elle s'en éloigne
  * trop (« prix incohérent ») plutôt que comptée de travers.
  *
+ * Le journal est en EUROS, les cours sont dans la devise de cotation : le prix
+ * d'une opération est ramené au cours par le taux de change de SA semaine, et
+ * l'écart se compte en euros, au taux d'aujourd'hui pour les titres gardés.
+ *
  * Module pur : aucune requête, aucune dépendance React.
  */
+
+import { facteurConversion, uniteMonetaire } from "./deviseComptes";
 
 const normaliser = (s) => String(s ?? "").trim().toUpperCase();
 
@@ -55,10 +61,33 @@ function prixCoherent(prixAjuste, barre) {
 }
 
 /** Taux vers l'euro d'une devise de cotation, pence compris. */
-function tauxEuro(devise, versEuro) {
+const tauxEuro = (devise, versEuro) => (devise ? facteurConversion(devise, "EUR", versEuro) : 1);
+
+/**
+ * Taux vers l'euro la semaine d'une opération. `tauxHistoriques` donne pour
+ * chaque devise la série hebdomadaire de Yahoo (`EURUSD=X`), en devise par
+ * euro. À défaut : le taux noté sur l'ordre, puis celui du jour.
+ */
+function tauxDeLaSemaine(op, devise, { versEuro, tauxHistoriques }) {
   if (!devise || devise === "EUR") return 1;
-  if (devise === "GBp") return Number.isFinite(versEuro?.GBP) ? versEuro.GBP / 100 : null;
-  return Number.isFinite(versEuro?.[devise]) ? versEuro[devise] : null;
+  const { base, diviseur } = uniteMonetaire(devise);
+  const parEuro = semaineDe(tauxHistoriques?.get(base) || [], op.date)?.close;
+  if (parEuro > 0) return 1 / parEuro / diviseur;
+  return Number(op.fxRate) > 0 ? Number(op.fxRate) : tauxEuro(devise, versEuro);
+}
+
+/**
+ * Prix d'une opération, dans la devise de cotation et en euros.
+ *
+ * Le journal se tient en euros, mais rien ne le disait à la saisie : un ordre
+ * sur une action américaine a pu être tapé en dollars. La fourchette de la
+ * semaine tranche — euros d'abord, devise de cotation sinon. Aucune des deux
+ * lectures ne tient : `null`, le prix est incohérent.
+ */
+function lirePrix(prix, barre, taux) {
+  if (taux != null && prixCoherent(prix / taux, barre)) return { cotation: prix / taux, euros: prix };
+  if (prixCoherent(prix, barre)) return { cotation: prix, euros: taux == null ? null : prix * taux };
+  return null;
 }
 
 /**
@@ -73,8 +102,11 @@ function tauxEuro(devise, versEuro) {
  * @param {Map<string, {series, dividendes, currency}>} p.historiques  par ticker
  * @param {Map<string, number>} [p.coursActuels]  cours des lignes encore détenues
  * @param {object} [p.versEuro]
+ * @param {Map<string, Array>} [p.tauxHistoriques]  par devise, en devise par euro
  */
-export function ventesAvecRecul({ operations = [], historiques = new Map(), coursActuels = new Map(), versEuro = {} } = {}) {
+export function ventesAvecRecul({
+  operations = [], historiques = new Map(), coursActuels = new Map(), versEuro = {}, tauxHistoriques = new Map(),
+} = {}) {
   const ventes = (operations || [])
     .filter((o) => o?.type === "VENTE" && o.date && Number(o.quantity) > 0 && Number(o.price) > 0)
     .map((o) => {
@@ -85,20 +117,29 @@ export function ventesAvecRecul({ operations = [], historiques = new Map(), cour
       const prixVente = Number(o.price) / facteur;
       const series = h?.series || [];
       const cours = coursActuels.get(ticker) ?? series.at(-1)?.close ?? null;
-      const base = { id: o.id, date: o.date, ticker, quantite, prixVente, cours, devise: h?.currency || "EUR" };
+      const devise = h?.currency || "EUR";
+      const base = { id: o.id, date: o.date, ticker, quantite, prixVente, cours, devise, unite: "EUR" };
       if (!(cours > 0)) return { ...base, statut: "sans-cours" };
-      if (!prixCoherent(prixVente, semaineDe(series, o.date))) return { ...base, statut: "incoherent" };
+      const prix = lirePrix(prixVente, semaineDe(series, o.date), tauxDeLaSemaine(o, devise, { versEuro, tauxHistoriques }));
+      if (!prix) return { ...base, statut: "incoherent" };
 
       const dividendes = (h?.dividendes || []).filter((d) => d.date > o.date).reduce((s, d) => s + d.montant, 0) * quantite;
-      const ecartCours = (cours - prixVente) * quantite;
-      const taux = tauxEuro(base.devise, versEuro);
+      const taux = tauxEuro(devise, versEuro);
+      // Sans taux, la ligne reste lisible dans sa devise, hors du total.
+      const enEuros = taux != null && prix.euros != null;
+      const vendu = enEuros ? prix.euros : prix.cotation;
+      const actuel = enEuros ? cours * taux : cours;
+      const ecart = (actuel - vendu) * quantite + dividendes * (enEuros ? taux : 1);
       return {
         ...base,
         statut: "ok",
-        variationPct: (cours / prixVente - 1) * 100,
+        prixVente: vendu,
+        cours: actuel,
+        unite: enEuros ? "EUR" : devise,
+        variationPct: (actuel / vendu - 1) * 100,
         dividendesManques: dividendes,
-        ecart: ecartCours + dividendes,
-        ecartEuro: taux == null ? null : (ecartCours + dividendes) * taux,
+        ecart,
+        ecartEuro: enEuros ? ecart : null,
       };
     })
     .sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -123,21 +164,27 @@ export function ventesAvecRecul({ operations = [], historiques = new Map(), cour
  * Sans 26 semaines d'historique avant l'achat, la fourchette ne dit rien :
  * l'achat est laissé hors de la lecture.
  */
-export function qualiteAchats({ operations = [], historiques = new Map() } = {}) {
+export function qualiteAchats({ operations = [], historiques = new Map(), versEuro = {}, tauxHistoriques = new Map() } = {}) {
   const achats = (operations || [])
     .filter((o) => o?.type === "ACHAT" && o.date && Number(o.quantity) > 0 && Number(o.price) > 0)
     .map((o) => {
       const ticker = normaliser(o.asset);
-      const series = historiques.get(ticker)?.series || [];
+      const h = historiques.get(ticker);
+      const series = h?.series || [];
       const facteur = facteurDivisions(operations, ticker, o.date);
-      const prix = Number(o.price) / facteur;
-      const montant = Number(o.quantity) * Number(o.price);
+      const lu = lirePrix(
+        Number(o.price) / facteur,
+        semaineDe(series, o.date),
+        tauxDeLaSemaine(o, h?.currency, { versEuro, tauxHistoriques })
+      );
+      const prix = lu?.cotation ?? Number(o.price) / facteur;
+      const montant = Number(o.quantity) * (lu?.euros != null ? lu.euros * facteur : Number(o.price));
       const base = { id: o.id, date: o.date, ticker, prix, montant };
 
       const debut = decaler(o.date, -364);
       const annee = series.filter((b) => b.date > debut && b.date <= o.date);
       if (annee.length < 26) return { ...base, statut: "historique-court" };
-      if (!prixCoherent(prix, semaineDe(series, o.date))) return { ...base, statut: "incoherent" };
+      if (!lu) return { ...base, statut: "incoherent" };
 
       const bas = Math.min(...annee.map((b) => b.low ?? b.close));
       const haut = Math.max(...annee.map((b) => b.high ?? b.close));

@@ -28,7 +28,7 @@ import { compact, eur, formatDateShort } from "../lib/finance";
  * mal dès que les courbes se croisent, et elles se croisent précisément aux
  * moments intéressants.
  */
-function InfobulleTrajectoire({ active, payload }) {
+export function InfobulleTrajectoire({ active, payload }) {
   if (!active || !payload?.length) return null;
   const p = payload[0]?.payload;
   if (!p) return null;
@@ -38,17 +38,17 @@ function InfobulleTrajectoire({ active, payload }) {
       <div className="text-slate-400 mb-1">{formatDateShort(p.date)}</div>
       <div className="flex items-center justify-between gap-3">
         <span className="text-slate-500">Cible</span>
-        <span className="font-data tabular-nums text-slate-300">{eur(p.attendu)}</span>
+        <span className="font-data tabular-nums text-slate-300 ghost-blur">{eur(p.attendu)}</span>
       </div>
       {p.reel != null && (
         <>
           <div className="flex items-center justify-between gap-3">
             <span className="text-slate-500">Réel</span>
-            <span className="font-data tabular-nums text-slate-100">{eur(p.reel)}</span>
+            <span className="font-data tabular-nums text-slate-100 ghost-blur">{eur(p.reel)}</span>
           </div>
           <div className="flex items-center justify-between gap-3 mt-0.5 pt-0.5 border-t border-slate-800">
             <span className="text-slate-500">{p.ecart >= 0 ? "Avance" : "Retard"}</span>
-            <span className={`font-data tabular-nums ${p.ecart >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+            <span className={`font-data tabular-nums ghost-blur ${p.ecart >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
               {eur(Math.abs(p.ecart))}
             </span>
           </div>
@@ -161,7 +161,7 @@ export default function TrajectoireObjectif({ serie = [], cible = 0, hauteur = 9
         </ComposedChart>
       </ResponsiveContainer>
       <p className="text-micro text-slate-500 mt-1 px-1">
-        Ligne pointillée : où il faudrait être. Zone colorée : {compact(cible)} visé à l&apos;échéance.
+        Ligne pointillée : où il faudrait être. Zone colorée : <span className="ghost-blur">{compact(cible)}</span> visé à l&apos;échéance.
       </p>
     </div>
   );

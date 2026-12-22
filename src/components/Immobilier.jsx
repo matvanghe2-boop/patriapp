@@ -123,7 +123,7 @@ function TravauxTracker({ items, setItems }) {
                         />
                       </td>
                       <td data-label="Écart" className={`py-2 pr-3 font-data tabular-nums ${diff > 0 ? "text-rose-400" : diff < 0 ? "text-emerald-400" : "text-slate-500"}`}>
-                        {diff > 0 ? "+" : ""}{eur(diff)}
+                        <span className="ghost-blur">{diff > 0 ? "+" : ""}{eur(diff)}</span>
                       </td>
                       <td className="py-2">
                         <IconTrash onClick={() => removeItem(i.id)} />
@@ -340,7 +340,7 @@ export default function Immobilier({ immo, setImmo, livretsTotal, bourseTotal, p
             <div className="mt-4 rounded-lg bg-emerald-400/10 border border-emerald-400/20 px-4 py-3">
               <p className="text-sm">
                 ✅ Meilleure option : <span className="text-emerald-400 font-display">{bestOption.years} ans</span> — 
-                mensualité de <span className="text-slate-200 font-data">{eur(bestOption.mensualiteTotale)}</span> 
+                mensualité de <span className="text-slate-200 font-data ghost-blur">{eur(bestOption.mensualiteTotale)}</span> 
                 (taux d'endettement {pctPlain(bestOption.tauxEndettement, 1)})
               </p>
             </div>
@@ -379,10 +379,10 @@ export default function Immobilier({ immo, setImmo, livretsTotal, bourseTotal, p
                 return (
                   <tr key={r.years} className={over ? "bg-rose-400/5" : resteLow ? "bg-amber-400/5" : ""}>
                     <td data-label="Durée" className="py-3 pr-3 text-slate-200">{r.years} ans</td>
-                    <td data-label="Mensualité (hors ass.)" className="py-3 pr-3 font-data tabular-nums text-slate-400">{eur(r.mensualiteHorsAss)}</td>
-                    <td data-label="Assurance" className="py-3 pr-3 font-data tabular-nums text-slate-500">{eur(r.assuranceMensuelle)}</td>
+                    <td data-label="Mensualité (hors ass.)" className="py-3 pr-3 font-data tabular-nums text-slate-400 ghost-blur">{eur(r.mensualiteHorsAss)}</td>
+                    <td data-label="Assurance" className="py-3 pr-3 font-data tabular-nums text-slate-500 ghost-blur">{eur(r.assuranceMensuelle)}</td>
                     <td data-label="Mensualité totale" className={`py-3 pr-3 font-data tabular-nums ${over ? "text-rose-400" : "text-slate-100"}`}>
-                      {eur(r.mensualiteTotale)}
+                      <span className="ghost-blur">{eur(r.mensualiteTotale)}</span>
                     </td>
                     <td data-label="Taux d'endettement" className="py-3 pr-3">
                       <span className={`flex items-center gap-1.5 font-data tabular-nums ${over ? "text-rose-400" : "text-emerald-400"}`}>
@@ -392,10 +392,10 @@ export default function Immobilier({ immo, setImmo, livretsTotal, bourseTotal, p
                     </td>
                     <td data-label="Reste à vivre" className="py-3 pr-3">
                       <span className={`font-data tabular-nums ${r.resteAVivre >= 1000 ? "text-emerald-400" : r.resteAVivre >= 700 ? "text-amber-400" : "text-rose-400"}`}>
-                        {eur(r.resteAVivre)}
+                        <span className="ghost-blur">{eur(r.resteAVivre)}</span>
                       </span>
                     </td>
-                    <td data-label="Coût total des intérêts" className="py-3 pr-3 font-data tabular-nums text-slate-400">{eur(r.coutInterets)}</td>
+                    <td data-label="Coût total des intérêts" className="py-3 pr-3 font-data tabular-nums text-slate-400 ghost-blur">{eur(r.coutInterets)}</td>
                   </tr>
                 );
               })}

@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import {
   LayoutDashboard, PiggyBank, TrendingUp, Calculator, NotebookPen,
   Repeat, CreditCard, Download, Upload, RotateCcw, Eye, EyeOff, LogOut, Palette, Sparkles, Presentation, LockKeyhole,
-  MessageCircleQuestion, Bug, Stethoscope, FlaskConical, FolderSync, Smartphone, Medal,
+  MessageCircleQuestion, Search, Bug, Stethoscope, FlaskConical, FolderSync, Smartphone, Medal,
 } from "lucide-react";
 import {
   exportAllData, importAllData, clearAllData, clearCloudData, markBackupDone,
@@ -27,6 +27,7 @@ import GlobalSearch from "./components/GlobalSearch";
 import Notifications from "./components/Notifications";
 import NotionDuJour from "./components/NotionDuJour";
 import SyncIndicator from "./components/SyncIndicator";
+import BandeauStockage from "./components/BandeauStockage";
 import BackupReminder from "./components/BackupReminder";
 import EtatSourceMarche from "./components/EtatSourceMarche";
 import BottomNav from "./components/BottomNav";
@@ -867,7 +868,20 @@ export default function App() {
           onToggleGhost={() => setGhostMode((g) => !g)}
         >
           <SignalMarche etat={seance} />
-          <GlobalSearch index={indexPalette} onNavigate={allerA} />
+          {/* En dessous de 1280 px, le champ de recherche (253 px qui ne
+              rétrécissent pas) sortait la cloche de l'écran ou cachait le total.
+              Une loupe y ouvre la palette, qui cherche dans le même index. */}
+          <div className="hidden xl:block">
+            <GlobalSearch index={indexPalette} onNavigate={allerA} />
+          </div>
+          <button
+            type="button"
+            onClick={() => setPaletteOuverte(true)}
+            aria-label="Rechercher dans tout Patrium"
+            className="xl:hidden btn-flash shrink-0 flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+          >
+            <Search size={16} aria-hidden="true" />
+          </button>
           <button
             type="button"
             onClick={() => setQuestionOuverte(true)}
@@ -904,6 +918,8 @@ export default function App() {
         {/* Une panne de la source de marché se manifestait par une série
             d'échecs isolés dont rien ne donnait la cause commune. */}
         <EtatSourceMarche />
+
+        <BandeauStockage onExporter={handleExport} />
 
         <BandeauChiffrementVerrouille onOuvrir={() => setChiffrementOuvert(true)} />
 

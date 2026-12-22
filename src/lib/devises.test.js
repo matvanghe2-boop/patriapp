@@ -5,6 +5,10 @@ import {
   coutPosition,
   devisesDuPortefeuille,
   positionsSansTaux,
+  applyOperationsToBourse,
+  accorderDevises,
+  prixEnDevise,
+  eur,
 } from "./finance";
 import { parseDevises } from "../../api/_lib/routes/fx.js";
 
@@ -84,5 +88,72 @@ describe("parseDevises (endpoint /api/fx)", () => {
 
   it("tolère une entrée absente", () => {
     expect(parseDevises(undefined)).toEqual([]);
+  });
+});
+
+/**
+ * Le journal est en euros, la ligne dans sa devise. Un achat de 90 € d'un titre
+ * à 100 USD (0,90 € le dollar) était rangé avec un PRU de 90 USD, puis reconverti
+ * à 81 € : la ligne affichait un gain qui n'existait pas.
+ */
+describe("ordres en euros sur une ligne en devise", () => {
+  const NVDA = { id: "n", ticker: "NVDA", name: "Nvidia", currency: "USD", fxRate: 0.9, quantity: 10, pru: 100, current_price: 100 };
+  const depart = (taux = 0.9) => applyOperationsToBourse({ positions: [{ ...NVDA, fxRate: taux }], operations: [], cash_pocket: 5000 }, []);
+  const achat = { id: "a", date: "2026-02-01", type: "ACHAT", asset: "NVDA", quantity: 10, price: 90, fees: 0 };
+
+  it("convertit le prix payé en dollars pour le PRU, et débite le cash en euros", () => {
+    const b = applyOperationsToBourse(depart(), [achat]);
+    expect(b.positions[0].pru).toBeCloseTo(100, 6);
+    expect(b.cash_pocket).toBe(5000 - 900);
+    expect(coutPosition(b.positions[0])).toBeCloseTo(1800, 6);
+  });
+
+  it("garde le PRU quand le dollar bouge ensuite", () => {
+    const b = applyOperationsToBourse(depart(), [achat]);
+    const plusTard = { ...b, positions: b.positions.map((p) => ({ ...p, fxRate: 0.5 })) };
+    expect(applyOperationsToBourse(plusTard, plusTard.operations).positions[0].pru).toBeCloseTo(100, 6);
+  });
+
+  it("réalise une plus-value en euros, effet de change compris", () => {
+    const b = applyOperationsToBourse(depart(), [achat]);
+    // Vingt titres revenus à 90 € pièce, tous revendus 99 €.
+    const vente = { id: "v", date: "2026-05-01", type: "VENTE", asset: "NVDA", quantity: 20, price: 99, fees: 0 };
+    const apres = applyOperationsToBourse(b, [vente, ...b.operations]);
+    expect(apres.operations[0].plusValueRealisee).toBeCloseTo(180, 6);
+  });
+
+  it("remet en dollars le PRU d'une ligne dont la devise n'était pas encore connue", () => {
+    const vide = applyOperationsToBourse({ positions: [], operations: [], cash_pocket: 5000 }, []);
+    const neuve = applyOperationsToBourse(vide, [achat]);
+    expect(neuve.positions[0].pru).toBe(90);
+    const cotee = { ...neuve, positions: neuve.positions.map((p) => ({ ...p, currency: "USD", fxRate: 0.9, current_price: 100 })) };
+    const juste = accorderDevises(cotee);
+    expect(juste.positions[0].pru).toBeCloseTo(100, 6);
+    expect(accorderDevises(juste)).toBe(juste);
+  });
+
+  it("ne touche pas à un portefeuille en euros", () => {
+    const b = applyOperationsToBourse({ positions: [euro], operations: [], cash_pocket: 0 }, [{ ...achat, asset: "CW8.PA" }]);
+    expect(accorderDevises(b)).toBe(b);
+    expect(b.operations[0]).not.toHaveProperty("fxRate");
+  });
+});
+
+describe("prixEnDevise", () => {
+  it("écrit chaque prix dans sa devise", () => {
+    expect(prixEnDevise(150, "USD")).toMatch(/^150,00\sUSD$/);
+    expect(prixEnDevise(150)).toMatch(/^150,00\s€$/);
+    expect(prixEnDevise(undefined, "USD")).toBe("—");
+  });
+});
+
+describe("eur", () => {
+  it("n'écrit jamais un zéro négatif", () => {
+    expect(eur(-0.001, 2)).toMatch(/^0,00\s€$/);
+    expect(eur(-0, 2)).toMatch(/^0,00\s€$/);
+    expect(eur(-0.4)).toMatch(/^0\s€$/);
+    expect(eur(-0.6)).toMatch(/^-1\s€$/);
+    expect(eur(-0.01, 2)).toMatch(/^-0,01\s€$/);
+    expect(eur(null)).toMatch(/^0\s€$/);
   });
 });

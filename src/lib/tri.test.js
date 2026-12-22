@@ -214,3 +214,20 @@ describe("createLedgerBaseline — ancrage des lots", () => {
     expect(createLedgerBaseline(bourse).lots["NEW.PA"].at).toBe(todayIso());
   });
 });
+
+describe("triPosition — ouverture reprise de la ligne de base", () => {
+  const position = { ticker: "X", quantity: 10, pru: 100, current_price: 121 };
+  const lot = { quantity: 10, pru: 100, at: "2024-01-01" };
+  const tri = (p, l) => triPosition(p, [], { baseline: { at: "2024-01-01", lots: { X: l } }, aujourdhui: "2026-01-01" }).tri;
+
+  it("ne recompte pas les frais d'achat, déjà dans le PRU", () => {
+    // 1 000 € devenus 1 210 € en deux ans : 10 % par an, frais compris.
+    expect(tri(position, { ...lot, totalBuyFees: 50 })).toBeCloseTo(10, 1);
+  });
+
+  it("compte l'ouverture d'une ligne en dollars en euros, comme sa valeur", () => {
+    const dollar = { ...position, currency: "USD", fxRate: 0.5 };
+    expect(tri(dollar, { ...lot, fxRate: 0.5 })).toBeCloseTo(10, 1);
+    expect(tri(dollar, lot)).toBeCloseTo(10, 1);
+  });
+});

@@ -1,6 +1,7 @@
 import { useState, useId } from "react";
 import { CarteRepliable, CARD_THEMES } from "./ui";
 import { eur, pctPlain, rebaselineLedger, lireNombre, computePeaAge, PEA_PLAFONDS, plafondPea } from "../lib/finance";
+import { prelevementsSociauxPct } from "../../shared/horizon";
 
 /**
  * Suivi fiscal du PEA : date d'ouverture, versements, plafond. Sorti de
@@ -106,7 +107,7 @@ export default function PeaFiscalWidget({ bourse, setBourse, replie, onBasculer 
               </div>
               <div className="text-micro text-slate-500">
                 {age.eligible
-                  ? "Exonération d'impôt sur les plus-values — seuls 17,2 % de prélèvements sociaux restent dus."
+                  ? `Exonération d'impôt sur les plus-values — seuls ${pctPlain(prelevementsSociauxPct("PEA"), 1)} de prélèvements sociaux restent dus.`
                   : `Clôture entraînerait imposition spécifique — encore ${age.monthsRemaining} mois avant l'exonération.`}
               </div>
               <div className="text-micro text-slate-500 font-data mt-0.5">Ouvert depuis {age.years} an(s) {age.months} mois</div>

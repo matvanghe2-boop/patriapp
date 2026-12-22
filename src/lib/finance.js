@@ -14,8 +14,17 @@ import { dividendeNet } from "../../shared/eligibilitePea";
 export const uid = () =>
   globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2, 11);
 
+// Un montant qui s'arrondit à zéro s'écrit « 0,00 € », jamais « -0,00 € ».
 export const eur = (n, digits = 0) =>
-  (n ?? 0).toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: digits });
+  (Math.abs(n) < 0.5 / 10 ** digits ? 0 : n ?? 0).toLocaleString("fr-FR", {
+    style: "currency", currency: "EUR", maximumFractionDigits: digits,
+  });
+
+/** Montant signé (+/−), pour un gain ou une perte. Un zéro ne porte pas de signe. */
+export const eurSigne = (n, digits = 2) =>
+  (n ?? 0).toLocaleString("fr-FR", {
+    style: "currency", currency: "EUR", minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: "exceptZero",
+  });
 
 /*
  * Pourcentages À LA FRANÇAISE : virgule décimale, espace fine insécable avant
@@ -231,11 +240,16 @@ export function monthlyPayment(principal, annualRatePct, years) {
    cotation, rafraîchi en même temps que les cours (voir /api/fx). Toute
    valorisation passe désormais par les trois fonctions ci-dessous.
 
-   Limite assumée : le PRU est converti au taux du jour, pas à celui de la date
-   d'achat. La plus-value affichée mélange donc performance du titre et effet
-   de change, sans les distinguer. Les séparer demanderait d'historiser le taux
-   à chaque opération — ce que le journal permettrait, mais qui n'a d'intérêt
-   qu'une fois les opérations en devise réellement saisies.
+   LE JOURNAL EST EN EUROS, LA LIGNE DANS SA DEVISE. Prix, frais et montants
+   d'un ordre sont ceux de l'avis d'opéré : ce qui sort de la poche cash. Le PRU
+   d'une position se compare à son cours, donc il est dans la devise de
+   cotation. `rejouerJournal` fait le passage de l'un à l'autre, au taux écrit
+   sur l'ordre (`fxRate`).
+
+   Limite assumée : le taux écrit sur un ordre est celui du jour où l'application
+   l'a connu, pas celui de sa date ; et la plus-value LATENTE convertit le PRU au
+   taux du jour, donc elle ignore l'effet de change. La plus-value RÉALISÉE, elle,
+   est exacte en euros.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /** Euros par unité de la devise de cotation. 1 pour l'euro ou en l'absence de taux. */
@@ -254,6 +268,12 @@ export function valeurPosition(position) {
 /** Prix de revient d'une position (quantité × PRU), en euros. */
 export function coutPosition(position) {
   return (position?.quantity || 0) * (position?.pru || 0) * tauxPosition(position);
+}
+
+/** Cours ou PRU d'une ligne, écrit dans SA devise : « 150,00 € », « 150,00 USD ». */
+export function prixEnDevise(prix, devise = "EUR", digits = 2) {
+  if (!Number.isFinite(prix)) return "—";
+  return !devise || devise === "EUR" ? eur(prix, digits) : `${nombre(prix, digits)}\u00a0${devise}`;
 }
 
 /** Devises de cotation présentes dans un portefeuille, hors euro. */
@@ -644,7 +664,7 @@ export function dividendYieldOnCost(annualDividendPerShare, pru) {
  * indispensable à la logique anti-doublons.
  */
 export function sanitizeOperation(order) {
-  const { transactionId, date, asset, type, quantity, price, fees, amount, montantNet, plusValueRealisee, id, ratio, origine } = order;
+  const { transactionId, date, asset, type, quantity, price, fees, amount, montantNet, plusValueRealisee, id, ratio, origine, fxRate } = order;
   return {
     id, transactionId: transactionId || null, date, asset, type, quantity, price, fees, amount, montantNet, plusValueRealisee,
     // `origine` dit COMMENT l'écriture est née (saisie manuelle, ajustement
@@ -658,6 +678,9 @@ export function sanitizeOperation(order) {
     // survivre à la persistance : sans lui, un split relu depuis le stockage
     // serait rejoué avec un ratio de 1, c'est-à-dire ignoré en silence.
     ...(type === "SPLIT" ? { ratio } : {}),
+    // Taux de change retenu pour cet ordre : sans lui, le PRU d'une ligne en
+    // devise bougerait à chaque rejeu, au gré du taux du jour.
+    ...(Number(fxRate) > 0 ? { fxRate: Number(fxRate) } : {}),
   };
 }
 
@@ -733,6 +756,21 @@ export function computeSellOperation(position, { quantity, price, fees = 0 }) {
   const newTotalBuyFees = Math.max(0, currentTotalBuyFees - feesAchatAlloues);
 
   return { montantNet, newQuantity, plusValueRealisee, newTotalBuyFees };
+}
+
+/**
+ * Recalcule une vente déjà enregistrée dont on corrige le prix, la quantité ou
+ * les frais. Le PRU du jour ne convient pas : il a pu bouger depuis. On reprend
+ * celui qui a servi à l'enregistrement, contenu dans la vente elle-même
+ * (montant encaissé − plus-value = prix de revient des titres vendus).
+ *
+ * Renvoie `null` si la vente d'origine ne permet pas de le retrouver.
+ */
+export function corrigerPlusValueVente(original, ordre) {
+  const quantite = Number(original?.quantity) || 0;
+  if (original?.type !== "VENTE" || quantite <= 0 || !Number.isFinite(original.plusValueRealisee)) return null;
+  const encaisse = original.montantNet ?? quantite * original.price - (original.fees || 0);
+  return computeSellOperation({ pru: (encaisse - original.plusValueRealisee) / quantite }, ordre).plusValueRealisee;
 }
 
 // ─── COMPTABILITÉ DÉRIVÉE DU JOURNAL D'OPÉRATIONS ────────────────────────────
@@ -875,12 +913,7 @@ export function createLedgerBaseline(bourse, precedente = bourse?.ledgerBaseline
   for (const p of bourse?.positions || []) {
     const ticker = normalizeTicker(p.ticker);
     if (!ticker) continue;
-    lots[ticker] = {
-      quantity: Number(p.quantity) || 0,
-      pru: Number(p.pru) || 0,
-      totalBuyFees: Number(p.totalBuyFees) || 0,
-      at: precedente?.lots?.[ticker]?.at || premiereOperation[ticker] || todayIso(),
-    };
+    lots[ticker] = lotDePosition(p, precedente?.lots?.[ticker]?.at || premiereOperation[ticker] || todayIso());
   }
   // Ancrage de la courbe Capital investi : le total versé saisi à la main dans
   // « Plafond de versements PEA ». C'est le seul chiffre exact — l'utilisateur
@@ -892,8 +925,7 @@ export function createLedgerBaseline(bourse, precedente = bourse?.ledgerBaseline
   const investedOpening =
     declared > 0
       ? declared
-      : (bourse?.positions || []).reduce((s, p) => s + (Number(p.quantity) || 0) * (Number(p.pru) || 0), 0) +
-        (bourse?.cash_pocket || 0);
+      : (bourse?.positions || []).reduce((s, p) => s + coutPosition(p), 0) + (bourse?.cash_pocket || 0);
 
   return {
     at: todayIso(),
@@ -906,6 +938,46 @@ export function createLedgerBaseline(bourse, precedente = bourse?.ledgerBaseline
     // ramenées en arrière à chaque rejeu si elles étaient figées ici.
     lots,
   };
+}
+
+/** Ce que le socle retient d'une position : quantité, PRU, frais, ancienneté, taux. */
+function lotDePosition(p, at) {
+  const taux = tauxPosition(p);
+  return {
+    quantity: Number(p.quantity) || 0,
+    pru: Number(p.pru) || 0,
+    totalBuyFees: Number(p.totalBuyFees) || 0,
+    at,
+    ...(taux !== 1 ? { fxRate: taux } : {}),
+  };
+}
+
+/**
+ * Socle complété des lignes que RIEN n'explique, ni lui ni le journal rejoué.
+ *
+ * Toute ligne ajoutée à la main entre dans le socle ; celles d'anciennes
+ * versions ont pu y échapper. Une ligne absente du socle vient donc du journal,
+ * et doit disparaître avec lui — sauf ces orphelines-là, qu'on adopte ici avant
+ * de rejouer quoi que ce soit.
+ */
+export function socleComplet(bourse, baseline = bourse?.ledgerBaseline || createLedgerBaseline(bourse)) {
+  const operations = bourse?.operations || [];
+  const { lots: rejoues } = rejouerJournal(operationsAfterBaseline(operations, baseline), baseline.lots, bourse?.positions);
+  const ajouts = {};
+  for (const p of bourse?.positions || []) {
+    const ticker = normalizeTicker(p.ticker);
+    if (!ticker) continue;
+    const lot = baseline.lots?.[ticker];
+    if (lot) {
+      // Socle antérieur aux taux : on fige celui du jour, une fois pour toutes.
+      if (!(Number(lot.fxRate) > 0) && tauxPosition(p) !== 1) ajouts[ticker] = { ...lot, fxRate: tauxPosition(p) };
+      continue;
+    }
+    if (rejoues.get(ticker)?.touched) continue;
+    const dates = operations.filter((o) => o?.date && normalizeTicker(o.asset) === ticker).map((o) => o.date).sort();
+    ajouts[ticker] = lotDePosition(p, dates[0] || todayIso());
+  }
+  return Object.keys(ajouts).length > 0 ? { ...baseline, lots: { ...baseline.lots, ...ajouts } } : baseline;
 }
 
 /** Opérations à rejouer : celles qui ne font pas partie de la ligne de base. */
@@ -979,30 +1051,38 @@ export function socleAuJour(bourse, date) {
   return { lots, cash };
 }
 
+/** Taux écrit sur l'ordre ou sur le lot ; à défaut, celui de la ligne aujourd'hui. */
+const tauxDe = (ecriture, position) => (Number(ecriture?.fxRate) > 0 ? Number(ecriture.fxRate) : tauxPosition(position));
+
 /**
- * Reconstruit les positions en rejouant le journal d'opérations dans l'ordre
- * chronologique, par-dessus les positions de la ligne de base.
+ * Rejoue le journal dans l'ordre chronologique, par-dessus le socle.
  *
- * Ce que la fonction NE touche PAS, pour ne jamais écraser une saisie manuelle :
- *  - les métadonnées de chaque position (nom, type, cours actuel, dividende
- *    annuel, identifiant, secteur…) sont reprises telles quelles de la position
- *    existante du même ticker ; seuls quantité / PRU / frais cumulés bougent ;
- *  - une position qu'AUCUNE opération rejouée ne concerne est conservée
- *    intacte, quantité et PRU compris — y compris une ligne ajoutée à la main
- *    dans l'onglet Bourse après la mise en place de la ligne de base ;
- *  - les lots de la ligne de base servent de socle : un achat rejoué s'y
- *    ajoute en moyenne pondérée au lieu de repartir de zéro.
+ * C'est la SEULE lecture comptable du journal : les positions, la plus-value de
+ * chaque vente et les ventes impossibles en sortent toutes, donc elles ne
+ * peuvent pas se contredire.
+ *
+ * Deux prix de revient avancent côte à côte : `pru`, dans la devise de la
+ * ligne, qui se compare au cours ; `pruEuros`, dont on tire la plus-value
+ * réalisée. Ils sont égaux pour une ligne en euros.
+ *
+ * @returns {{lots: Map<string, object>, plusValues: Map<object, number>, sansTitres: object[]}}
  */
-export function rebuildPositionsFromOperations(operations, currentPositions = [], baselineLots = {}) {
-  const replayed = new Map(); // ticker normalisé -> { quantity, pru, totalBuyFees }
+export function rejouerJournal(operations, baselineLots = {}, positions = []) {
+  const positionDe = new Map((positions || []).map((p) => [normalizeTicker(p?.ticker), p]));
+  const lots = new Map(); // ticker normalisé -> { quantity, pru, pruEuros, totalBuyFees, touched, inBaseline }
+  const plusValues = new Map(); // la vente elle-même -> plus-value en euros
+  const sansTitres = [];
 
   // Socle : les quantités/PRU figés au moment de la mise en place de la ligne
   // de base. Un ticker absent du socle démarre à zéro — sa position actuelle
   // est alors entièrement décrite par les opérations rejouées.
-  for (const [ticker, lot] of Object.entries(baselineLots || {})) {
-    replayed.set(normalizeTicker(ticker), {
+  for (const [cle, lot] of Object.entries(baselineLots || {})) {
+    const ticker = normalizeTicker(cle);
+    const pru = Number(lot.pru) || 0;
+    lots.set(ticker, {
       quantity: Number(lot.quantity) || 0,
-      pru: Number(lot.pru) || 0,
+      pru,
+      pruEuros: pru * tauxDe(lot, positionDe.get(ticker)),
       totalBuyFees: Number(lot.totalBuyFees) || 0,
       touched: false,
       // Un titre présent dans le socle est TOUJOURS gouverné par le rejeu,
@@ -1018,37 +1098,78 @@ export function rebuildPositionsFromOperations(operations, currentPositions = []
     if (op.type !== "ACHAT" && op.type !== "VENTE" && op.type !== "SPLIT") continue;
     const ticker = normalizeTicker(op.asset);
     if (!ticker) continue;
-    const current = replayed.get(ticker) || null;
+    const lot = lots.get(ticker) || { quantity: 0, pru: 0, pruEuros: 0, totalBuyFees: 0, touched: false, inBaseline: false };
 
     if (op.type === "SPLIT") {
       // Rien à diviser tant qu'aucun titre n'est détenu : un split appliqué à
       // une ligne vide n'a pas de sens, et diviser un PRU nul propagerait des
       // NaN dans tous les calculs aval.
-      if (!current || current.quantity <= QTY_EPSILON) continue;
+      if (lot.quantity <= QTY_EPSILON) continue;
       const ratio = ratioSplit(op);
-      replayed.set(ticker, {
-        ...current,
-        quantity: current.quantity * ratio,
-        pru: current.pru / ratio,
+      lots.set(ticker, {
+        ...lot,
+        quantity: lot.quantity * ratio,
+        pru: lot.pru / ratio,
+        pruEuros: lot.pruEuros / ratio,
         touched: true,
       });
       continue;
     }
 
     if (op.type === "ACHAT") {
-      const { newQuantity, newPru, newTotalBuyFees } = computeBuyOperation(current, op);
-      replayed.set(ticker, { ...current, quantity: newQuantity, pru: newPru, totalBuyFees: newTotalBuyFees, touched: true });
-    } else {
-      // Vente sans titres au compteur : le journal est incohérent (ordre
-      // supprimé, import partiel). On l'ignore plutôt que de fabriquer une
-      // quantité négative qui rendrait tous les calculs aval absurdes.
-      if (!current || current.quantity <= QTY_EPSILON) continue;
-      const q = Math.min(Number(op.quantity) || 0, current.quantity);
-      const { newQuantity, newTotalBuyFees } = computeSellOperation(current, { ...op, quantity: q });
-      replayed.set(ticker, { ...current, quantity: newQuantity, pru: current.pru, totalBuyFees: newTotalBuyFees, touched: true });
+      const taux = tauxDe(op, positionDe.get(ticker));
+      const enDevise = computeBuyOperation(lot, { quantity: op.quantity, price: op.price / taux, fees: (op.fees || 0) / taux });
+      const enEuros = computeBuyOperation({ ...lot, pru: lot.pruEuros }, op);
+      lots.set(ticker, {
+        ...lot,
+        quantity: enDevise.newQuantity,
+        pru: enDevise.newPru,
+        pruEuros: enEuros.newPru,
+        totalBuyFees: enEuros.newTotalBuyFees,
+        touched: true,
+      });
+      continue;
     }
+
+    // Vente. La tolérance absorbe les poussières des fractions de titre
+    // (0,1 + 0,2 − 0,3), pas une vraie quantité manquante.
+    const demandee = Number(op.quantity) || 0;
+    const couverte = demandee <= lot.quantity + 1e-6;
+    if (!couverte) sansTitres.push(op);
+    // Vente sans titres au compteur : le journal est incohérent (ordre
+    // supprimé, import partiel). On l'ignore plutôt que de fabriquer une
+    // quantité négative qui rendrait tous les calculs aval absurdes.
+    if (lot.quantity <= QTY_EPSILON) continue;
+    const vente = computeSellOperation({ ...lot, pru: lot.pruEuros }, { ...op, quantity: Math.min(demandee, lot.quantity) });
+    if (couverte) plusValues.set(op, vente.plusValueRealisee);
+    lots.set(ticker, { ...lot, quantity: vente.newQuantity, totalBuyFees: vente.newTotalBuyFees, touched: true });
   }
 
+  return { lots, plusValues, sansTitres };
+}
+
+/**
+ * Reconstruit les positions à partir du rejeu du journal.
+ *
+ * Ce que la fonction NE touche PAS, pour ne jamais écraser une saisie manuelle :
+ *  - les métadonnées de chaque position (nom, type, cours actuel, dividende
+ *    annuel, identifiant, secteur…) sont reprises telles quelles de la position
+ *    existante du même ticker ; seuls quantité / PRU / frais cumulés bougent ;
+ *  - les lots de la ligne de base servent de socle : un achat rejoué s'y
+ *    ajoute en moyenne pondérée au lieu de repartir de zéro ;
+ *  - une position que ni le socle ni le journal n'expliquent est conservée
+ *    intacte. SAUF si l'appelant garantit `socleComplet` : une telle ligne ne
+ *    peut alors venir que d'un ordre retiré du journal, et elle part avec lui.
+ *    La garder rendait l'argent de l'achat SANS reprendre les titres — le
+ *    patrimoine montait du prix de la ligne.
+ */
+export function rebuildPositionsFromOperations(
+  operations,
+  currentPositions = [],
+  baselineLots = {},
+  { socleComplet: complet = false, modeles = [] } = {}
+) {
+  const { lots: replayed } = rejouerJournal(operations, baselineLots, currentPositions?.length ? [...modeles, ...currentPositions] : modeles);
   const out = [];
 
   // On repart de l'ordre d'affichage actuel pour ne pas réorganiser la liste
@@ -1058,9 +1179,8 @@ export function rebuildPositionsFromOperations(operations, currentPositions = []
     const state = replayed.get(ticker);
     replayed.delete(ticker);
     if (!state || (!state.touched && !state.inBaseline)) {
-      // Ni socle ni opération rejouée : ligne ajoutée à la main après la mise
-      // en place de la ligne de base, on n'y touche pas.
-      out.push(position);
+      // Une ligne sans ticker n'a pas de clé dans le journal : jamais la sienne.
+      if (!complet || !ticker) out.push(position);
       continue;
     }
     if (state.quantity <= QTY_EPSILON) continue; // position intégralement soldée
@@ -1070,13 +1190,9 @@ export function rebuildPositionsFromOperations(operations, currentPositions = []
   // Titres apparus dans le journal mais absents du portefeuille.
   for (const [ticker, state] of replayed) {
     if (!state.touched || state.quantity <= QTY_EPSILON) continue;
+    const modele = modeles.find((p) => normalizeTicker(p.ticker) === ticker);
     out.push({
-      id: uid(),
-      ticker,
-      name: ticker,
-      type: "Action",
-      current_price: state.pru,
-      annual_dividend: 0,
+      ...(modele || { id: uid(), ticker, name: ticker, type: "Action", current_price: state.pru, annual_dividend: 0 }),
       quantity: state.quantity,
       pru: state.pru,
       totalBuyFees: state.totalBuyFees,
@@ -1154,8 +1270,7 @@ export function computeInvestedCapital(bourse) {
   if (!baseline) {
     const opening =
       Number(bourse?.peaVersements) ||
-      (bourse?.positions || []).reduce((s, p) => s + (Number(p.quantity) || 0) * (Number(p.pru) || 0), 0) +
-        (bourse?.cash_pocket || 0);
+      (bourse?.positions || []).reduce((s, p) => s + coutPosition(p), 0) + (bourse?.cash_pocket || 0);
     return { opening, series: computeCumulativeContributions(replayable) };
   }
 
@@ -1193,15 +1308,19 @@ export function investedCapitalAsOf({ opening, series }, date) {
  * C'est le SEUL chemin par lequel `bourse.operations` doit être modifié :
  * toute mutation (ajout, édition, suppression, purge) repasse par ici, ce qui
  * garantit que le journal et le portefeuille ne peuvent plus diverger.
+ *
+ * `modeles` : positions d'avant une suppression, pour qu'une ligne qui revient
+ * par « Annuler » retrouve son nom, son cours et son dividende.
  */
-export function applyOperationsToBourse(bourse, nextOperations) {
-  const baseline = bourse?.ledgerBaseline || createLedgerBaseline(bourse);
-  const replayable = operationsAfterBaseline(nextOperations, baseline);
+export function applyOperationsToBourse(bourse, nextOperations, { modeles = [] } = {}) {
+  const baseline = socleComplet(bourse);
+  const operations = majOrdresRejoues(nextOperations, baseline, [...(bourse?.positions || []), ...modeles]);
+  const replayable = operationsAfterBaseline(operations, baseline);
   const next = {
     ...bourse,
     ledgerBaseline: baseline,
-    operations: nextOperations,
-    positions: rebuildPositionsFromOperations(replayable, bourse?.positions, baseline.lots),
+    operations,
+    positions: rebuildPositionsFromOperations(replayable, bourse?.positions, baseline.lots, { socleComplet: true, modeles }),
     cash_pocket: (baseline.cashOpening || 0) + totalCashDelta(replayable),
   };
 
@@ -1211,6 +1330,83 @@ export function applyOperationsToBourse(bourse, nextOperations) {
   // le même nombre, au lieu de vivre chacune de leur côté.
   next.peaVersements = Math.max(0, Math.round(investedCapitalAsOf(computeInvestedCapital(next), todayIso())));
   return next;
+}
+
+/**
+ * Ce que le rejeu sait mieux que la saisie, réécrit sur les ordres rejoués :
+ * la plus-value des ventes et le taux de change des achats en devise.
+ *
+ * La plus-value était calculée une fois, à la saisie. Corriger ou supprimer
+ * l'achat d'avant, ou importer un ordre plus ancien, changeait le PRU mais pas
+ * elle : le « Réalisé » restait faux pour toujours. Une vente que le socle
+ * absorbe, ou que les titres du journal ne couvrent pas, garde sa valeur : on
+ * ne sait pas mieux.
+ */
+function majOrdresRejoues(operations, baseline, positions) {
+  const devises = new Map((positions || []).map((p) => [normalizeTicker(p.ticker), tauxPosition(p)]));
+  const figees = new Set(baseline.operationIds || []);
+  const dates = (operations || []).map((op) => {
+    if (op?.type !== "ACHAT" || figees.has(op.id) || Number(op.fxRate) > 0) return op;
+    const taux = devises.get(normalizeTicker(op.asset)) ?? 1;
+    return taux === 1 ? op : { ...op, fxRate: taux };
+  });
+  const { plusValues } = rejouerJournal(operationsAfterBaseline(dates, baseline), baseline.lots, positions);
+  return dates.map((op) => {
+    const juste = plusValues.get(op);
+    if (juste == null || Math.abs(juste - (op.plusValueRealisee ?? NaN)) < 1e-6) return op;
+    return { ...op, plusValueRealisee: juste };
+  });
+}
+
+/**
+ * Ventes que les titres détenus à leur date ne couvrent pas.
+ *
+ * Supprimer ou réduire un achat peut en faire apparaître : la vente resterait
+ * créditée en cash pour des titres qui n'ont jamais existé.
+ */
+export function ventesSansTitres(bourse, operations = bourse?.operations) {
+  const baseline = socleComplet(bourse);
+  return rejouerJournal(operationsAfterBaseline(operations, baseline), baseline.lots, bourse?.positions).sansTitres;
+}
+
+/**
+ * Ventes qu'un nouveau journal laisserait sans titres, et qui en avaient avant.
+ *
+ * À contrôler avant TOUTE écriture, ajout compris : une vente ou un
+ * regroupement antidatés prennent leurs titres aux ventes déjà enregistrées
+ * plus tard, pas seulement à eux-mêmes.
+ *
+ * `avant` : l'état de référence, s'il n'est pas l'état actuel. « Annuler » s'en
+ * sert : une vente déjà sans titres avant sa suppression doit pouvoir revenir.
+ */
+export function ventesDecouvertes(bourse, suivantes, avant = bourse) {
+  const deja = new Set(ventesSansTitres(avant).map((op) => op.id));
+  return ventesSansTitres(bourse, suivantes).filter((op) => !deja.has(op.id));
+}
+
+/** L'ordre est-il absorbé par le socle ? Le modifier ne bouge alors ni titres ni cash. */
+export function operationFigee(bourse, id) {
+  return (bourse?.ledgerBaseline ? bourse.ledgerBaseline.operationIds || [] : (bourse?.operations || []).map((o) => o.id)).includes(id);
+}
+
+/**
+ * Remet en accord les lignes nées du journal dont on vient d'apprendre la devise.
+ *
+ * Un titre acheté depuis Opérations n'a pas de devise avant sa première
+ * cotation : son PRU, tiré d'ordres en euros, est alors en euros. Le jour où
+ * l'application apprend qu'il cote en dollars, ce PRU doit passer en dollars,
+ * sinon il serait converti une seconde fois.
+ *
+ * Renvoie le même objet s'il n'y a rien à faire.
+ */
+export function accorderDevises(bourse) {
+  const baseline = bourse?.ledgerBaseline;
+  if (!baseline) return bourse;
+  const etrangeres = new Set((bourse.positions || []).filter((p) => tauxPosition(p) !== 1).map((p) => normalizeTicker(p.ticker)));
+  const aFaire = operationsAfterBaseline(bourse.operations, baseline).some(
+    (op) => op.type === "ACHAT" && !(Number(op.fxRate) > 0) && etrangeres.has(normalizeTicker(op.asset))
+  );
+  return aFaire ? applyOperationsToBourse(bourse, bourse.operations) : bourse;
 }
 
 /**
@@ -1674,7 +1870,8 @@ export function triPosition(position, operations = [], options = {}) {
   const candidates = [lot?.at, baseline?.at, plusAncienneOperation].filter(Boolean);
   const ancre = lot?.at || (candidates.length ? candidates.sort()[0] : null);
   if (lot?.quantity > 0 && ancre) {
-    flux.push({ date: ancre, montant: -Math.abs(lot.quantity * (lot.pru || 0) + (lot.totalBuyFees || 0)) });
+    // Les frais d'achat sont déjà dans le PRU ; le lot, lui, est dans la devise de la ligne.
+    flux.push({ date: ancre, montant: -Math.abs(lot.quantity * (lot.pru || 0) * (Number(lot.fxRate) > 0 ? lot.fxRate : tauxPosition(position))) });
     quantiteJournal += lot.quantity;
   }
 
@@ -1951,26 +2148,6 @@ export function computeAlphaBeta(history, benchmarkKey = "sp500") {
 }
 
 /**
- * Contribution de chaque ligne à la performance du portefeuille, en euros
- * et en % du gain/perte total (plus-value latente uniquement — cohérent
- * avec l'affichage "positions" du portefeuille).
- */
-export function computeContribution(positions) {
-  const items = positions.map((p) => {
-    // Comme partout ailleurs, la contribution s'exprime en euros : sans
-    // conversion, une ligne en devise étrangère pesait dans le classement à
-    // hauteur de son montant nominal, pas de sa valeur réelle.
-    const value = valeurPosition(p);
-    const invested = coutPosition(p);
-    return { ticker: p.ticker, name: p.name, gainAbs: value - invested, invested, value };
-  });
-  const totalAbsGain = items.reduce((s, i) => s + Math.abs(i.gainAbs), 0);
-  return items
-    .map((i) => ({ ...i, sharePct: totalAbsGain > 0 ? (Math.abs(i.gainAbs) / totalAbsGain) * 100 : 0 }))
-    .sort((a, b) => b.gainAbs - a.gainAbs);
-}
-
-/**
  * Performance glissante sur plusieurs fenêtres (1M/3M/6M/1A/YTD/depuis
  * l'origine).
  *
@@ -2166,17 +2343,31 @@ export function plafondPea(bourse) {
 /** Nombre d'années de détention à partir desquelles le PEA est exonéré d'IR. */
 export const PEA_ANNEES_EXONERATION = 5;
 
-/** Âge du PEA en années/mois + statut fiscal (règle des 5 ans). */
-export function computePeaAge(dateOuverture) {
+/**
+ * Âge du PEA en années/mois + statut fiscal (règle des 5 ans).
+ *
+ * Compté au JOUR : un plan ouvert le 31 n'a un mois de plus que le 31, ou le
+ * dernier jour d'un mois plus court. Compté au mois, il passait « de plus de
+ * 5 ans » jusqu'à trente jours trop tôt, et un retrait à ce moment-là clôture
+ * le plan.
+ */
+export function computePeaAge(dateOuverture, aujourdhui = new Date()) {
   if (!dateOuverture) return null;
   const start = new Date(`${dateOuverture}T00:00:00`);
-  const now = new Date();
-  const totalMonths = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
-  const years = Math.floor(totalMonths / 12);
-  const months = totalMonths % 12;
-  const eligible = totalMonths >= 60;
-  const monthsRemaining = Math.max(0, 60 - totalMonths);
-  return { years, months, eligible, monthsRemaining };
+  if (Number.isNaN(start.getTime())) return null;
+  const dernierJour = new Date(aujourdhui.getFullYear(), aujourdhui.getMonth() + 1, 0).getDate();
+  const moisEntame = aujourdhui.getDate() < Math.min(start.getDate(), dernierJour) ? 1 : 0;
+  const totalMonths = Math.max(
+    0,
+    (aujourdhui.getFullYear() - start.getFullYear()) * 12 + (aujourdhui.getMonth() - start.getMonth()) - moisEntame
+  );
+  const seuil = PEA_ANNEES_EXONERATION * 12;
+  return {
+    years: Math.floor(totalMonths / 12),
+    months: totalMonths % 12,
+    eligible: totalMonths >= seuil,
+    monthsRemaining: Math.max(0, seuil - totalMonths),
+  };
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

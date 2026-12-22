@@ -12,15 +12,16 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 
 ## Stack et déploiement
 - React 19 + Vite 8 + Tailwind 3, recharts, lucide-react ; Vitest + Testing Library ; ESLint 9 **à zéro avertissement**.
-- Backend : **trois fonctions serverless Vercel seulement** dans `api/` (le plan Hobby en autorise 12) :
+- Backend : **quatre fonctions serverless Vercel seulement** dans `api/` (le plan Hobby en autorise 12) :
   `api/market.js` (routeur unique : quote, search, history, calendar, profile, fx, screen, fundamentals, rates, health),
-  `api/advisor.js` (Horizon, auth obligatoire), `api/parse-pdf.js` (relevés jusqu'à 12 Mo).
+  `api/advisor.js` (Horizon, auth obligatoire), `api/resume.js` (résumés de publications, auth obligatoire),
+  `api/parse-pdf.js` (relevés jusqu'à 12 Mo, auth obligatoire).
 - `shared/` : code chargé à la fois par le navigateur et les fonctions (moteur Horizon, anonymiseur, adaptateurs de modèles).
 - Données : `localStorage` + miroir Supabase `kv_store` si compte (RLS). Projet Supabase gratuit **`ekvkn…`, partagé avec
   Atlas et Tribus**. Sources : Yahoo Finance, info-financiere.gouv.fr (calendrier), Google Translate (descriptions).
   Horizon : Gemini par défaut, sinon Groq, sinon Ollama. Vercel Web Analytics.
 - Production : **https://patriapp.vercel.app**, dépôt `matvanghe2-boop/patriapp` (**public**).
-- Commandes : `npm run dev` (port **5175** via le launch.json OneDrive), `npm run verify` (lint + tests + build),
+- Commandes : `npm run dev` (aperçu de l'appli Claude : port **5173**, **sans compte**, via le launch.json OneDrive), `npm run verify` (lint + tests + build),
   `npm run structure` (régénère `structure.txt`), `npm run univers`.
 - Vérification imposée en fin de tour (hook global, `.claude/verify.json`) : `structure.txt` à jour, lint avec cache, seulement les tests liés aux
   fichiers non commités (`vitest run --changed`), puis build ; 20 à 40 s au lieu de ~5 min pour `npm run verify`
@@ -40,10 +41,25 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Corriger la poche cash crée un **ajustement de solde**, pas un versement (les versements entrent dans la performance).
 - Variation du jour mesurée depuis la clôture de la veille de chaque ligne, pas depuis un relevé interne.
 - Rééquilibrage par poids cibles ligne par ligne, qui remplace l'ancien simulateur d'ordre ligne à ligne.
+- **Le journal d'opérations fait foi et est tenu en euros** ; une position garde PRU, cours et dividende dans sa devise de
+  cotation. Toute écriture le fait rejouer en entier (`src/lib/rattrapage.js`) : la plus-value d'une vente vient du PRU à sa
+  date, jamais de la position du jour. Les écritures déjà absorbées par la ligne de base ne sont pas réinterprétées.
+  Afficher un prix : `prixEnDevise` ; une valeur : `valeurPosition` (convertie). Changer un achat en vente reste bloqué.
+- **Taux fiscaux : une seule source, `shared/horizon.js`**, un taux de prélèvements sociaux par enveloppe (18,6 % ou 17,2 %).
+  Aucun taux en dur dans un écran (`ratesCatalog.test.js`). CEL et PEL : sources contradictoires, justice.fr suivi.
+- **Mode discret** : tout montant personnel, quantité × prix comprise, porte `ghost-blur` (`modeDiscret.test.jsx`).
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
-- En production. Dernier travail (2026-12-17) : **fil d'actualité par action** dans Marché — carte repliable sous
+- **Audit du 2026-12-22 corrigé et mis en ligne** : journal rejoué en entier (plus-values, suppression, ordres antidatés
+  refusés s'ils prennent les titres d'une vente), taux 2026, devises étrangères, en-tête mobile (loupe sous 1280 px),
+  import PDF réservé au compte connecté, mode discret complété, avertissement si l'enregistrement local est refusé.
+- **Résultat net par ligne** (2026-12-22) : carte dans
+  Performance, en euros, réalisé + latent + dividendes, lignes soldées à part. Une seule fonction pour Performance, le
+  Bilan et la carte TRI (`src/lib/resultatLignes.js`). Le Bilan soustrayait les frais deux fois : ses montants
+  remontent. Le pourcentage se rapporte à tout le capital engagé, titres vendus compris. Corriger le prix d'une vente
+  fait suivre sa plus-value ; changer un achat en vente est bloqué dans le formulaire.
+- En ligne depuis le 2026-12-17 : **fil d'actualité par action** dans Marché — carte repliable sous
   la fiche financière (pas pour les fonds), frise datée par mois des communiqués déposés et événements passés du
   calendrier, hauteur bornée une fois dépliée. Mémoire `filActualite` (ajout seulement) alimentée par la fiche ET
   par chaque synchro du calendrier. Résumés de `publicationsResumees` rattachés par lien, sinon bouton « Résumer »
@@ -58,10 +74,15 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 Aucune. Avant de modifier du code, écrire ici l'objectif, des lignes « Fini quand : … » vérifiables et, au fil du travail, les impasses (pistes essayées qui ont échoué).
 
 ## Prochaines étapes / idées en attente
+- À vérifier par l'utilisateur : les montants de ses vraies lignes dans « Résultat net par ligne », comparés à ceux de
+  son courtier ; un import PDF une fois connecté ; l'appli sur son téléphone.
 - Vérifier le fil sur une vraie valeur en production (VusionGroup) : en local, `/api` ne répond pas.
 - Idées du fil, non demandées : filtre par type d'annonce, marque « guidance relevée/abaissée » sur la frise, fil
   global de toutes les lignes, pastille « nouvelle annonce depuis ta dernière visite ».
 - Points ouverts : §11 de `HORIZON_SPEC.md`.
+- Reste de l'audit du 2026-12-22 : ménage des anciens worktrees et branches locales ; `main` local a un commit jamais
+  poussé (6fb5d85), à garder ou jeter ; page Performance très longue ; une ligne soldée n'a plus que son ticker.
+- Mode discret : les paliers des badges et « Cap des … franchi » laissent deviner une fourchette de patrimoine (choix à faire).
 
 ## Pièges connus
 - **`VERCEL_URL` ne suffit pas** comme origine autorisée (c'est l'URL du déploiement, pas le domaine) : utiliser
@@ -69,6 +90,9 @@ Aucune. Avant de modifier du code, écrire ici l'objectif, des lignes « Fini qu
 - Les fichiers de test à côté des endpoints sont exclus par `.vercelignore` (sinon déployés comme vraies fonctions publiques).
 - Un push n'a une fois déclenché aucun déploiement Vercel (2026-10-21) : vérifier que le déploiement est bien parti.
 - La suite de tests a besoin d'un délai Testing Library de 5 s.
+- **Ne pas lancer deux suites de tests en même temps** (relecteur et vérification de fin de tour, le 2026-12-22) : les
+  écrans chargés en `lazy` dépassent leur délai (`App.test.jsx`, `PortefeuilleRepli.test.jsx`) sans qu'aucun code
+  soit en cause. Relancés seuls, ils passent.
 - Le dossier `Desktop\Projet App\Patrimoine sauvegarde` est une sauvegarde, pas ce projet.
 - **Ajouter ou supprimer un fichier suivi par git sans `npm run structure` casse la CI** (étape « Vérifier que
   structure.txt est à jour ») : arrivé au moins trois fois, la dernière le 2026-12-16. La vérification de fin de tour

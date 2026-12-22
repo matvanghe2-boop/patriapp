@@ -57,7 +57,7 @@ export default function StickySummaryHeader({ patrimoineNet, deltaPct, variation
               « Patrium » deux fois. */}
           <span
             aria-hidden={!scrolled}
-            className={`font-display text-slate-50 shrink-0 transition-all duration-300 ${
+            className={`hidden xl:inline font-display text-slate-50 shrink-0 transition-all duration-300 ${
               scrolled ? "text-sm" : "text-lg opacity-0 h-0 -mt-6" // masqué/rétréci au repos, le vrai titre de page reste affiché plus bas
             }`}
           >
@@ -87,50 +87,54 @@ export default function StickySummaryHeader({ patrimoineNet, deltaPct, variation
           */}
           <div
             inert={!scrolled}
-            className={`flex items-center gap-3 font-data tabular-nums transition-all duration-300 ${
-              scrolled ? "opacity-100 text-sm" : "opacity-0 pointer-events-none h-0 text-xs"
+            className={`flex items-center gap-2 xl:gap-3 font-data tabular-nums transition-all duration-300 ${
+              scrolled ? "opacity-100 text-xs xl:text-sm" : "opacity-0 pointer-events-none h-0 text-xs"
             }`}
           >
-            <span className="text-slate-500 hidden sm:inline">Total :</span>
-            <span className={`font-semibold text-slate-100 ${ghostMode ? "ghost-blur" : ""}`}>{eur(netAnime)}</span>
+            {/* En largeur réduite, total et variation l'un sous l'autre : côte à
+                côte, les icônes de droite coupaient le montant. */}
+            <div className="flex flex-col items-start leading-tight whitespace-nowrap xl:flex-row xl:items-center xl:gap-3">
+              <span className="text-slate-500 hidden xl:inline">Total :</span>
+              <span className={`font-semibold text-slate-100 ${ghostMode ? "ghost-blur" : ""}`}>{eur(netAnime)}</span>
 
-            {/* Variation de la SÉANCE. C'est la première chose qu'on cherche
-                en rouvrant l'application, et l'en-tête condensé est souvent
-                tout ce qui reste à l'écran sur un téléphone après quelques
-                centimètres de défilement.
+              {/* Variation de la SÉANCE. C'est la première chose qu'on cherche
+                  en rouvrant l'application, et l'en-tête condensé est souvent
+                  tout ce qui reste à l'écran sur un téléphone après quelques
+                  centimètres de défilement.
 
-                Elle passe avant le delta 30 jours, qui parle d'une autre
-                échelle de temps : masqué sous 640 px pour que les deux ne se
-                disputent pas la largeur. */}
-            {variationJour?.exploitable && (
-              <span
-                className={`flex items-center gap-1 ${
-                  variationJour.montant >= 0 ? "text-emerald-400" : "text-rose-400"
-                }`}
-                title="Variation depuis la clôture de la veille"
-              >
-                {variationJour.montant >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                <span className="font-semibold">
-                  {variationJour.montant >= 0 ? "+" : "−"}
-                  {pctPlain(Math.abs(variationJour.pourcentage))}
+                  Elle passe avant le delta 30 jours, qui parle d'une autre
+                  échelle de temps : masqué sous 1280 px pour que les deux ne se
+                  disputent pas la largeur. */}
+              {variationJour?.exploitable && (
+                <span
+                  className={`flex items-center gap-1 ${
+                    variationJour.montant >= 0 ? "text-emerald-400" : "text-rose-400"
+                  }`}
+                  title="Variation depuis la clôture de la veille"
+                >
+                  {variationJour.montant >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+                  <span className="font-semibold">
+                    {variationJour.montant >= 0 ? "+" : "−"}
+                    {pctPlain(Math.abs(variationJour.pourcentage))}
+                  </span>
+                  <span className={`hidden xs:inline ${ghostMode ? "ghost-blur" : ""}`}>
+                    {variationJour.montant >= 0 ? "+" : "−"}
+                    {eur(Math.abs(variationJour.montant))}
+                  </span>
                 </span>
-                <span className={`hidden xs:inline ${ghostMode ? "ghost-blur" : ""}`}>
-                  {variationJour.montant >= 0 ? "+" : "−"}
-                  {eur(Math.abs(variationJour.montant))}
-                </span>
-              </span>
-            )}
+              )}
 
-            {deltaPct != null && (
-              <span
-                className={`hidden sm:flex items-center gap-1 ${perfPositive ? "text-emerald-400" : "text-rose-400"}`}
-                title="Variation sur 30 jours glissants"
-              >
-                {perfPositive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                {pct(deltaPct)}
-                <span className="text-slate-500">30 j</span>
-              </span>
-            )}
+              {deltaPct != null && (
+                <span
+                  className={`hidden xl:flex items-center gap-1 ${perfPositive ? "text-emerald-400" : "text-rose-400"}`}
+                  title="Variation sur 30 jours glissants"
+                >
+                  {perfPositive ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+                  {pct(deltaPct)}
+                  <span className="text-slate-500">30 j</span>
+                </span>
+              )}
+            </div>
 
             <button
               onClick={onToggleGhost}
@@ -143,7 +147,7 @@ export default function StickySummaryHeader({ patrimoineNet, deltaPct, variation
         </div>
 
         {/* Zone droite existante (recherche globale, notifications, déconnexion...) */}
-        <div className="flex items-center gap-3 shrink-0">{children}</div>
+        <div className="flex items-center gap-1 xl:gap-3 shrink-0">{children}</div>
       </div>
     </div>
   );

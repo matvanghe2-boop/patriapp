@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { RefreshCw, Activity, Info, TrendingDown, TrendingUp, Target, Percent, Scale, Coins, ArrowUp, ArrowDown, X as XIcon, PieChart as PieIcon } from "lucide-react";
+import { RefreshCw, Activity, Info, TrendingDown, TrendingUp, Target, Percent, Scale, Coins, ArrowUp, ArrowDown, X as XIcon } from "lucide-react";
 import {
   ResponsiveContainer, Tooltip, LineChart, Line, ComposedChart, Area, XAxis, YAxis,
   CartesianGrid, ReferenceArea, ReferenceLine, ReferenceDot,
@@ -8,7 +8,7 @@ import { Card, CardLabel, EmptyState, CARD_THEMES } from "./ui";
 import {
   eur, pctPlain, pct, compact, rebaseTo100, MARKET_BENCHMARKS,
   computeTWR, computeXIRR, computeVolatility, computeMaxDrawdown, computeDrawdownSeries,
-  computeSharpeRatio, computeBestWorst, computeAlphaBeta, computeContribution,
+  computeSharpeRatio, computeBestWorst, computeAlphaBeta,
   computeRollingPerformance, computeFeeEfficiency, computeTSR, filterHistoryByRange,
   MIN_DAYS_FOR_ANNUALIZATION, MIN_POINTS_FOR_STATS, computeInvestedCapital, investedCapitalAsOf,
   formatDateShort, seriesIndisponibles, avecIndicePerformance,
@@ -21,7 +21,9 @@ import MemeArgentEtf from "./MemeArgentEtf";
 import RendementsMensuels from "./RendementsMensuels";
 import CoutDesFrais from "./CoutDesFrais";
 import MesDecisions from "./MesDecisions";
+import ResultatParLigne from "./ResultatParLigne";
 import { NATURES_MARQUEUR } from "../lib/marqueursCourbe";
+import { resultatsParLigne } from "../lib/resultatLignes";
 
 /**
  * Onglet « Performance » de PEA & Bourse.
@@ -76,11 +78,12 @@ function MetricCard({ icon: Icon, label, value, sub, tone = "slate", valueSensit
 
 function RangeSelector({ range, setRange }) {
   return (
-    <div className="flex items-center gap-1 rounded-lg border border-slate-800 p-0.5 bg-slate-950/60">
+    <div role="group" aria-label="Période du suivi" className="flex items-center gap-1 rounded-lg border border-slate-800 p-0.5 bg-slate-950/60">
       {RANGE_OPTIONS.map((r) => (
         <button
           key={r}
           onClick={() => setRange(r)}
+          aria-pressed={range === r}
           className={`text-micro font-medium px-2.5 py-1 rounded-md transition-colors ${
             range === r ? "bg-violet-500/20 text-violet-300 border border-violet-500/40" : "text-slate-500 hover:text-slate-300"
           }`}
@@ -287,7 +290,7 @@ export default function PerformanceTab({
   const sharpe = useMemo(() => computeSharpeRatio(history), [history]);
   const bestWorst = useMemo(() => computeBestWorst(history), [history]);
   const alphaBeta = useMemo(() => computeAlphaBeta(history, "sp500"), [history]);
-  const contribution = useMemo(() => computeContribution(bourse.positions), [bourse.positions]);
+  const resultats = useMemo(() => resultatsParLigne(operations, bourse.positions), [operations, bourse.positions]);
   const rolling = useMemo(() => computeRollingPerformance(history), [history]);
   const feeEfficiency = useMemo(() => computeFeeEfficiency(operations, bourseGainAbs), [operations, bourseGainAbs]);
   const tsr = useMemo(() => computeTSR(history, operations), [history, operations]);
@@ -480,8 +483,13 @@ export default function PerformanceTab({
               <div key={e.date} className="flex items-center justify-between px-3 py-1.5">
                 <span className="font-data">{formatDateShort(e.date)}</span>
                 <span className="font-data ghost-blur text-slate-400">{eur(e.valeur)}</span>
-                <button onClick={() => deleteHistoryPoint(e.date)} className="text-slate-500 hover:text-rose-400 p-1">
-                  <XIcon size={13} />
+                <button
+                  onClick={() => deleteHistoryPoint(e.date)}
+                  aria-label={`Supprimer le point du ${formatDateShort(e.date)}`}
+                  title="Supprimer ce point"
+                  className="text-slate-500 hover:text-rose-400 p-1"
+                >
+                  <XIcon size={13} aria-hidden="true" />
                 </button>
               </div>
             ))}
@@ -643,29 +651,16 @@ export default function PerformanceTab({
             </Card>
           )}
 
-          {/* ─── Contribution par ligne ─── */}
-          {contribution.length > 0 && (
-            <Card accent={CARD_THEMES.violet}>
-              <CardLabel icon={PieIcon}>Contribution à la performance par ligne</CardLabel>
-              <div className="space-y-2 mt-2">
-                {contribution.map((c) => (
-                  <div key={c.ticker} className="flex items-center gap-3">
-                    <span className="text-xs text-slate-300 w-20 truncate">{c.ticker}</span>
-                    <div className="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${c.gainAbs >= 0 ? "bg-emerald-400" : "bg-rose-400"}`}
-                        style={{ width: `${Math.max(2, c.sharePct)}%` }}
-                      />
-                    </div>
-                    <span className={`text-xs font-data tabular-nums w-20 text-right ghost-blur ${c.gainAbs >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                      {eur(c.gainAbs)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
+        </>
+      )}
 
+      {/* ─── Résultat net par ligne ───
+          Hors des deux blocs conditionnels : il se calcule sur les positions et
+          le journal, sans attendre un historique de relevés. */}
+      <ResultatParLigne lignes={resultats} />
+
+      {hasEnoughHistory && (
+        <>
           {/* ─── TSR avec/sans dividendes ─── */}
           {tsr && (
             <Card accent={CARD_THEMES.violet}>
@@ -775,11 +770,12 @@ export default function PerformanceTab({
             </div>
 
             {/* Multi-select indices */}
-            <div className="flex flex-wrap gap-1.5 mb-3">
+            <div role="group" aria-label="Indices comparés" className="flex flex-wrap gap-1.5 mb-3">
               {ALL_BENCHMARKS.map((b) => (
                 <button
                   key={b.symbol}
                   onClick={() => toggleBenchmark(b.symbol)}
+                  aria-pressed={selectedBenchmarks.includes(b.symbol)}
                   className={`text-micro font-medium px-2.5 py-1 rounded-md border transition-colors flex items-center gap-1.5 ${
                     selectedBenchmarks.includes(b.symbol) ? "text-slate-100" : "text-slate-500 border-slate-800 hover:text-slate-300"
                   }`}

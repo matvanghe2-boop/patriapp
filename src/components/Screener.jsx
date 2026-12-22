@@ -4,7 +4,7 @@ import {
   ChevronDown, ChevronUp, Info, Plus, GitCompare,
 } from "lucide-react";
 import { Card, CardLabel, GhostButton, EmptyState, SkeletonTable, CARD_THEMES } from "./ui";
-import { eur, pctPlain, uid, compact, lireNombre, nombre } from "../lib/finance";
+import { eur, pctPlain, uid, compact, lireNombre, nombre, valeurPosition } from "../lib/finance";
 import { fetchScreen } from "../lib/api";
 import {
   UNIVERS, universParCle, chargerUnivers, appliquerPrefiltres,
@@ -772,7 +772,7 @@ export default function Screener({ bourse, secteursManuels = {}, watchlist = [],
                       <span className="text-micro text-slate-500">fondamentaux indisponibles</span>
                     ) : (
                       <span className="text-micro font-data text-slate-400 ghost-blur">
-                        {eur(position.quantity * position.current_price)}
+                        {eur(valeurPosition(position))}
                       </span>
                     )
                   }

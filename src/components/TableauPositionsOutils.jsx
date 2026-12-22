@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { useBalayageSuppression } from "./gestes";
-import { eur, pctPlain } from "../lib/finance";
+import { eur, pctPlain, tauxPosition } from "../lib/finance";
 
 /**
  * Briques du tableau de positions de l'onglet Bourse : tri, ligne balayable,
@@ -97,7 +97,7 @@ export function DailyVariation({ position, dailyData }) {
     <div className={`flex items-center gap-1 font-data tabular-nums text-xs ${pos ? "text-emerald-400" : "text-rose-400"}`}>
       {pos ? <ArrowUp size={11} /> : <ArrowDown size={11} />}
       <span>
-        {pos ? "+" : ""}{eur(changeAbs * position.quantity, 2)}
+        {pos ? "+" : ""}{eur(changeAbs * position.quantity * tauxPosition(position), 2)}
         <span className="opacity-70 ml-1">({pos ? "+" : ""}{pctPlain(changePct, 2)})</span>
       </span>
     </div>

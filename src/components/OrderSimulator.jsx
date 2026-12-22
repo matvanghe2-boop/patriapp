@@ -1,12 +1,15 @@
 import { useMemo, useState, useId } from "react";
 import { Sliders, TrendingUp, TrendingDown } from "lucide-react";
 import { Card, CardLabel, EmptyState } from "./ui";
-import { eur, pctPlain, valeurPosition, lireNombre, nombre } from "../lib/finance";
+import { eur, pctPlain, valeurPosition, tauxPosition, lireNombre, nombre } from "../lib/finance";
 
 function computeSimulation(pos, totalValue, targetWeightPct, mode) {
   if (!pos || totalValue <= 0) return null;
 
-  const price = pos.current_price;
+  // Tout se compte en euros : le poids se rapporte à un total en euros, et une
+  // ligne cotée en dollars y entrait à son cours brut.
+  const taux = tauxPosition(pos);
+  const price = pos.current_price * taux;
   if (!price || price <= 0) return null;
 
   const w = targetWeightPct / 100;
@@ -28,7 +31,7 @@ function computeSimulation(pos, totalValue, targetWeightPct, mode) {
   const rawQty = Math.abs(x);
   const qty = mode === "vente" ? Math.min(rawQty, pos.quantity) : rawQty;
   const montant = qty * price;
-  const gainRealise = mode === "vente" ? (price - pos.pru) * qty : null;
+  const gainRealise = mode === "vente" ? (price - pos.pru * taux) * qty : null;
 
   const newValue = mode === "vente" ? currentValue - montant : currentValue + montant;
   const newTotal = mode === "vente" ? totalValue - montant : totalValue + montant;
@@ -83,6 +86,7 @@ export default function OrderSimulator({ positions = [], cashPocket = 0 }) {
             <button
               type="button"
               onClick={() => setMode("vente")}
+              aria-pressed={mode === "vente"}
               className={`flex-1 flex items-center justify-center gap-1 text-xs py-1.5 ${
                 mode === "vente" ? "bg-rose-500/20 text-rose-300" : "text-slate-500"
               }`}
@@ -92,6 +96,7 @@ export default function OrderSimulator({ positions = [], cashPocket = 0 }) {
             <button
               type="button"
               onClick={() => setMode("achat")}
+              aria-pressed={mode === "achat"}
               className={`flex-1 flex items-center justify-center gap-1 text-xs py-1.5 ${
                 mode === "achat" ? "bg-emerald-500/20 text-emerald-300" : "text-slate-500"
               }`}
@@ -130,16 +135,16 @@ export default function OrderSimulator({ positions = [], cashPocket = 0 }) {
           </div>
           <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
             <p className="text-micro text-slate-500">Titres à {mode === "vente" ? "vendre" : "acheter"}</p>
-            <p className="font-data font-bold text-violet-300">{nombre(result.qty, 2)}</p>
+            <p className="font-data font-bold text-violet-300 ghost-blur">{nombre(result.qty, 2)}</p>
           </div>
           <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
             <p className="text-micro text-slate-500">Montant {mode === "vente" ? "récupéré" : "à investir"}</p>
-            <p className="font-data font-bold text-slate-100">{eur(result.montant, 2)}</p>
+            <p className="font-data font-bold text-slate-100 ghost-blur">{eur(result.montant, 2)}</p>
           </div>
           {mode === "vente" ? (
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
               <p className="text-micro text-slate-500">Gain réalisé estimé</p>
-              <p className={`font-data font-bold ${result.gainRealise >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+              <p className={`font-data font-bold ghost-blur ${result.gainRealise >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
                 {eur(result.gainRealise, 2)}
               </p>
             </div>

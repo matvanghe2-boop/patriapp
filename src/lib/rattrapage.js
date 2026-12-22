@@ -1,5 +1,5 @@
 import {
-  createLedgerBaseline,
+  socleComplet,
   operationsAfterBaseline,
   rebuildPositionsFromOperations,
   totalCashDelta,
@@ -133,7 +133,10 @@ export function premierJourFiable(operations = [], depuis) {
 export function reconstituer({ bourse, dates = [], clotures = {}, indices = {} }) {
   if (!bourse || dates.length === 0) return [];
 
-  const baseline = bourse.ledgerBaseline || createLedgerBaseline(bourse);
+  // Socle COMPLET : une ligne qui n'y est pas vient du journal, donc elle n'existe
+  // pas les jours d'avant son achat. La garder la comptait en plus de l'argent
+  // qui n'était pas encore dépensé.
+  const baseline = socleComplet(bourse);
   const rejouables = operationsAfterBaseline(bourse.operations || [], baseline);
   const capitalSerie = computeInvestedCapital(bourse);
 
@@ -156,7 +159,7 @@ export function reconstituer({ bourse, dates = [], clotures = {}, indices = {} }
     // versement. `socleAuJour` défait les opérations gelées postérieures.
     const socle = socleAuJour({ ...bourse, ledgerBaseline: baseline }, date);
     const jusquIci = rejouables.filter((op) => op.date && op.date <= date);
-    const positions = rebuildPositionsFromOperations(jusquIci, bourse.positions, socle.lots);
+    const positions = rebuildPositionsFromOperations(jusquIci, bourse.positions, socle.lots, { socleComplet: true });
     const cash = socle.cash + totalCashDelta(jusquIci);
 
     // Une ligne dont le cours du jour manque rend le relevé INCOMPLET : mieux

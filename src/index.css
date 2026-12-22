@@ -1854,7 +1854,7 @@
  * de l'application au lieu d'une succession d'écrans sans rapport.
  * ═══════════════════════════════════════════════════════════════════════════ */
 @keyframes entree-depuis-droite {
-  from { opacity: 0; transform: translateX(18px); }
+  from { opacity: 0; transform: translateX(var(--glisse, 18px)); }
   to { opacity: 1; transform: translateX(0); }
 }
 @keyframes entree-depuis-gauche {
@@ -1863,6 +1863,11 @@
 }
 .page-entre-droite { animation: entree-depuis-droite 260ms cubic-bezier(0.16, 1, 0.3, 1); }
 .page-entre-gauche { animation: entree-depuis-gauche 260ms cubic-bezier(0.16, 1, 0.3, 1); }
+/* Sur téléphone la marge latérale fait 16 px : partir de 18 élargissait la page
+   le temps de l'animation, et le navigateur la dézoomait. */
+@media (max-width: 639px) {
+  .page-entre-droite { --glisse: 10px; }
+}
 
 
 /* ═══════════════════ PASTILLES D'ACCENT ═══════════════════════════════════ */
@@ -2279,7 +2284,7 @@
   white-space: nowrap;
 }
 
-.table-donnees tbody td {
+.table-donnees tbody :is(td, th) {
   padding: var(--pas-ligne) 0.75rem;
   border-bottom: 1px solid rgb(var(--c-slate-800) / 0.6);
   vertical-align: middle;
@@ -2309,7 +2314,10 @@
 .table-donnees th[aria-sort="descending"]::after { content: " ↓"; }
 
 /* Pied de total : séparé par un filet franc, et sans alternance. */
-.table-donnees tfoot td {
+/* En-tête de ligne : un `th` se centre par défaut. */
+.table-donnees :is(tbody, tfoot) th { text-align: left; }
+
+.table-donnees tfoot :is(td, th) {
   padding: var(--pas-ligne) 0.75rem;
   border-top: 1px solid rgb(var(--c-slate-700));
   color: rgb(var(--c-slate-100));

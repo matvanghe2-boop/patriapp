@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, BarChart3 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Cell, ResponsiveContainer, ReferenceLine } from "recharts";
-import { eur, pctPlain } from "../lib/finance";
+import { eur, pctPlain, prixEnDevise } from "../lib/finance";
+import { resultatsParLigne, totalResultats } from "../lib/resultatLignes";
 import { Card, CardLabel, EmptyState, PastilleEtat } from "./ui";
 import AssetLogo from "./AssetLogo";
 
@@ -9,79 +10,6 @@ function formatDateShortFr(iso) {
   if (!iso) return "—";
   const d = new Date(`${iso}T00:00:00`);
   return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
-}
-
-/**
- * Agrège l'historique des opérations (bourse.operations) par actif, croisé
- * avec la position actuelle (bourse.positions) pour obtenir une fiche de vie
- * complète de chaque ligne : capital investi, frais cumulés, plus-value
- * réalisée ET latente, dividendes perçus, et un rendement net "tout compris".
- */
-export function buildAssetStats(operations, positions) {
-  const groups = new Map();
-
-  for (const op of operations) {
-    const key = (op.asset || "").trim().toUpperCase();
-    if (!key) continue;
-    if (!groups.has(key)) groups.set(key, { label: op.asset, ops: [] });
-    groups.get(key).ops.push(op);
-  }
-
-  const rows = [];
-  for (const [key, { label, ops }] of groups) {
-    ops.sort((a, b) => (a.date < b.date ? -1 : 1));
-    const buys = ops.filter((o) => o.type === "ACHAT");
-    const sells = ops.filter((o) => o.type === "VENTE");
-    const divs = ops.filter((o) => o.type === "DIVIDENDE");
-
-    const totalBuyQty = buys.reduce((s, o) => s + (o.quantity || 0), 0);
-    const totalSellQty = sells.reduce((s, o) => s + (o.quantity || 0), 0);
-    const totalInvested = buys.reduce((s, o) => s + (o.montantNet || 0), 0);
-    const feesTotal = ops.reduce((s, o) => s + (o.fees || 0), 0);
-    const realizedPV = sells.reduce((s, o) => s + (o.plusValueRealisee || 0), 0);
-    const dividendsTotal = divs.reduce((s, o) => s + (o.amount ?? o.montantNet ?? 0), 0);
-
-    const position = positions.find((p) => p.ticker?.toUpperCase() === key || p.name?.toUpperCase() === key);
-    const currentQty = position?.quantity || 0;
-    const latentPV = position ? (position.current_price - position.pru) * currentQty : 0;
-
-    const statut = currentQty > 0 ? "en_position" : totalSellQty > 0 ? "cloturee" : "inconnu";
-    const netResult = realizedPV + latentPV + dividendsTotal - feesTotal;
-    const rendementPct = totalInvested > 0 ? (netResult / totalInvested) * 100 : null;
-
-    rows.push({
-      key,
-      label: position?.ticker || label,
-      statut,
-      nbOperations: ops.length,
-      totalBuyQty,
-      totalSellQty,
-      currentQty,
-      pru: position?.pru ?? null,
-      totalInvested,
-      feesTotal,
-      realizedPV,
-      latentPV,
-      dividendsTotal,
-      netResult,
-      rendementPct,
-      firstDate: ops[0]?.date,
-      lastDate: ops[ops.length - 1]?.date,
-    });
-  }
-
-  // En position d'abord (triées par capital investi décroissant), puis les
-  // lignes clôturées (triées par date de dernière opération décroissante).
-  rows.sort((a, b) => {
-    if (a.statut !== b.statut) {
-      const order = { en_position: 0, cloturee: 1, inconnu: 2 };
-      return order[a.statut] - order[b.statut];
-    }
-    if (a.statut === "en_position") return b.totalInvested - a.totalInvested;
-    return a.lastDate < b.lastDate ? 1 : -1;
-  });
-
-  return rows;
 }
 
 const STATUT_BADGE = {
@@ -110,22 +38,9 @@ export default function AssetStats({ bourse }) {
   const operations = useMemo(() => bourse?.operations || [], [bourse]);
   const positions = useMemo(() => bourse?.positions || [], [bourse]);
 
-  const rows = useMemo(() => buildAssetStats(operations, positions), [operations, positions]);
+  const rows = useMemo(() => resultatsParLigne(operations, positions), [operations, positions]);
 
-  const totals = useMemo(
-    () =>
-      rows.reduce(
-        (acc, r) => ({
-          invested: acc.invested + r.totalInvested,
-          fees: acc.fees + r.feesTotal,
-          realized: acc.realized + r.realizedPV,
-          latent: acc.latent + r.latentPV,
-          dividends: acc.dividends + r.dividendsTotal,
-        }),
-        { invested: 0, fees: 0, realized: 0, latent: 0, dividends: 0 }
-      ),
-    [rows]
-  );
+  const totals = useMemo(() => totalResultats(rows), [rows]);
 
   const [openKeys, setOpenKeys] = useState(() => new Set());
   const toggle = (key) =>
@@ -149,15 +64,15 @@ export default function AssetStats({ bourse }) {
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 text-center">
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
           <p className="text-micro text-slate-500">Capital investi</p>
-          <p className="font-data font-bold text-slate-100 ghost-blur">{eur(totals.invested, 0)}</p>
+          <p className="font-data font-bold text-slate-100 ghost-blur">{eur(totals.investi, 0)}</p>
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
           <p className="text-micro text-slate-500">Frais cumulés</p>
-          <p className="font-data font-bold text-slate-300 ghost-blur">{eur(totals.fees, 2)}</p>
+          <p className="font-data font-bold text-slate-300 ghost-blur">{eur(totals.frais, 2)}</p>
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
           <p className="text-micro text-slate-500">PV réalisées</p>
-          <p className={`font-data font-bold ghost-blur ${totals.realized >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{eur(totals.realized, 0)}</p>
+          <p className={`font-data font-bold ghost-blur ${totals.realise >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{eur(totals.realise, 0)}</p>
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
           <p className="text-micro text-slate-500">PV latentes</p>
@@ -165,7 +80,7 @@ export default function AssetStats({ bourse }) {
         </div>
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-3">
           <p className="text-micro text-slate-500">Dividendes</p>
-          <p className="font-data font-bold text-cyan-300 ghost-blur">{eur(totals.dividends, 0)}</p>
+          <p className="font-data font-bold text-cyan-300 ghost-blur">{eur(totals.dividendes, 0)}</p>
         </div>
       </div>
 
@@ -235,7 +150,7 @@ export default function AssetStats({ bourse }) {
               {open && (
                 <div className="border-t border-slate-800 px-4 py-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                   <StatBlock label="Qté actuelle" value={r.currentQty || "—"} />
-                  <StatBlock label="PRU" value={r.pru != null ? eur(r.pru, 2) : "—"} sensitive />
+                  <StatBlock label="PRU" value={prixEnDevise(r.pru, r.devise)} sensitive />
                   <StatBlock label="Investi" value={eur(r.totalInvested, 0)} sensitive />
                   <StatBlock label="Frais cumulés" value={eur(r.feesTotal, 2)} muted sensitive />
                   <StatBlock
@@ -253,7 +168,7 @@ export default function AssetStats({ bourse }) {
                   <StatBlock label="Dividendes" value={r.dividendsTotal > 0 ? eur(r.dividendsTotal, 2) : "—"} cyan sensitive />
                   <StatBlock label="Résultat net" value={eur(r.netResult, 2)} tone={r.netResult >= 0 ? "pos" : "neg"} bold sensitive />
                   <StatBlock label="Ordres" value={r.nbOperations} muted />
-                  <StatBlock label="Période" value={`${formatDateShortFr(r.firstDate)} → ${formatDateShortFr(r.lastDate)}`} small />
+                  <StatBlock label="Période" value={r.firstDate ? `${formatDateShortFr(r.firstDate)} → ${formatDateShortFr(r.lastDate)}` : "—"} small />
                 </div>
               )}
             </div>

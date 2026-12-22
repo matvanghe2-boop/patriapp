@@ -25,7 +25,6 @@ import {
   computeDrawdownSeries,
   computeBestWorst,
   computeAlphaBeta,
-  computeContribution,
   computeRollingPerformance,
   computeFeeEfficiency,
   computeTSR,
@@ -516,18 +515,6 @@ describe("computeSharpeRatio", () => {
   });
 });
 
-describe("computeContribution", () => {
-  it("classe les lignes par gain décroissant et répartit 100 %", () => {
-    const c = computeContribution([
-      { ticker: "A", name: "A", quantity: 10, pru: 100, current_price: 110 }, // +100
-      { ticker: "B", name: "B", quantity: 10, pru: 100, current_price: 90 }, // -100
-    ]);
-    expect(c[0].ticker).toBe("A");
-    expect(c[0].sharePct).toBeCloseTo(50, 6);
-    expect(c[1].sharePct).toBeCloseTo(50, 6);
-  });
-});
-
 describe("computeRollingPerformance", () => {
   it("renvoie null sur les fenêtres non couvertes par l'historique", () => {
     const r = computeRollingPerformance(makeHistory([100, 110]));
@@ -670,6 +657,15 @@ describe("computePeaAge", () => {
     const r = computePeaAge(recent.toISOString().slice(0, 10));
     expect(r.eligible).toBe(false);
     expect(r.monthsRemaining).toBeGreaterThan(0);
+  });
+
+  it("compte au jour près : un retrait la veille des 5 ans clôture encore le plan", () => {
+    const le = (iso) => computePeaAge("2021-12-31", new Date(`${iso}T12:00:00`));
+    expect(le("2026-12-22")).toMatchObject({ eligible: false, years: 4, months: 11, monthsRemaining: 1 });
+    expect(le("2026-12-30").eligible).toBe(false);
+    expect(le("2026-12-31")).toMatchObject({ eligible: true, years: 5, months: 0, monthsRemaining: 0 });
+    // Ouvert un 31 : le mois est plein au dernier jour d'un mois plus court.
+    expect(computePeaAge("2026-01-31", new Date("2026-02-28T12:00:00"))).toMatchObject({ years: 0, months: 1 });
   });
 });
 

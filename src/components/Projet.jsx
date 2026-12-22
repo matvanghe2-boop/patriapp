@@ -392,25 +392,25 @@ export default function Projet({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card accent={CARD_THEMES.rose}>
           <CardLabel icon={TrendingDown}>Coût global sur {dureeDetention} ans</CardLabel>
-          <div className="text-2xl font-display text-rose-300">{eur(coutGlobal)}</div>
+          <div className="text-2xl font-display text-rose-300 ghost-blur">{eur(coutGlobal)}</div>
           <p className="text-xs text-slate-500 mt-1">
-            soit {eur(coutGlobal / (dureeDetention * 12))} par mois
+            soit <span className="ghost-blur">{eur(coutGlobal / (dureeDetention * 12))}</span> par mois
           </p>
         </Card>
 
         <Card accent={CARD_THEMES.amber}>
           <CardLabel icon={Coins}>Manque à gagner</CardLabel>
-          <div className="text-2xl font-display text-amber-300">{eur(opportunite.manqueAGagner)}</div>
+          <div className="text-2xl font-display text-amber-300 ghost-blur">{eur(opportunite.manqueAGagner)}</div>
           <p className="text-xs text-slate-500 mt-1">
-            {eur(sortieImmediate)} immobilisés à {pctPlain(rendementMoyen)}
+            <span className="ghost-blur">{eur(sortieImmediate)}</span> immobilisés à {pctPlain(rendementMoyen)}
           </p>
         </Card>
 
         <Card accent={CARD_THEMES.indigo}>
           <CardLabel icon={Wallet}>Effort mensuel</CardLabel>
-          <div className="text-2xl font-display text-indigo-300">{eur(effortMensuel)}</div>
+          <div className="text-2xl font-display text-indigo-300 ghost-blur">{eur(effortMensuel)}</div>
           <p className="text-xs text-slate-500 mt-1">
-            {credit ? `dont ${eur(credit.mensualite)} de mensualité` : "charges courantes du bien"}
+            {credit ? <>dont <span className="ghost-blur">{eur(credit.mensualite)}</span> de mensualité</> : "charges courantes du bien"}
           </p>
         </Card>
 
@@ -422,7 +422,7 @@ export default function Projet({
                 {moisRetard > 0 ? `+${Math.round(moisRetard)} mois` : `${Math.round(moisRetard)} mois`}
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                pour atteindre {compact(objectifMontant)}
+                pour atteindre <span className="ghost-blur">{compact(objectifMontant)}</span>
               </p>
             </>
           ) : (
@@ -454,7 +454,7 @@ export default function Projet({
               <YAxis stroke="rgb(var(--c-slate-500))" fontSize={11} tickFormatter={compact} />
               <Tooltip
                 contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 8, fontSize: 12 }}
-                formatter={(v) => eur(v)}
+                formatter={(v) => <span className="ghost-blur">{eur(v)}</span>}
                 labelFormatter={(a) => `Année ${a}`}
               />
               <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -488,7 +488,7 @@ export default function Projet({
               <div key={poste.poste} className="flex items-center justify-between text-sm">
                 <span className="text-slate-400">{poste.poste}</span>
                 <span className="text-slate-200 tabular-nums">
-                  {eur(poste.montant)}
+                  <span className="ghost-blur">{eur(poste.montant)}</span>
                   <span className="text-slate-500 text-xs ml-2">{pctPlain(poste.partPct)}</span>
                 </span>
               </div>
@@ -496,18 +496,18 @@ export default function Projet({
             {credit && (
               <div className="flex items-center justify-between text-sm pt-2 border-t border-slate-800">
                 <span className="text-slate-400">Coût du crédit</span>
-                <span className="text-slate-200 tabular-nums">{eur(credit.coutTotalCredit)}</span>
+                <span className="text-slate-200 tabular-nums ghost-blur">{eur(credit.coutTotalCredit)}</span>
               </div>
             )}
             <div className="flex items-center justify-between text-sm">
               <span className="text-slate-400">Manque à gagner</span>
-              <span className="text-slate-200 tabular-nums">{eur(opportunite.manqueAGagner)}</span>
+              <span className="text-slate-200 tabular-nums ghost-blur">{eur(opportunite.manqueAGagner)}</span>
             </div>
           </div>
           {credit && (
             <p className="text-xs text-slate-500 mt-4 pt-3 border-t border-slate-800">
-              Emprunt de {eur(montantEmprunte)} sur {dureeCredit} mois — mensualité {eur(credit.mensualite)},
-              TAEG {pctPlain(credit.taeg)}, valeur résiduelle du bien {eur(tco.valeurResiduelle)}.
+              Emprunt de <span className="ghost-blur">{eur(montantEmprunte)}</span> sur {dureeCredit} mois — mensualité <span className="ghost-blur">{eur(credit.mensualite)}</span>,
+              TAEG {pctPlain(credit.taeg)}, valeur résiduelle du bien <span className="ghost-blur">{eur(tco.valeurResiduelle)}</span>.
             </p>
           )}
         </Card>
