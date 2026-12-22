@@ -6,6 +6,7 @@ import { rapprocherCompte, statutContrat, statutDe, joursEntre, prochainPrelevem
 import { boostsAFinir, interetsFinAnnee, projectionVirement, verifierVirement, deMot } from "./epargne";
 import { controlesDonnees } from "./qualiteDonnees";
 import { rapprocherAvances, aRelancer } from "./avances";
+import { suiviPlan } from "./investissementProgramme";
 
 /**
  * Le centre « À faire » du Dashboard.
@@ -231,6 +232,18 @@ export function elementsAFaire({
       texte: `${eur(cash, 0)} de cash dorment sur ton PEA — environ ${eur(cash * (Math.max(0, tauxReference) / 100), 0)} de manque à gagner par an.`,
       lien: { onglet: "bourse" },
       sensible: true,
+    });
+  }
+
+  for (const plan of bourse.plansInvestissement || []) {
+    const { oublie } = suiviPlan(plan, bourse.operations, aujourdhui);
+    if (!oublie) continue;
+    ajouter({
+      id: `achat-${plan.id}-${oublie}`,
+      urgence: "attention",
+      type: "bourse",
+      texte: `Achat prévu le ${dateCourte(oublie)} pas encore au journal : ${plan.nom}.`,
+      lien: { onglet: "bourse" },
     });
   }
 

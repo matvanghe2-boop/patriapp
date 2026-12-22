@@ -827,6 +827,9 @@ export function usePersistentState(key, initialValue) {
   // Valeur exacte lue au montage. Elle sert de témoin : tant que l'état lui est
   // identique, rien n'a été modifié et il n'y a donc rien à réécrire.
   const etatAuMontage = useRef(state);
+  // … tant que rien d'autre ne l'a remplacé : « Annuler » rend cet objet-là, et
+  // doit être écrit, sinon le geste annulé revient au rechargement.
+  const aChange = useRef(false);
 
   // Le poll périodique (pullAllFromCloud) et les autres consommateurs de la
   // même clé ont besoin de pouvoir appliquer une valeur à ce composant précis,
@@ -954,13 +957,14 @@ export function usePersistentState(key, initialValue) {
     // paraître cet appareil plus récent que le cloud à chaque ouverture — et
     // écrasant au passage une saisie faite ailleurs. C'est l'autre moitié du
     // même bug que celui traité dans l'effet d'hydratation.
-    if (state === etatAuMontage.current) {
+    if (state === etatAuMontage.current && !aChange.current) {
       latestValues.set(key, {
         value: state,
         updatedAt: readLocalUpdatedAt(key) || new Date().toISOString(),
       });
       return undefined;
     }
+    aChange.current = true;
 
     // Valeur qui vient d'être adoptée depuis le cloud : elle est déjà écrite en
     // local avec l'horodatage du cloud. La ré-horodater la ferait passer pour

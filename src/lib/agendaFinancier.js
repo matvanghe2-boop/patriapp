@@ -1,6 +1,7 @@
 import { todayIso } from "./finance";
 import { ageFiscal, ajouterMois } from "./epargne";
 import { statutContrat } from "./abonnements";
+import { suiviPlan } from "./investissementProgramme";
 
 /**
  * Agenda financier de l'année : toutes les dates qui comptent, au même
@@ -103,6 +104,14 @@ export function evenementsAgenda({
       estimee: false,
       categorie: "bourse",
     });
+  }
+
+  // ── Achats programmés : la prochaine échéance de chacun, pas les douze ──
+  for (const plan of bourse?.plansInvestissement || []) {
+    const { prochaine } = suiviPlan(plan, bourse.operations, aujourdhui);
+    if (prochaine) {
+      ajouter({ id: `achat-${plan.id}-${prochaine}`, date: prochaine, titre: `Achat prévu : ${plan.nom}`, detail: "Investissement programmé, à passer chez ton courtier.", estimee: false, categorie: "bourse" });
+    }
   }
 
   // ── Livrets : âge fiscal (assurance-vie, PEL) ─────────────────────────

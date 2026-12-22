@@ -5,6 +5,7 @@ import {
   ciblesActuelles,
   normaliserCibles,
   construirePlan,
+  fraisHabituels,
 } from "./reequilibrage.js";
 
 const pos = (id, quantite, cours, pru = cours, extra = {}) => ({
@@ -120,6 +121,36 @@ describe("construirePlan", () => {
     const plan = construirePlan(PORTEFEUILLE, { A: 50, B: 50 }, { fraisParOrdre: 2.5 });
     expect(plan.aExecuter).toHaveLength(2);
     expect(plan.fraisEstimes).toBeCloseTo(5, 6);
+  });
+
+  it("compte les frais dans les liquidités et écarte un ordre qu'ils mangent à plus de 1 %", () => {
+    const plan = construirePlan(PORTEFEUILLE, { A: 50, B: 50 }, { fraisParOrdre: 2.5 });
+    expect(plan.besoinLiquidites).toBeCloseTo(5, 6);
+    // 1 000 € par ordre : 11 € de frais en feraient 1,1 %.
+    const cher = construirePlan(PORTEFEUILLE, { A: 50, B: 50 }, { fraisParOrdre: 11 });
+    expect(cher).toMatchObject({ ecartesPourFrais: 2, totalAchats: 0, totalVentes: 0, fraisEstimes: 0, plusValueCedeeTotale: 0 });
+  });
+
+  it("impute les moins-values cédées sur les plus-values", () => {
+    // A : +20 % de latent, B : −50 %. Chacune cède 1 000 € au profit de C.
+    const lignes = [pos("A", 40, 100, 80), pos("B", 40, 100, 150), pos("C", 20, 100)];
+    expect(construirePlan(lignes, { A: 30, B: 30, C: 40 }).plusValueCedeeTotale).toBe(0);
+    expect(construirePlan(lignes, { A: 30, B: 40, C: 30 }).plusValueCedeeTotale).toBeCloseTo(200, 6);
+  });
+
+  it("donne l'apport qui évite toute vente, et il l'évite vraiment", () => {
+    // A pèse 6 000 € et vise 50 % : il faut un portefeuille de 12 000 €.
+    const { apportSansVente } = construirePlan(PORTEFEUILLE, { A: 50, B: 50 });
+    expect(apportSansVente).toBeCloseTo(2000, 6);
+    expect(construirePlan(PORTEFEUILLE, { A: 50, B: 50 }, { apport: apportSansVente }).totalVentes).toBeCloseTo(0, 6);
+    // Une ligne visée à 0 % doit être vendue : aucun apport n'y change rien.
+    expect(construirePlan(PORTEFEUILLE, { A: 0, B: 100 }).apportSansVente).toBeNull();
+  });
+
+  it("prend pour frais habituels la médiane du journal", () => {
+    const op = (type, fees) => ({ type, fees });
+    expect(fraisHabituels([op("ACHAT", 1), op("ACHAT", 2), op("VENTE", 40), op("DIVIDENDE", 99)])).toBe(2);
+    expect(fraisHabituels([])).toBe(0);
   });
 
   it("mesure la dérive moyenne à la cible", () => {

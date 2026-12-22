@@ -1,5 +1,6 @@
-import { useEffect, useMemo } from "react";
-import { usePersistentState } from "./storage";
+import { useEffect, useMemo, useState } from "react";
+import { usePersistentState, estBacASable } from "./storage";
+import { deposerAlertes, programmerVerification } from "./alertesFermees";
 import { rearmer, alertesDeclenchees, versRappel, acquitter } from "./alertes";
 
 /**
@@ -37,7 +38,22 @@ export function useAlertesWatchlist({ alertesWatchlist = [], setAlertesWatchlist
     [alertesWatchlist, coursParTicker]
   );
 
+  // Copie pour le service worker, qui prend le relais une fois l'appli fermée.
+  // Pas en mode essai : ses alertes inventées remplaceraient les vraies.
+  const [appliFermee, setAppliFermee] = useState(null);
+  const surveille = alertesWatchlist.some((a) => a.active !== false);
+  useEffect(() => {
+    if (estBacASable()) return;
+    deposerAlertes(alertesWatchlist).catch(() => {});
+  }, [alertesWatchlist]);
+  useEffect(() => {
+    if (estBacASable()) return;
+    programmerVerification(surveille)
+      .then((etat) => setAppliFermee(surveille ? etat : null))
+      .catch(() => setAppliFermee(surveille ? "indisponible" : null));
+  }, [surveille]);
+
   const acquitterAlerte = (id) => setAlertesWatchlist((liste) => acquitter(liste, id));
 
-  return { rappels, acquitterAlerte };
+  return { rappels, acquitterAlerte, appliFermee };
 }

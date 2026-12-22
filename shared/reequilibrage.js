@@ -29,6 +29,23 @@ function valeurDe(position) {
   return (position?.quantity || 0) * (position?.current_price || 0) * taux;
 }
 
+/** Au-delà de cette part du montant, les frais d'un ordre le rendent absurde. */
+export const FRAIS_MAX_PCT = 1;
+
+/**
+ * Coût habituel d'un ordre : la médiane des frais du journal. La moyenne
+ * suivrait le seul gros ordre de l'année.
+ */
+export function fraisHabituels(operations = []) {
+  const frais = operations
+    .filter((op) => op?.type === "ACHAT" || op?.type === "VENTE")
+    .map((op) => Number(op.fees) || 0)
+    .sort((a, b) => a - b);
+  if (frais.length === 0) return 0;
+  const m = frais.length >> 1;
+  return Math.round((frais.length % 2 ? frais[m] : (frais[m - 1] + frais[m]) / 2) * 100) / 100;
+}
+
 /** Répartition actuelle, en pourcentage de la valeur investie (hors cash). */
 export function poidsActuels(positions = []) {
   const total = positions.reduce((s, p) => s + valeurDe(p), 0);
@@ -77,7 +94,8 @@ export function normaliserCibles(cibles = {}) {
  * @param options.apport            liquidités à investir en plus (0 par défaut)
  * @param options.sansVente         n'acheter que ce qui manque, ne rien vendre
  * @param options.seuilTolerancePct écart en deçà duquel on ne bouge pas
- * @param options.fraisParOrdre     coût estimé d'un ordre, pour le total
+ * @param options.fraisParOrdre     coût estimé d'un ordre ; un ordre qu'ils
+ *                                  mangent à plus de 1 % est mis de côté
  */
 export function construirePlan(positions = [], ciblesPct = {}, options = {}) {
   const { apport = 0, sansVente = false, seuilTolerancePct = 1, fraisParOrdre = 0 } = options;
@@ -116,6 +134,9 @@ export function construirePlan(positions = [], ciblesPct = {}, options = {}) {
     // frais et de l'impôt pour un effet nul.
     const ecartPoidsPct = poidsCiblePct - poidsActuelPct;
     const negligeable = Math.abs(ecartPoidsPct) < seuilTolerancePct;
+    // Ordre trop petit : ses frais dépasseraient ce que le rééquilibrage apporte.
+    const tropCher = !negligeable && ecartEuros !== 0 && fraisParOrdre > Math.abs(ecartEuros) * (FRAIS_MAX_PCT / 100);
+    const immobile = negligeable || tropCher;
 
     return {
       id: p.id,
@@ -125,10 +146,11 @@ export function construirePlan(positions = [], ciblesPct = {}, options = {}) {
       poidsActuelPct,
       poidsCiblePct,
       ecartPoidsPct,
-      ecartEuros: negligeable ? 0 : ecartEuros,
-      quantite: negligeable ? 0 : quantite,
-      sens: negligeable || ecartEuros === 0 ? "aucun" : ecartEuros > 0 ? "achat" : "vente",
+      ecartEuros: immobile ? 0 : ecartEuros,
+      quantite: immobile ? 0 : quantite,
+      sens: immobile || ecartEuros === 0 ? "aucun" : ecartEuros > 0 ? "achat" : "vente",
       negligeable,
+      tropCher,
       // Plus-value latente proportionnelle à la part vendue : c'est elle qui
       // sera imposée. Approximation assumée — le PRU est moyen, pas par lot.
       plusValueCedee:
@@ -142,6 +164,13 @@ export function construirePlan(positions = [], ciblesPct = {}, options = {}) {
   const aExecuter = ordres.filter((o) => o.sens !== "aucun");
   const totalAchats = aExecuter.filter((o) => o.sens === "achat").reduce((s, o) => s + o.ecartEuros, 0);
   const totalVentes = aExecuter.filter((o) => o.sens === "vente").reduce((s, o) => s + Math.abs(o.ecartEuros), 0);
+  const fraisEstimes = aExecuter.length * (fraisParOrdre || 0);
+
+  // Apport qui rend chaque vente inutile : il dilue la ligne en excès jusqu'à
+  // sa cible. Une ligne visée à 0 % ne se dilue pas : `null`.
+  const apportSansVente = aExecuter
+    .filter((o) => o.sens === "vente")
+    .reduce((max, o) => (max == null || o.poidsCiblePct <= 0 ? null : Math.max(max, (o.valeur * 100) / o.poidsCiblePct - valeurInvestie)), 0);
 
   return {
     ordres,
@@ -149,9 +178,12 @@ export function construirePlan(positions = [], ciblesPct = {}, options = {}) {
     totalAchats,
     totalVentes,
     // Positif : il manque des liquidités. Négatif : la vente en dégage.
-    besoinLiquidites: totalAchats - totalVentes - Math.max(0, apport),
-    plusValueCedeeTotale: aExecuter.reduce((s, o) => s + Math.max(0, o.plusValueCedee), 0),
-    fraisEstimes: aExecuter.length * (fraisParOrdre || 0),
+    besoinLiquidites: totalAchats + fraisEstimes - totalVentes - Math.max(0, apport),
+    // Les moins-values cédées la même année s'imputent sur les plus-values.
+    plusValueCedeeTotale: Math.max(0, aExecuter.reduce((s, o) => s + o.plusValueCedee, 0)),
+    fraisEstimes,
+    ecartesPourFrais: ordres.filter((o) => o.tropCher).length,
+    apportSansVente,
     valeurInvestie,
     ciblesNormalisees: normalise,
     sommeCiblesInitiale: sommeInitiale,

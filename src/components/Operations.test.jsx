@@ -249,16 +249,21 @@ describe("Operations — le journal gouverne titres, cash et plus-values", () =>
 describe("Operations — import d'un relevé", () => {
   const SOCLE = { at: "2026-01-01", operationIds: [], lots: {}, cashOpening: 5000, investedOpening: 5000 };
   const ordre = (type, date, quantity, price) => ({ type, date, asset: "AI.PA", quantity, price, fees: 0, complete: true });
-  const importer = async (initial, orders) => {
+  const importer = async (initial, orders, decocher = []) => {
     dernierEtat = null;
     parseOperationPdf.mockResolvedValueOnce({ orders });
     const { container } = render(<ToastProvider><Banc initial={{ ledgerBaseline: SOCLE, positions: [], operations: [], cash_pocket: 5000, ...initial }} /></ToastProvider>);
     const fichier = new File(["x"], "releve.pdf", { type: "application/pdf" });
     fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [fichier] } });
+    const apercu = within(await screen.findByRole("region", { name: "Aperçu de l'import" }));
+    // Rien n'est écrit tant que l'aperçu n'est pas validé.
+    expect(dernierEtat.operations).toHaveLength(initial.operations?.length ?? 0);
+    decocher.forEach((n) => fireEvent.click(apercu.getAllByRole("checkbox")[n]));
+    fireEvent.click(apercu.getByRole("button", { name: /^Enregistrer/ }));
     // L'état se relève dans un effet, après l'affichage du message : on attend les deux.
-    const attendues = (initial.operations?.length ?? 0) + orders.length;
+    const attendues = (initial.operations?.length ?? 0) + orders.length - decocher.length;
     await waitFor(() => {
-      expect(screen.getByText(/releve\.pdf/)).toBeInTheDocument();
+      expect(screen.getByText(/mouvement\(s\) importé\(s\)/)).toBeInTheDocument();
       expect(dernierEtat.operations).toHaveLength(attendues);
     });
   };
@@ -268,6 +273,25 @@ describe("Operations — import d'un relevé", () => {
     expect(screen.getByText(/2 mouvement\(s\) importé\(s\)\./)).toBeInTheDocument();
     expect(dernierEtat.positions[0]).toMatchObject({ ticker: "AI.PA", quantity: 5 });
     expect(dernierEtat.cash_pocket).toBe(4600);
+  });
+
+  it("n'enregistre pas l'ordre décoché", async () => {
+    await importer({}, [ordre("ACHAT", "2026-01-10", 10, 100), ordre("ACHAT", "2026-02-10", 3, 110)], [1]);
+    expect(dernierEtat.operations.map((o) => o.date)).toEqual(["2026-01-10"]);
+  });
+
+  it("signale et décoche un ordre déjà enregistré, et n'écrit rien si on annule", async () => {
+    const connu = { ...ordre("ACHAT", "2026-01-10", 10, 100), transactionId: "T1" };
+    parseOperationPdf.mockResolvedValueOnce({ orders: [connu] });
+    const initial = { ledgerBaseline: SOCLE, positions: [], operations: [{ ...connu, id: "a", montantNet: 1000 }], cash_pocket: 4000 };
+    const { container } = render(<ToastProvider><Banc initial={initial} /></ToastProvider>);
+    fireEvent.change(container.querySelector('input[type="file"]'), { target: { files: [new File(["x"], "r.pdf", { type: "application/pdf" })] } });
+    const apercu = within(await screen.findByRole("region", { name: "Aperçu de l'import" }));
+    expect(apercu.getByText("déjà enregistré")).toBeInTheDocument();
+    expect(apercu.getByRole("button", { name: /^Enregistrer/ })).toBeDisabled();
+    fireEvent.click(apercu.getByRole("button", { name: "Annuler l'import" }));
+    expect(screen.queryByRole("region", { name: "Aperçu de l'import" })).toBeNull();
+    expect(dernierEtat.operations).toHaveLength(1);
   });
 
   it("achat puis vente du même jour, dans un ordre ou dans l'autre", async () => {

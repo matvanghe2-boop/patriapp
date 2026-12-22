@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Wallet } from "lucide-react";
+import { ChevronDown, Wallet } from "lucide-react";
 import { Card, CardLabel, CARD_THEMES } from "./ui";
 import AssetLogo from "./AssetLogo";
 import { computePeaAge, eur, eurSigne, pct, pctPlain } from "../lib/finance";
@@ -10,60 +10,60 @@ const estNul = (n) => Math.abs(n) < 0.005;
 /** Vert, rouge, ou neutre quand le montant s'arrondit à zéro centime. */
 const ton = (n) => (estNul(n) ? "text-slate-500" : n > 0 ? "text-emerald-400" : "text-rose-400");
 
-/**
- * Montant de détail, en neutre : la couleur est réservée au résultat net, sinon
- * quatre colonnes vertes et rouges se disputent le regard.
- */
-const Montant = ({ valeur }) => <span className="ghost-blur text-slate-300">{eurSigne(valeur)}</span>;
+const Montant = ({ valeur }) => <span className="ghost-blur font-data tabular-nums text-slate-200">{eurSigne(valeur)}</span>;
 
-/** Dans une colonne, un tiret plutôt qu'une pile de « 0,00 € ». */
-const Detail = ({ valeur }) => (estNul(valeur) ? <span className="text-slate-500">—</span> : <Montant valeur={valeur} />);
-
-function ResultatNet({ valeur, rendementPct }) {
-  return (
-    <>
-      <span className={`ghost-blur text-base font-semibold ${ton(valeur)}`}>{eurSigne(valeur)}</span>
-      <div className={`text-micro ${ton(valeur)}`}>{rendementPct == null ? "—" : pct(rendementPct)}</div>
-    </>
-  );
-}
-
-const aGainsEtPertes = (ligne) => ligne.gainsRealises > 0 && ligne.pertesRealisees < 0;
-
-/**
- * Un réalisé net peut cacher une perte : quand une ligne a connu des ventes
- * gagnantes ET perdantes, les deux montants sont donnés sous le net.
- */
-function GainsEtPertes({ ligne, className = "" }) {
-  if (!aGainsEtPertes(ligne)) return null;
-  return (
-    <span className={`flex flex-col text-micro text-slate-500 ${className}`}>
-      <span>gains <Montant valeur={ligne.gainsRealises} /></span>
-      <span>pertes <Montant valeur={ligne.pertesRealisees} /></span>
-    </span>
-  );
-}
-
-/**
- * Réalisé, latent et dividendes sous le nom de la ligne, quand les colonnes ne
- * tiennent pas. Un réalisé nul reste affiché si des gains et des pertes s'y
- * annulent (`children`) : ces ventes disparaîtraient sinon du petit écran.
- */
-function DetailCompact({ realise, latent, dividendes, children }) {
-  const parts = [["Réalisé", realise], ["Latent", latent], ["Dividendes", dividendes]].filter(
-    ([libelle, v]) => !estNul(v) || (libelle === "Réalisé" && children)
+/** Réalisé, latent et dividendes d'une ligne, sans ce qui vaut zéro. */
+function Detail({ ligne }) {
+  // Un réalisé net peut cacher une perte : quand les ventes ont été gagnantes
+  // ET perdantes, les deux montants sont donnés, même s'ils s'annulent.
+  const deuxSens = ligne.gainsRealises > 0 && ligne.pertesRealisees < 0;
+  const parts = [["Ventes", ligne.realizedPV], ["Latent", ligne.latentPV], ["Dividendes", ligne.dividendsTotal]].filter(
+    ([libelle, v]) => !estNul(v) || (libelle === "Ventes" && deuxSens)
   );
   return (
-    <div className="lg:hidden mt-1 flex flex-col gap-0.5 text-micro font-normal text-slate-500">
+    <div className="flex flex-wrap gap-x-4 gap-y-0.5 pb-2 pl-9 text-micro text-slate-400">
       {parts.map(([libelle, valeur]) => (
-        <span key={libelle} className="font-data tabular-nums">
-          {libelle} <Detail valeur={valeur} />
-          {libelle === "Réalisé" && children}
+        <span key={libelle}>
+          {libelle} <Montant valeur={valeur} />
+          {libelle === "Ventes" && deuxSens && (
+            <> (gains <Montant valeur={ligne.gainsRealises} />, pertes <Montant valeur={ligne.pertesRealisees} />)</>
+          )}
         </span>
       ))}
     </div>
   );
 }
+
+/** Une action par rangée : qui, combien, en %. Le détail se déplie au clic. */
+function Rangee({ ligne }) {
+  const [ouverte, setOuverte] = useState(false);
+  return (
+    <li className="border-b border-slate-800/60">
+      <button
+        type="button"
+        aria-expanded={ouverte}
+        onClick={() => setOuverte((o) => !o)}
+        className="btn-flash flex w-full items-center gap-2 py-1.5 text-left hover:bg-slate-800/40"
+      >
+        <span aria-hidden="true" className="shrink-0"><AssetLogo ticker={ligne.label} size="xs" /></span>
+        <span className="min-w-0 flex-1 truncate text-sm text-slate-200">{ligne.nom || ligne.label}</span>
+        <span className={`ghost-blur shrink-0 font-data tabular-nums text-sm font-semibold ${ton(ligne.netResult)}`}>
+          {eurSigne(ligne.netResult, 0)}
+        </span>
+        <span className={`w-16 shrink-0 text-right font-data tabular-nums text-xs ${ton(ligne.netResult)}`}>
+          {ligne.rendementPct == null ? "—" : pct(ligne.rendementPct, 1)}
+        </span>
+      </button>
+      {ouverte && <Detail ligne={ligne} />}
+    </li>
+  );
+}
+
+const Liste = ({ lignes, nom }) => (
+  <ul aria-label={nom} className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-8">
+    {lignes.map((l) => <Rangee key={l.key} ligne={l} />)}
+  </ul>
+);
 
 /**
  * Résultat net de chaque ligne, en euros — ce qu'elle a rapporté en tout.
@@ -77,11 +77,15 @@ function DetailCompact({ realise, latent, dividendes, children }) {
  *
  * Deux lectures de plus, sur demande : une année seule (ce qui a été encaissé
  * cette année-là) et le résultat après impôt.
+ *
+ * Volontairement courte : une rangée par action, en euros ronds. Le tableau à
+ * cinq colonnes et ses explications prenaient tout l'écran.
  */
 export default function ResultatParLigne({ lignes: toutes, bourse = {} }) {
   const { operations, positions, noms, envelope = "PEA", peaOuverture } = bourse;
   const [annee, setAnnee] = useState(null); // null = depuis le début
   const [net, setNet] = useState(false);
+  const [voirVendues, setVoirVendues] = useState(false);
 
   const annees = useMemo(() => anneesAvecResultat(operations), [operations]);
   // L'année choisie peut disparaître avec l'opération qui la portait.
@@ -96,123 +100,79 @@ export default function ResultatParLigne({ lignes: toutes, bourse = {} }) {
 
   if (toutes.length === 0) return null;
 
-  // Du meilleur au moins bon dans chaque groupe. Sans le titre du second, la
-  // liste descendait jusqu'à la pire ligne puis repartait à la hausse : le tri
-  // semblait cassé.
+  // Du meilleur au moins bon.
   const triees = [...lignes].sort((a, b) => b.netResult - a.netResult);
-  const groupes = [
-    { titre: "En portefeuille", lignes: triees.filter((l) => l.statut === "en_position") },
-    { titre: "Plus en portefeuille", lignes: triees.filter((l) => l.statut !== "en_position") },
-  ].filter((g) => g.lignes.length > 0);
-  const avecTitres = groupes.some((g) => g.titre === "Plus en portefeuille");
+  const detenues = triees.filter((l) => l.statut === "en_position");
+  const vendues = triees.filter((l) => l.statut !== "en_position");
   const total = totalResultats(lignes);
   const bouton = (actif) =>
-    `btn-flash rounded-lg border px-2.5 py-1 text-xs font-medium ${
-      actif ? "border-violet-400/50 bg-violet-500/15 text-violet-200" : "border-slate-700 text-slate-400 hover:text-slate-200"
-    }`;
+    `btn-flash rounded-md px-2 py-1 text-xs font-medium ${actif ? "bg-violet-500/20 text-violet-200" : "text-slate-400 hover:text-slate-200"}`;
 
   return (
     <Card accent={CARD_THEMES.violet}>
-      <CardLabel icon={Wallet}>Résultat net par ligne</CardLabel>
-      <p className="text-xs text-slate-400 mb-2">
-        {anneeVue
-          ? `Ventes et dividendes encaissés en ${anneeVue}, sans le latent, `
-          : "Réalisé (plus et moins-values des ventes) + latent + dividendes, "}
-        {net ? "après impôt." : "avant impôt."}
-      </p>
-      <div className="flex flex-wrap items-center gap-1.5 mb-2">
-        {annees.length > 0 && (
-          <div role="group" aria-label="Période du résultat" className="flex flex-wrap gap-1.5">
-            {[null, ...annees].map((a) => (
-              <button key={a ?? "tout"} type="button" aria-pressed={anneeVue === a} onClick={() => setAnnee(a)} className={bouton(anneeVue === a)}>
-                {a ?? "Depuis le début"}
-              </button>
-            ))}
-          </div>
-        )}
-        <button type="button" aria-pressed={net} onClick={() => setNet((n) => !n)} className={`${bouton(net)} sm:ml-auto`}>
-          Après impôt
-        </button>
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <div>
+          <CardLabel icon={Wallet}>Résultat net par ligne</CardLabel>
+          <p data-testid="total-resultat" className="flex items-baseline gap-2">
+            <span className={`ghost-blur font-display text-xl ${ton(total.net)}`}>{eurSigne(total.net, 0)}</span>
+            {total.rendementPct != null && <span className={`font-data text-xs ${ton(total.net)}`}>{pct(total.rendementPct, 1)}</span>}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          {annees.length > 0 && (
+            <div role="group" aria-label="Période du résultat" className="flex flex-wrap gap-0.5">
+              {[null, ...annees].map((a) => (
+                <button key={a ?? "tout"} type="button" aria-pressed={anneeVue === a} onClick={() => setAnnee(a)} className={bouton(anneeVue === a)}>
+                  {a ?? "Tout"}
+                </button>
+              ))}
+            </div>
+          )}
+          <button type="button" aria-pressed={net} onClick={() => setNet((n) => !n)} className={bouton(net)}>
+            Après impôt
+          </button>
+        </div>
       </div>
+
       {net && (
-        <p className="text-micro text-slate-400 mb-2">
+        <p className="text-micro text-slate-400 mt-1">
           {fisc.regime ? (
             <>
-              Impôt estimé : <span className="ghost-blur text-slate-200">{eur(fisc.impot, 2)}</span> ({pctPlain(fisc.tauxPct, 1)} du
-              gain total). {fisc.regime}.{" "}
-              {envelope === "PEA" && "Dans un PEA, il n'est dû que si tu retires l'argent. "}
-              {envelope === "PEA" && !agePea && "Date d'ouverture inconnue : moins de 5 ans supposés. "}
-              Chaque ligne en porte sa part ; une ligne en perte l&apos;allège.
+              Impôt estimé : <span className="ghost-blur text-slate-200">{eur(fisc.impot, 0)}</span> ({pctPlain(fisc.tauxPct, 1)} du gain).
+              {envelope === "PEA" && " Dû seulement si tu retires l'argent du PEA."}
+              {envelope === "PEA" && !agePea && " Date d'ouverture inconnue : moins de 5 ans supposés."}
             </>
           ) : (
             "Pas de gain au total : aucun impôt."
           )}
         </p>
       )}
-      <div className="overflow-x-auto">
-        <table aria-label="Résultat net par ligne" className="table-donnees text-sm mt-1">
-          <thead>
-            <tr className="text-left">
-              <th scope="col">Ligne</th>
-              <th scope="col" className="col-nombre hidden lg:table-cell">Réalisé</th>
-              {!anneeVue && <th scope="col" className="col-nombre hidden lg:table-cell">Latent</th>}
-              <th scope="col" className="col-nombre hidden lg:table-cell">Dividendes</th>
-              <th scope="col" className="col-nombre">Résultat net</th>
-            </tr>
-          </thead>
-          {groupes.map((g) => (
-            <tbody key={g.titre}>
-              {avecTitres && (
-                <tr>
-                  <th scope="rowgroup" colSpan={5} className="text-xs font-medium text-slate-400">{g.titre}</th>
-                </tr>
-              )}
-              {g.lignes.map((l) => (
-                <tr key={l.key}>
-                  {/* w-full + max-w-0 : la colonne du nom prend la place restante et
-                      se tronque, au lieu de pousser les montants hors de la carte. */}
-                  <th scope="row" className="w-full xl:w-1/2 max-w-0 font-normal">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span aria-hidden="true" className="shrink-0"><AssetLogo ticker={l.label} size="xs" /></span>
-                      <div className="min-w-0">
-                        <div className="font-data font-medium text-slate-200">{l.label}</div>
-                        {l.nom && l.nom !== l.label && (
-                          <div className="text-micro text-slate-500 truncate">{l.nom}</div>
-                        )}
-                      </div>
-                    </div>
-                    <DetailCompact realise={l.realizedPV} latent={l.latentPV} dividendes={l.dividendsTotal}>
-                      {aGainsEtPertes(l) && <GainsEtPertes ligne={l} className="pl-3" />}
-                    </DetailCompact>
-                  </th>
-                  <td className="col-nombre hidden lg:table-cell">
-                    <Detail valeur={l.realizedPV} />
-                    <GainsEtPertes ligne={l} />
-                  </td>
-                  {!anneeVue && <td className="col-nombre hidden lg:table-cell"><Detail valeur={l.latentPV} /></td>}
-                  <td className="col-nombre hidden lg:table-cell"><Detail valeur={l.dividendsTotal} /></td>
-                  <td className="col-nombre"><ResultatNet valeur={l.netResult} rendementPct={l.rendementPct} /></td>
-                </tr>
-              ))}
-            </tbody>
-          ))}
-          <tfoot>
-            <tr>
-              <th scope="row">
-                Total
-                <DetailCompact realise={total.realise} latent={total.latent} dividendes={total.dividendes} />
-              </th>
-              <td className="col-nombre hidden lg:table-cell"><Detail valeur={total.realise} /></td>
-              {!anneeVue && <td className="col-nombre hidden lg:table-cell"><Detail valeur={total.latent} /></td>}
-              <td className="col-nombre hidden lg:table-cell"><Detail valeur={total.dividendes} /></td>
-              <td className="col-nombre"><ResultatNet valeur={total.net} rendementPct={total.rendementPct} /></td>
-            </tr>
-          </tfoot>
-        </table>
+
+      <div className="mt-2">
+        {detenues.length > 0 && <Liste lignes={detenues} nom="Actions en portefeuille" />}
+        {vendues.length > 0 && (
+          <>
+            <button
+              type="button"
+              aria-expanded={voirVendues}
+              onClick={() => setVoirVendues((v) => !v)}
+              className="btn-flash flex w-full items-center gap-2 py-2 text-left text-xs text-slate-400 hover:text-slate-200"
+            >
+              <ChevronDown size={14} aria-hidden="true" className={`shrink-0 transition-transform ${voirVendues ? "rotate-180" : ""}`} />
+              <span className="flex-1">Actions vendues ({vendues.length})</span>
+              <span className={`ghost-blur font-data tabular-nums ${ton(totalResultats(vendues).net)}`}>
+                {eurSigne(totalResultats(vendues).net, 0)}
+              </span>
+              <span className="w-16" aria-hidden="true" />
+            </button>
+            {voirVendues && <Liste lignes={vendues} nom="Actions vendues" />}
+          </>
+        )}
       </div>
-      <p className="text-micro text-slate-500 mt-3">
-        Frais déjà compris : ceux d&apos;achat dans le prix de revient, ceux de vente dans le réalisé. Le pourcentage se
-        rapporte à tout le capital engagé sur la ligne, titres vendus compris.
+
+      <p className="text-micro text-slate-500 mt-2">
+        {anneeVue ? `Ventes et dividendes encaissés en ${anneeVue}, frais compris.` : "Ventes, latent et dividendes, frais compris."} Clique
+        sur une action pour le détail.
       </p>
     </Card>
   );

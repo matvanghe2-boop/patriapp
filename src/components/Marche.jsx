@@ -12,6 +12,7 @@ import ComparaisonPairs from "./ComparaisonPairs";
 import ThermometreMarche from "./ThermometreMarche";
 import AssetLogo from "./AssetLogo";
 import IndicesWidget from "./IndicesWidget";
+import FilGlobal from "./FilGlobal";
 import ChartFocusModal from "./ChartFocusModal";
 import ProChart from "./ProChart";
 import { pct, pctPlain, nombre } from "../lib/finance";
@@ -387,6 +388,7 @@ export default function Marche({ watchlist, setWatchlist, openRequest, positions
     <div className="relative space-y-6">
       <IndicesWidget onOuvrir={pickSymbol} tickersDetenus={tickersDetenus} />
       <ThermometreMarche />
+      <FilGlobal positions={positions} onOuvrir={pickSymbol} />
 
       <Card accent={CARD_THEMES.violet}>
         <div className="relative" ref={searchBoxRef}>

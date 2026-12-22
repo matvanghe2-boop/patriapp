@@ -2,9 +2,7 @@ import { useRef, useState } from "react";
 import { Undo2 } from "lucide-react";
 import { eur, formatDateShort } from "../lib/finance";
 import { memePortefeuille, retablirReleves } from "../lib/rattrapage";
-import { garderCopie } from "../lib/sauvegardeAuto";
-import { exportAllData, estBacASable } from "../lib/storage";
-import { STORAGE_KEYS } from "../lib/PatrimoineContext";
+import { copieAvant } from "../lib/copieAvant";
 import { useToast } from "../lib/ToastContext";
 
 /**
@@ -49,7 +47,7 @@ export default function RetablirHistorique({ bourseHistory, setBourseHistory }) 
 
   const valider = async () => {
     const avant = bourseHistory;
-    if (!estBacASable()) await garderCopie("avant de rétablir l'historique", exportAllData(STORAGE_KEYS));
+    await copieAvant("avant de rétablir l'historique");
     setBourseHistory((h) => retablirReleves(h, apercu.sauvegarde).historique);
     showToast({
       message: `${apercu.retablis.length} relevé(s) rétabli(s) depuis ta sauvegarde.`,

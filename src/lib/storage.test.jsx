@@ -12,7 +12,8 @@
  * levée — d'où ces tests, qui vérifient les deux sens de l'arbitrage.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor, act } from "@testing-library/react";
+import { useState } from "react";
+import { render, screen, waitFor, act, fireEvent } from "@testing-library/react";
 
 const CLE = "profile";
 const HIER = "2026-08-11T09:00:00.000Z";
@@ -172,6 +173,28 @@ describe("usePersistentState — arbitrage cloud/local au montage", () => {
     // C'est la garantie dont dépend tout l'arbitrage : un simple montage ne
     // doit pas faire passer cet appareil pour le plus récemment modifié.
     expect(localStorage.getItem(`patrimoine:__meta:${CLE}`)).toBe(HIER);
+  });
+
+  it("« Annuler » rend la valeur lue au chargement, et l'enregistre", async () => {
+    localStorage.setItem(`patrimoine:${CLE}`, JSON.stringify({ pru: 140 }));
+    localStorage.setItem(`patrimoine:__meta:${CLE}`, HIER);
+    function Geste() {
+      const [valeur, setValeur] = usePersistentState(CLE, null);
+      const [avant] = useState(valeur); // l'objet même du chargement, comme le font les « Annuler »
+      return (
+        <>
+          <button onClick={() => setValeur({ pru: 150 })}>Recalculer</button>
+          <button onClick={() => setValeur(avant)}>Annuler</button>
+        </>
+      );
+    }
+    render(<Geste />);
+    fireEvent.click(screen.getByText("Recalculer"));
+    expect(JSON.parse(localStorage.getItem(`patrimoine:${CLE}`))).toEqual({ pru: 150 });
+    fireEvent.click(screen.getByText("Annuler"));
+    expect(JSON.parse(localStorage.getItem(`patrimoine:${CLE}`))).toEqual({ pru: 140 });
+    await waitFor(() => expect(upserts.at(-1)?.value).toEqual({ pru: 140 }));
+    expect(localStorage.getItem(`patrimoine:__meta:${CLE}`) > HIER).toBe(true);
   });
 
   it("n'interroge Supabase qu'une seule fois pour plusieurs clés montées ensemble", async () => {

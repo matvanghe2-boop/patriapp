@@ -9,12 +9,14 @@ import { majDividendeAuto, repartitionMensuelle, dividendesAVerifier } from "./d
 import { plagePour, joursManquants, reconstituer, indexerClotures, devisesCotation, tickersDeLaPeriode, datesCotees, ABSENCE_MAX_JOURS, recalculerReleves, appliquerRecalcul } from "./rattrapage";
 import { BENCHMARKS, CLES_INDICE } from "./benchmarks";
 import { identiteDepuisCotation } from "./identiteLigne";
-import { garderCopie } from "./sauvegardeAuto";
-import { STORAGE_KEYS } from "./PatrimoineContext";
-import { usePersistentState, exportAllData, estBacASable } from "./storage";
+import { copieAvant } from "./copieAvant";
+import { usePersistentState } from "./storage";
 import { useToast } from "./ToastContext";
 
 const today = () => todayIso();
+
+/** Symboles acceptés par demande de cours (`MAX_SYMBOLS`, api/_lib/yahoo.js). */
+const SYMBOLES_MAX = 40;
 
 /**
  * Taux vers l'euro des devises rencontrées dans des cotations. Demandés par
@@ -251,8 +253,11 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
     try {
       const tickers = [...new Set(bourse.positions.map((p) => p.ticker))];
       // Les lignes soldées dont on ignore le nom, demandées une fois avec le reste.
-      const soldes = tickersSansNom(bourse);
-      const allSymbols = [...tickers, ...soldes, ...BENCHMARKS.map((b) => b.symbol)];
+      // Dans la place qui reste : le serveur coupe la liste, et les indices
+      // passeraient à la trappe.
+      const utiles = [...tickers, ...BENCHMARKS.map((b) => b.symbol)];
+      const soldes = tickersSansNom(bourse, Math.min(20, SYMBOLES_MAX - utiles.length));
+      const allSymbols = [...utiles, ...soldes];
       const quotes = allSymbols.length > 0 ? await fetchQuotes(allSymbols) : [];
       const priceMap = {};
       const veilleMap = {};
@@ -455,7 +460,7 @@ export function useSuiviBourse({ bourse, setBourse, setBourseAuto = setBourse, b
     if (!apercuRecalcul || apercuRecalcul.length === 0) return;
     const avant = bourseHistory;
     // Le message « Annuler » disparaît en quelques secondes ; la copie reste.
-    if (!estBacASable()) await garderCopie("avant le recalcul de l'historique", exportAllData(STORAGE_KEYS));
+    await copieAvant("avant le recalcul de l'historique");
     setBourseHistory((h) => appliquerRecalcul(h, apercuRecalcul));
     showToast({
       message: `${apercuRecalcul.length} relevé(s) recalculé(s) à partir du journal.`,

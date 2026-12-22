@@ -91,7 +91,7 @@ describe("mode discret : tout montant personnel est marqué", () => {
 
   it("Rééquilibrage, avec des ventes à faire", () => {
     const { container } = render(<Reequilibrage bourse={BOURSE} setBourse={() => {}} replie={false} onBasculer={() => {}} />);
-    expect(screen.getByText(/Les ventes exposeraient/)).toBeInTheDocument();
+    expect(screen.getByText(/Coût du plan/)).toBeInTheDocument();
     expect(montantsLisibles(container)).toEqual([]);
   });
 

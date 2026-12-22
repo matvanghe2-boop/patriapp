@@ -139,15 +139,22 @@ export function anneesAvecResultat(operations = []) {
  *
  * Le latent n'y est pas : c'est la valeur d'aujourd'hui, il n'appartient à
  * aucune année tant que rien n'est vendu.
+ *
+ * Le pourcentage se rapporte à tout l'argent engagé sur la ligne. Les seuls
+ * titres vendus dans l'année ne suffisent pas : les dividendes viennent aussi
+ * des autres, et un titre vendu sur cent donnait 200 %.
  */
 export function resultatsDeLAnnee(operations = [], positions = [], noms = {}, annee) {
-  const statuts = new Map(resultatsParLigne(operations, positions, noms).map((l) => [l.key, l.statut]));
+  const entieres = new Map(resultatsParLigne(operations, positions, noms).map((l) => [l.key, l]));
   const deLAnnee = operations.filter((o) => o?.date?.startsWith(annee) && (o.type === "VENTE" || o.type === "DIVIDENDE"));
   // Positions vidées : elles ne servent plus qu'à donner les noms.
   const vides = positions.map((p) => ({ ...p, quantity: 0 }));
   return resultatsParLigne(deLAnnee, vides, noms)
     .filter((l) => l.nbOperations > 0)
-    .map((l) => ({ ...l, statut: statuts.get(l.key) ?? l.statut }));
+    .map((l) => {
+      const { statut, totalInvested } = entieres.get(l.key) ?? l;
+      return { ...l, statut, totalInvested, rendementPct: totalInvested > 0 ? (l.netResult / totalInvested) * 100 : null };
+    });
 }
 
 /**

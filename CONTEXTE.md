@@ -48,15 +48,26 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - **Taux fiscaux : une seule source, `shared/horizon.js`**, un taux de prélèvements sociaux par enveloppe (18,6 % ou 17,2 %).
   Aucun taux en dur dans un écran (`ratesCatalog.test.js`). CEL et PEL : sources contradictoires, justice.fr suivi.
 - **Mode discret** : tout montant personnel, quantité × prix comprise, porte `ghost-blur` (`modeDiscret.test.jsx`).
+- **Écartés par l'utilisateur** (2026-12-22), ne pas reproposer : plusieurs comptes, bilan fiscal annuel, découpage de
+  Performance en onglets, ordres en devise.
+- **« Annuler » s'enregistre** : `usePersistentState` ignore l'état lu au chargement seulement tant que rien ne l'a remplacé. Avant
+  un geste qui réécrit des données en masse : `copieAvant(raison)` (`gestesEnMasse.test.jsx`).
+- **Alertes appli fermée sans serveur d'envoi** : le service worker est réveillé par le navigateur (`periodicsync`), donc Chrome et
+  Edge avec l'appli installée seulement. Un vrai push demanderait de garder les seuils sur un serveur : non fait.
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
+- **Sept améliorations en ligne** (2026-12-22) : « Résultat net par ligne » par année, après impôt, en version courte ; aperçu à
+  valider avant l'import d'un relevé (`ApercuImport.jsx`) ; « Anciens ordres à recalculer » (`reconstruction.js`) ; frais et impôt
+  du rééquilibrage (impôt sur un CTO seulement : l'annoncer dans un PEA était faux) ; investissement programmé, avec pauses
+  (`investissementProgramme.js`) ; fil de toutes les lignes dans Marché (`FilGlobal.jsx`) ; alertes appli fermée
+  (`alertesFermees.js` + `public/sw.js`). Relues une fois : dix défauts corrigés, chacun avec son test.
 - **Recalcul de l'historique corrigé** (2026-12-22) : il oubliait les lignes soldées depuis et défaisait une correction de cash
-  sur tout le passé. Il demande maintenant leurs cours, saute un jour incomplet et ne touche pas aux jours d'avant le dernier
+  sur tout le passé. Il demande maintenant leurs cours, saute un jour incomplet (ou une ligne soldée hors euro) et ne touche pas aux jours d'avant le dernier
   `AJUSTEMENT`. `RetablirHistorique.jsx` rend leur valeur d'origine aux relevés qui diffèrent d'une sauvegarde, et refuse celle
   d'un autre portefeuille. L'export hebdomadaire est coupé en développement : un fichier d'essai avait été restauré.
 - **Sauvegarde hebdomadaire sans geste** (2026-12-22, `sauvegardeAuto.js`) : dossier choisi, sinon téléchargement (ordinateur).
-  En plus, 10 copies internes (IndexedDB) : une par semaine, une avant chaque recalcul ou restauration.
+  En plus, 10 copies internes (IndexedDB) : une par semaine, une avant chaque geste qui réécrit en masse.
 - **Audit du 2026-12-22 corrigé et mis en ligne** : journal rejoué en entier (plus-values, suppression, ordres antidatés
   refusés s'ils prennent les titres d'une vente), taux 2026, devises étrangères, en-tête mobile (loupe sous 1280 px),
   import PDF réservé au compte connecté, mode discret complété, avertissement si l'enregistrement local est refusé.
@@ -77,37 +88,24 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 
 ## Tâche en cours
 
-**Objectif** (2026-12-22) : sept améliorations choisies par l'utilisateur. Écartés par lui : plusieurs comptes, bilan fiscal
-annuel, découpage de Performance en onglets, ordres en devise.
-
-- Fini quand (A) : « Résultat net par ligne » se filtre par année (réalisé + dividendes de l'année) et s'affiche après impôt,
-  total compris ; une société soldée garde son nom (`resultatLignes.test.js`, `ResultatParLigne.test.jsx`).
-- Fini quand (B) : un relevé PDF n'écrit rien avant validation de son aperçu, où l'on décoche un ordre (`Operations.test.jsx`).
-- Fini quand (C) : les ordres figés d'une ligne cohérente se reconstruisent sans changer titres ni cash, avec aperçu et
-  « Annuler » ; une ligne incohérente est laissée telle quelle avec la raison (`reconstruction.test.js`).
-- Fini quand (D) : le rééquilibrage compte les frais, écarte les ordres où ils dépassent 1 %, n'annonce un impôt que sur un
-  compte-titres, et donne l'apport qui éviterait toute vente (`reequilibrage.test.js`).
-- Fini quand (E) : un investissement programmé donne sa prochaine date, compare prévu et réel d'après le journal, et rappelle
-  l'achat oublié dans « À faire » (`investissementProgramme.test.js`).
-- Fini quand (F) : Marché montre un fil de toutes les lignes détenues, filtrable par type, avec les annonces nouvelles depuis la
-  dernière visite (`filGlobal.test.jsx`).
-- Fini quand (G) : le service worker, sans l'appli ouverte, compare les seuils aux cours et notifie une seule fois, sans
-  montant personnel (`alertesFermees.test.js`).
-- À vérifier par l'utilisateur : (G) sur son téléphone, appli installée ; (B) avec un vrai relevé.
-- Impasses : aucune.
+Aucune.
 
 ## Prochaines étapes / idées en attente
 - À vérifier par l'utilisateur : « Rétablir depuis une sauvegarde » (Bourse → Performance) sur son compte. Les relevés recalculés
   postérieurs à sa sauvegarde gardent leur valeur de clôture : l'original n'existe plus.
-- En pause, branche locale `claude/ameliorations-decembre` : sept améliorations (contrat dans son CONTEXTE.md), la première faite.
+- À vérifier par l'utilisateur : une alerte de cours appli fermée (Chrome ou Edge, Patrium installé, notifications autorisées) ;
+  l'aperçu d'import avec un vrai relevé ; « Anciens ordres à recalculer » sur son compte.
+- À vérifier par l'utilisateur : s'il a vendu une action cotée hors euro, comparer sa courbe à une sauvegarde d'avant le 22/12. Un jour
+  recalculé ou rattrapé ce jour-là a pu compter cette ligne comme si elle était en euros (corrigé depuis).
+- Non vérifié : une valeur simple (nombre, texte) reçue du cloud à l'identique pourrait faire ignorer la modification suivante
+  (`skipNextPush`, `storage.js`).
 - À vérifier par l'utilisateur : les montants de ses vraies lignes dans « Résultat net par ligne », comparés à ceux de
   son courtier ; un import PDF une fois connecté ; l'appli sur son téléphone.
 - Vérifier le fil sur une vraie valeur en production (VusionGroup) : en local, `/api` ne répond pas.
-- Idées du fil, non demandées : filtre par type d'annonce, marque « guidance relevée/abaissée » sur la frise, fil
-  global de toutes les lignes, pastille « nouvelle annonce depuis ta dernière visite ».
+- Idée du fil, non demandée : marque « guidance relevée/abaissée » sur la frise.
 - Points ouverts : §11 de `HORIZON_SPEC.md`.
 - Reste de l'audit du 2026-12-22 : ménage des anciens worktrees et branches locales ; `main` local a un commit jamais
-  poussé (6fb5d85), à garder ou jeter ; page Performance très longue ; une ligne soldée n'a plus que son ticker.
+  poussé (6fb5d85), à garder ou jeter.
 - Mode discret : les paliers des badges et « Cap des … franchi » laissent deviner une fourchette de patrimoine (choix à faire).
 
 ## Pièges connus
@@ -116,7 +114,8 @@ annuel, découpage de Performance en onglets, ordres en devise.
 - Les fichiers de test à côté des endpoints sont exclus par `.vercelignore` (sinon déployés comme vraies fonctions publiques).
 - Un push n'a une fois déclenché aucun déploiement Vercel (2026-10-21) : vérifier que le déploiement est bien parti.
 - La suite de tests a besoin d'un délai Testing Library de 5 s.
-- **Ne pas lancer deux suites de tests en même temps** (relecteur et vérification de fin de tour, le 2026-12-22) : les
+- **Ne pas lancer deux suites de tests en même temps**, ni finir un tour pendant qu'une suite tourne en arrière-plan (la
+  vérification de fin de tour en lance une autre ; arrivé deux fois le 2026-12-22) : les
   écrans chargés en `lazy` dépassent leur délai (`App.test.jsx`, `PortefeuilleRepli.test.jsx`) sans qu'aucun code
   soit en cause. Relancés seuls, ils passent.
 - Le dossier `Desktop\Projet App\Patrimoine sauvegarde` est une sauvegarde, pas ce projet.

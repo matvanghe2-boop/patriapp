@@ -7,10 +7,13 @@ import {
 } from "../lib/finance";
 import { parseOperationPdf } from "../lib/api";
 import TexteMasque from "./TexteMasque";
+import ApercuImport from "./ApercuImport";
 import OperationForm from "./OperationForm";
 import OperationList from "./OperationList";
 import OrderSimulator from "./OrderSimulator";
 import ReparationJournal from "./ReparationJournal";
+import ReconstruireHistorique from "./ReconstruireHistorique";
+import { copieAvant } from "../lib/copieAvant";
 import { useToast } from "../lib/ToastContext";
 import { exporterOperationsCsv } from "../lib/exportOperations";
 import { annoncerVoyage } from "../lib/voyage";
@@ -109,11 +112,13 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
   };
 
   // ─── Comptabilisation d'un ordre (commune import PDF / saisie manuelle) ──
+  const dejaEnregistre = (order) => {
+    const cle = order.transactionId || generateOperationHash(order);
+    return (dernier.current?.operations || []).some((op) => (op.transactionId || generateOperationHash(op)) === cle);
+  };
+
   const commitOperation = (order) => {
-    const existantes = dernier.current?.operations || [];
-    const dedupeKey = order.transactionId || generateOperationHash(order);
-    const alreadyExists = existantes.some((op) => (op.transactionId || generateOperationHash(op)) === dedupeKey);
-    if (alreadyExists) {
+    if (dejaEnregistre(order)) {
       setFeedback({ type: "error", message: `Ordre déjà comptabilisé (${order.asset || order.type}, ${order.date}) — import ignoré.` });
       return false;
     }
@@ -179,6 +184,7 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
     return true;
   };
 
+  const [apercuImport, setApercuImport] = useState(null); // { lignes, aCompleter } : lu dans le PDF, pas encore enregistré
   const [reviewQueue, setReviewQueue] = useState([]); // ordres incomplets à finaliser manuellement, un par un
 
   // ─── Import PDF ────────────────────────────────────────────────────────────
@@ -187,18 +193,18 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
     if (files.length === 0) return;
     setImporting(true);
     setFeedback(null);
+    setApercuImport(null);
     const pendingReview = [];
+    const lus = [];
+    const dateDe = (o) => String(o.date);
     for (const file of files) {
       try {
-        // `rawExcerpt` (extrait du texte brut du PDF, renvoyé uniquement en
-        // cas d'échec d'extraction pour du debug ponctuel) n'est ici utilisé
-        // que pour une vérification booléenne locale — il n'est jamais
-        // affecté à un state React, donc jamais écrit en localStorage, et il
-        // sort de portée (garbage collecté) dès la fin de cette itération.
+        // `rawExcerpt` (extrait du texte brut, renvoyé en cas d'échec) n'est
+        // pas lu : le contenu du relevé ne va dans aucun state.
         // Le fichier PDF lui-même (`file`) n'est jamais chargé via
         // URL.createObjectURL — il est lu en mémoire le temps de l'encodage
         // base64 (voir lib/api.js) puis relâché sans laisser de référence.
-        const { orders = [], rawExcerpt } = await parseOperationPdf(file);
+        const { orders = [] } = await parseOperationPdf(file);
         if (orders.length === 0) {
           setFeedback({ type: "error", message: `${file.name} : aucun mouvement reconnu dans ce document.` });
           continue;
@@ -207,39 +213,49 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
         pendingReview.push(...orders.filter((order) => !order.complete));
         // Du plus ancien au plus récent. Un relevé liste souvent à l'envers : on
         // le retourne d'abord, pour garder l'ordre des mouvements d'un même jour.
-        const dateDe = (o) => String(o.date);
         if (complets.length > 1 && dateDe(complets[0]) > dateDe(complets.at(-1))) complets.reverse();
-        complets.sort((a, b) => dateDe(a).localeCompare(dateDe(b)));
-        // Second essai pour les refusés : une vente lue avant l'achat du même
-        // jour n'avait pas encore ses titres.
-        const recales = complets.filter((order) => !commitOperation(order));
-        const refuses = recales.filter((order) => !commitOperation(order)).length;
-        const committedCount = complets.length - refuses;
-        if (committedCount > 0) {
-          setFeedback({
-            type: refuses > 0 ? "error" : "success",
-            message:
-              `${file.name} : ${committedCount} mouvement(s) importé(s)` +
-              (refuses > 0 ? `, ${refuses} laissé(s) de côté (déjà enregistrés, ou vente sans titres à sa date).` : "."),
-          });
-        } else if (!rawExcerpt && orders.length === 0) {
-          setFeedback({ type: "error", message: `${file.name} : format non reconnu.` });
-        }
+        lus.push(...complets.map((order) => ({ order, fichier: file.name, connu: dejaEnregistre(order) })));
       } catch (err) {
         setFeedback({ type: "error", message: `${file.name} : ${err.message}` });
       }
     }
     setImporting(false);
-    if (pendingReview.length > 0) {
-      const [first, ...rest] = pendingReview;
-      setReviewQueue(rest);
-      setFormPreset({ asset: first.asset || "", type: first.type === "DIVIDENDE" ? "ACHAT" : (first.type || "ACHAT"), ...first });
-      setFormOpen(true);
-      setFeedback({
-        type: "error",
-        message: `${pendingReview.length} ligne(s) incomplète(s) à compléter manuellement (formulaire pré-rempli).`,
-      });
+    if (lus.length === 0) {
+      completerALaMain(pendingReview);
+      return;
     }
+    lus.sort((a, b) => dateDe(a.order).localeCompare(dateDe(b.order)));
+    setApercuImport({ lignes: lus.map((l, cle) => ({ ...l, cle })), aCompleter: pendingReview });
+  };
+
+  /** Enregistre les ordres retenus dans l'aperçu, puis ouvre les incomplets. */
+  const enregistrerImport = (retenus) => {
+    const { aCompleter } = apercuImport;
+    setApercuImport(null);
+    // Second essai pour les refusés : une vente lue avant l'achat du même jour
+    // n'avait pas encore ses titres.
+    const recales = retenus.filter((order) => !commitOperation(order));
+    const refuses = recales.filter((order) => !commitOperation(order)).length;
+    setFeedback({
+      type: refuses > 0 ? "error" : "success",
+      message:
+        `${retenus.length - refuses} mouvement(s) importé(s)` +
+        (refuses > 0 ? `, ${refuses} laissé(s) de côté (déjà enregistrés, ou vente sans titres à sa date).` : "."),
+    });
+    completerALaMain(aCompleter);
+  };
+
+  /** Ordres dont il manque une donnée : le formulaire, pré-rempli, un par un. */
+  const completerALaMain = (ordres) => {
+    if (ordres.length === 0) return;
+    const [first, ...rest] = ordres;
+    setReviewQueue(rest);
+    setFormPreset({ asset: first.asset || "", type: first.type === "DIVIDENDE" ? "ACHAT" : (first.type || "ACHAT"), ...first });
+    setFormOpen(true);
+    setFeedback({
+      type: "error",
+      message: `${ordres.length} ligne(s) incomplète(s) à compléter manuellement (formulaire pré-rempli).`,
+    });
   };
 
   // Après validation/annulation d'une révision manuelle, on enchaîne sur la
@@ -376,6 +392,7 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
     if (operations.length === 0) return;
     const previousOperations = operations;
     const lignesPerdues = positions.length - applyLedger(bourse, []).positions.length;
+    copieAvant("avant d'effacer le journal");
     ecrire((b) => applyLedger(b, []));
     showToast({
       message:
@@ -397,6 +414,7 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
           réparer : une carte permanente « tout va bien » n'apprend rien et
           finit par être ignorée le jour où elle a quelque chose à dire. */}
       <ReparationJournal bourse={bourse} setBourse={setBourse} appliquerJournal={applyLedger} />
+      <ReconstruireHistorique bourse={bourse} setBourse={setBourse} />
 
       {/* En-tête d'action & import */}
       <Card>
@@ -447,6 +465,15 @@ export default function Operations({ bourse, setBourse, presetOperation, onConsu
             onChange={(e) => { handleFiles(e.target.files); e.target.value = ""; }}
           />
         </div>
+
+        {apercuImport && (
+          <ApercuImport
+            lignes={apercuImport.lignes}
+            incomplets={apercuImport.aCompleter.length}
+            onValider={enregistrerImport}
+            onAnnuler={() => setApercuImport(null)}
+          />
+        )}
 
         {feedback && (
           <div

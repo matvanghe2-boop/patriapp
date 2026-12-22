@@ -27,6 +27,7 @@ import Watchlist from "./Watchlist";
 import FinancialCalendar from "./FinancialCalendar";
 import Marche from "./Marche";
 import Reequilibrage from "./Reequilibrage";
+import InvestissementProgramme from "./InvestissementProgramme";
 import PerformanceTab from "./BoursePerformance";
 import FiscaliteSortie from "./FiscaliteSortie";
 import Screener from "./Screener";
@@ -771,6 +772,14 @@ export default function Bourse() {
         setAlertes={setAlertesWatchlist}
         replie={replie("watchlist")}
         onBasculer={basculer("watchlist")}
+      />
+
+      <InvestissementProgramme
+        bourse={bourse}
+        setBourse={setBourse}
+        watchlist={watchlist}
+        replie={replie("investissementProgramme")}
+        onBasculer={basculer("investissementProgramme")}
       />
       </>
       )}

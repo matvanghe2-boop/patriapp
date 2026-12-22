@@ -34,8 +34,14 @@
 //      les emojis 3D des catégories arrivent dans `public/emoji/`.
 // v7 : fin du coffre à papiers, donc du partage Android ; l'activation purge
 //      l'ancien cache « patrium-partage » avec les autres.
-const VERSION = "patrium-v7";
+// v8 : alertes de cours vérifiées quand l'appli est fermée (« periodicsync »).
+const VERSION = "patrium-v8";
 const CACHE_COQUILLE = `${VERSION}-coquille`;
+
+// Copie des alertes de cours, déposée par l'appli (src/lib/alertesFermees.js) :
+// ce worker n'a pas accès au localStorage. Elle survit aux changements de version.
+const CACHE_ALERTES = "patrium-alertes";
+const ADRESSE_ALERTES = "/alertes-actives";
 
 // Le strict minimum pour afficher quelque chose hors ligne. Les fragments
 // (chunks) générés par Vite portent un nom haché à chaque build : les lister
@@ -78,7 +84,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((noms) =>
-        Promise.all(noms.filter((n) => !n.startsWith(VERSION)).map((n) => caches.delete(n)))
+        Promise.all(noms.filter((n) => !n.startsWith(VERSION) && n !== CACHE_ALERTES).map((n) => caches.delete(n)))
       )
       .then(() => self.clients.claim())
   );
@@ -142,6 +148,50 @@ self.addEventListener("fetch", (event) => {
       return enCache || (await reseau) || Response.error();
     })
   );
+});
+
+/**
+ * Alertes de cours, appli fermée.
+ *
+ * Le navigateur réveille ce worker de lui-même, une à deux fois par jour, et
+ * seulement si l'appli est installée (Chrome, Edge). Seuls les symboles
+ * partent : ni seuil, ni quantité, ni montant.
+ *
+ * `notifiee` évite de répéter la même alerte à chaque réveil ; elle se réarme
+ * quand le cours repasse de l'autre côté du seuil, comme dans l'appli.
+ */
+async function verifierAlertes() {
+  const cache = await caches.open(CACHE_ALERTES);
+  const depot = await cache.match(ADRESSE_ALERTES);
+  const alertes = depot ? await depot.json() : [];
+  if (alertes.length === 0) return;
+
+  const symboles = [...new Set(alertes.map((a) => a.ticker))];
+  const reponse = await fetch(`/api/market?action=quote&symbols=${encodeURIComponent(symboles.join(","))}`);
+  if (!reponse.ok) return;
+  const cours = new Map((await reponse.json()).filter((q) => q.ok && Number.isFinite(q.price)).map((q) => [q.symbol.toUpperCase(), q.price]));
+
+  for (const alerte of alertes) {
+    const prix = cours.get(alerte.ticker.toUpperCase());
+    if (prix === undefined) continue;
+    const monte = alerte.sens === "au_dessus";
+    const franchi = monte ? prix >= alerte.seuil : prix <= alerte.seuil;
+    if (franchi && !alerte.notifiee) {
+      const enClair = (n) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+      await self.registration.showNotification("Patrium — rappel", {
+        body: `${alerte.nom} ${monte ? "monte au-dessus de" : "descend sous"} ${enClair(alerte.seuil)} (cours : ${enClair(prix)})`,
+        // La même étiquette que l'appli ouverte : l'une remplace l'autre.
+        tag: `alerte-${alerte.id}-once`,
+        icon: "/icon-192.png",
+      });
+    }
+    alerte.notifiee = franchi;
+  }
+  await cache.put(ADRESSE_ALERTES, new Response(JSON.stringify(alertes)));
+}
+
+self.addEventListener("periodicsync", (event) => {
+  if (event.tag === "alertes-cours") event.waitUntil(verifierAlertes());
 });
 
 // Prêt à recevoir de vraies notifications push si un backend les envoie un

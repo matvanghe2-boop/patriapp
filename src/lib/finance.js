@@ -794,7 +794,7 @@ export const normalizeTicker = (s) => String(s ?? "").trim().toUpperCase();
  * titre (un achat puis une vente) se rejouaient à l'envers, et la vente était
  * rejetée faute de titres.
  */
-function chronologicalOperations(operations) {
+export function chronologicalOperations(operations) {
   return (operations || [])
     .map((op, index) => ({ op, index }))
     .filter(({ op }) => op && op.date)
@@ -1351,14 +1351,14 @@ export function retenirNoms(bourse, enPlus = {}) {
 }
 
 /** Tickers soldés dont on ignore encore le nom, à demander avec les cours. */
-export function tickersSansNom(bourse) {
+export function tickersSansNom(bourse, max = 20) {
   const detenus = new Set((bourse?.positions || []).map((p) => normalizeTicker(p.ticker)));
   const parNom = new Set((bourse?.positions || []).map((p) => normalizeTicker(p.name)));
   const absents = (bourse?.operations || [])
     .map((op) => normalizeTicker(op?.asset))
     // Certaines écritures désignent le titre par son nom : ce n'est pas un symbole.
     .filter((t) => /^[A-Z0-9][A-Z0-9.^=-]{0,14}$/.test(t) && !detenus.has(t) && !parNom.has(t) && !bourse?.noms?.[t]);
-  return [...new Set(absents)].slice(0, 20);
+  return [...new Set(absents)].slice(0, Math.max(0, max));
 }
 
 /**

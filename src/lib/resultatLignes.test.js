@@ -160,6 +160,15 @@ describe("par année, après impôt, et nom des lignes soldées", () => {
     expect(resultatsDeLAnnee(OPS, POS, NOMS, "2025").map((l) => [l.key, l.netResult])).toEqual([["AI.PA", 150]]);
   });
 
+  it("rapporte l'année à l'argent engagé sur la ligne, pas aux seuls titres vendus", () => {
+    // 100 titres à 100 €, un vendu à son prix, 200 € de dividendes : 2 %, pas 200 %.
+    const ops = [achat("AI.PA", 100, 100), vente("AI.PA", 1, 100, 100), op("DIVIDENDE", "AI.PA", { amount: 200, montantNet: 200 })];
+    const pos = [{ ticker: "AI.PA", name: "Air Liquide", quantity: 99, pru: 100, current_price: 100 }];
+    const lignes = resultatsDeLAnnee(ops, pos, {}, "2026");
+    expect(lignes[0].rendementPct).toBeCloseTo(2, 6);
+    expect(totalResultats(lignes).rendementPct).toBeCloseTo(2, 6);
+  });
+
   it("donne son nom à une ligne soldée", () => {
     expect(resultatsParLigne(OPS, POS, NOMS).find((l) => l.key === "ORA.PA").nom).toBe("Orange");
   });
@@ -186,5 +195,8 @@ describe("par année, après impôt, et nom des lignes soldées", () => {
     expect(apres.noms).toEqual({ "ORA.PA": "Orange" });
     expect(tickersSansNom(apres)).toEqual([]);
     expect(tickersSansNom({ ...apres, noms: undefined })).toEqual(["ORA.PA"]);
+    // Plus de place dans la demande de cours : les noms attendront.
+    expect(tickersSansNom({ ...apres, noms: undefined }, 0)).toEqual([]);
+    expect(tickersSansNom({ ...apres, noms: undefined }, -3)).toEqual([]);
   });
 });

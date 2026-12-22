@@ -15,12 +15,19 @@ function isDue(r) {
   return r.date && r.date <= todayStr() && !r.done;
 }
 
+/** Ce que deviennent les alertes de cours une fois l'appli fermée (voir alertesFermees.js). */
+const APPLI_FERMEE = {
+  actif: "Alertes de cours : vérifiées aussi quand l'appli est fermée, une à deux fois par jour. C'est le navigateur qui choisit quand.",
+  installer: "Alertes de cours : pour être prévenu appli fermée, installe Patrium depuis le menu de Chrome ou d'Edge.",
+  indisponible: "Alertes de cours : vérifiées seulement quand l'appli est ouverte. Chrome et Edge le font aussi appli fermée, une fois Patrium installé.",
+};
+
 /**
  * Les alertes de seuil de la watchlist arrivent déjà évaluées (voir
  * lib/alertes.js) et s'affichent aux côtés des rappels manuels. Elles ne sont
  * pas supprimables ici : on supprime l'alerte, pas sa notification.
  */
-export default function Notifications({ reminders = [], setReminders, alertes = [], onAcquitterAlerte, onAcquitterBilan, onAcquitterEssai, onAcquitterAgenda }) {
+export default function Notifications({ reminders = [], setReminders, alertes = [], onAcquitterAlerte, onAcquitterBilan, onAcquitterEssai, onAcquitterAgenda, appliFermee = null }) {
   const [open, setOpen] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [draft, setDraft] = useState({ label: "", type: "monthly", day: 5, date: "" });
@@ -154,6 +161,11 @@ export default function Notifications({ reminders = [], setReminders, alertes = 
                 ? "Notifications bloquées — autorise-les dans les réglages du navigateur"
                 : "Activer les notifications sur cet appareil"}
             </button>
+          )}
+
+          {/* Sans autorisation, rien ne part : ne pas annoncer que ça marche. */}
+          {appliFermee && permission !== "unsupported" && (appliFermee !== "actif" || permission === "granted") && (
+            <p className="mb-3 text-micro text-slate-400">{APPLI_FERMEE[appliFermee]}</p>
           )}
 
           {showAdd && (

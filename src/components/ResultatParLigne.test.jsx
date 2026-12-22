@@ -49,72 +49,72 @@ const performance = (bourse = BOURSE) =>
 
 /** Espaces insécables et signe moins ramenés à des caractères simples. */
 const texte = (el) => el.textContent.replace(/[\u00a0\u202f]/g, " ").replace(/\u2212/g, "-");
-const tableau = () => screen.getByRole("table", { name: /Résultat net par ligne/i });
-const rangee = (ticker) => within(tableau()).getByRole("row", { name: new RegExp(ticker.replace(".", "\\.")) });
+const carte = () => screen.getByText("Résultat net par ligne").closest(".rounded-2xl");
+const rangee = (nom) => within(carte()).getByRole("button", { name: new RegExp(nom) });
+const total = () => texte(screen.getByTestId("total-resultat"));
+const voirVendues = () => fireEvent.click(rangee("Actions vendues"));
+/** Le détail se déplie sous la rangée. */
+const detail = (nom) => {
+  fireEvent.click(rangee(nom));
+  return texte(rangee(nom).closest("li"));
+};
 
 describe("Performance — résultat net par ligne", () => {
-  it("donne réalisé, latent, dividendes et net en euros, même sans historique", () => {
+  it("donne une rangée par action, et le détail en euros au clic, même sans historique", () => {
     performance();
-    const cellules = within(rangee("AI.PA")).getAllByRole("cell").map(texte);
-    expect(cellules.some((c) => /^\+76,00 €/.test(c))).toBe(true);
-    expect(cellules.some((c) => /^\+87,00 €/.test(c))).toBe(true);
-    expect(cellules.some((c) => /^\+18,00 €/.test(c))).toBe(true);
-    expect(cellules.some((c) => /^\+181,00 €.*\+18,0 %/.test(c))).toBe(true);
+    expect(texte(rangee("Air Liquide"))).toMatch(/\+181 €\+18,0 %/);
+    const d = detail("Air Liquide");
+    expect(d).toMatch(/Ventes \+76,00 €/);
+    expect(d).toMatch(/Latent \+87,00 €/);
+    expect(d).toMatch(/Dividendes \+18,00 €/);
   });
 
-  it("garde les lignes soldées et les compte dans le total", () => {
+  it("range les actions vendues derrière un bouton, et les compte dans le total", () => {
     performance();
-    expect(texte(rangee("ORA.PA"))).toMatch(/-10,00 €/);
-    expect(texte(within(tableau()).getByRole("row", { name: /^Total/ }))).toMatch(/\+171,00 €/);
+    expect(total()).toMatch(/\+171 €/);
+    expect(within(carte()).queryByRole("button", { name: /ORA\.PA/ })).toBeNull();
+    expect(texte(rangee("Actions vendues"))).toMatch(/\(1\).*-10 €/);
+    voirVendues();
+    expect(texte(rangee("ORA.PA"))).toMatch(/-10 €/);
   });
 
-  it("range les lignes soldées à part, sous leur propre titre", () => {
-    performance();
-    const rangees = within(tableau()).getAllByRole("row").map(texte);
-    const titre = rangees.findIndex((r) => /^Plus en portefeuille$/.test(r));
-    expect(titre).toBeGreaterThan(rangees.findIndex((r) => /AI\.PA/.test(r)));
-    expect(rangees[titre + 1]).toMatch(/ORA\.PA/);
-  });
-
-  it("nomme les gains et les pertes d'une ligne qui a connu les deux", () => {
-    const perte = { id: "o6", date: "2026-06-02", type: "VENTE", asset: "AI.PA", quantity: 1, price: 90, fees: 0, montantNet: 90, plusValueRealisee: -10.5 };
-    performance({ ...BOURSE, operations: [perte, ...BOURSE.operations] });
-    expect(texte(rangee("AI.PA"))).toMatch(/\+65,50 €.*gains \+76,00 €.*pertes -10,50 €/);
-  });
-
-  it("montre gains et pertes sur petit écran même quand ils s'annulent", () => {
+  it("nomme les gains et les pertes d'une ligne qui a connu les deux, même s'ils s'annulent", () => {
     const vente = (id, plusValueRealisee) => ({ id, date: "2026-06-02", type: "VENTE", asset: "ORA.PA", quantity: 5, price: 10, fees: 0, montantNet: 50, plusValueRealisee });
     performance({ ...BOURSE, positions: [], operations: [vente("g", 60), vente("p", -60)] });
-    // Sous 1024 px, le détail vit sous le nom de la ligne, donc dans son en-tête.
-    expect(texte(within(rangee("ORA.PA")).getByRole("rowheader"))).toMatch(/Réalisé.*gains \+60,00 €.*pertes -60,00 €/);
+    voirVendues();
+    expect(detail("ORA.PA")).toMatch(/Ventes 0,00 € \(gains \+60,00 €, pertes -60,00 €\)/);
   });
 
   it("n'affiche pas la carte quand il n'y a ni ligne ni ordre", () => {
     performance({ ...BOURSE, positions: [], operations: [] });
-    expect(screen.queryByRole("table", { name: /Résultat net par ligne/i })).toBeNull();
+    expect(screen.queryByText("Résultat net par ligne")).toBeNull();
   });
 
   it("se lit année par année, puis après impôt, total compris", () => {
     performance({ ...BOURSE, noms: { "ORA.PA": "Orange" }, peaOuverture: "2015-01-01" });
-    expect(texte(rangee("ORA.PA"))).toMatch(/Orange/);
+    voirVendues();
+    expect(rangee("Orange")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Après impôt" }));
     // PEA de plus de cinq ans : 18,6 % de 171 € = 31,81 €.
-    expect(texte(within(tableau()).getByRole("row", { name: /^Total/ }))).toMatch(/\+139,19 €/);
+    expect(total()).toMatch(/\+139 €/);
     fireEvent.click(screen.getByRole("button", { name: "Après impôt" }));
 
     fireEvent.click(screen.getByRole("button", { name: "2026" }));
     expect(screen.getByRole("button", { name: "2026" })).toHaveAttribute("aria-pressed", "true");
     // Le latent (87 €) n'appartient pas à l'année : 76 + 18 − 10.
-    expect(texte(within(tableau()).getByRole("row", { name: /^Total/ }))).toMatch(/\+84,00 €/);
-    expect(within(tableau()).queryByRole("columnheader", { name: "Latent" })).toBeNull();
+    expect(total()).toMatch(/\+84 €/);
+    expect(detail("Air Liquide")).not.toMatch(/Latent/);
   });
 
   it("masque chaque montant en mode discret", () => {
     performance();
+    voirVendues();
+    fireEvent.click(rangee("Air Liquide"));
+    fireEvent.click(screen.getByRole("button", { name: "Après impôt" }));
     // Tout ce qui reste une fois les montants floutés retirés ne doit plus contenir d'euros.
-    const copie = tableau().cloneNode(true);
-    expect(copie.querySelectorAll(".ghost-blur").length).toBeGreaterThan(8);
+    const copie = carte().cloneNode(true);
+    expect(copie.querySelectorAll(".ghost-blur").length).toBeGreaterThan(6);
     copie.querySelectorAll(".ghost-blur").forEach((m) => m.remove());
     expect(copie.textContent).not.toMatch(/€/);
   });

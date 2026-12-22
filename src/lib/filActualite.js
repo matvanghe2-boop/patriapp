@@ -153,3 +153,16 @@ export function filDe(memoire, publications = [], ticker) {
 
   return [...annonces, ...orphelins].sort(plusRecentDabord);
 }
+
+/** Fil de toutes les lignes détenues, du plus récent au plus ancien. Une fiche sans annonce n'y apparaît pas. */
+export function filDesLignes(memoire, lignes = []) {
+  const vus = new Set();
+  return lignes
+    .flatMap(({ ticker, name }) => {
+      const t = enCapitales(ticker);
+      if (vus.has(t) || !Array.isArray(memoire?.[t])) return [];
+      vus.add(t);
+      return memoire[t].map((e) => ({ ...e, societe: name || e.name || t, cle: cleEvenement(e) }));
+    })
+    .sort(plusRecentDabord);
+}

@@ -79,6 +79,9 @@ export const STORAGE_KEYS = [
   // Fil d'actualité de chaque valeur : annonces passées gardées d'une visite
   // à l'autre, au-delà de la fenêtre des sources (voir filActualite.js).
   "filActualite",
+  // Annonces déjà vues dans le fil de toutes les lignes : la liste nomme les
+  // titres détenus, elle doit donc partir avec « Effacer définitivement ».
+  "filGlobalVus",
   // Résumés de communiqués (voir publications.js) : un résumé coûte du quota
   // de modèle et porte l'historique des guidances, il ne se refait pas.
   "publicationsResumees",

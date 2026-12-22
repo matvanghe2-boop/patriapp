@@ -1,10 +1,10 @@
 import { useState, useMemo } from "react";
-import { Scale, RotateCcw, Wallet, AlertTriangle, Info, ArrowUp, ArrowDown } from "lucide-react";
+import { Scale, RotateCcw, Wallet, Info, ArrowUp, ArrowDown } from "lucide-react";
 import { CarteRepliable, EmptyState, ProgressBar, CARD_THEMES } from "./ui";
 import { eur, pctPlain, lireNombre, nombre } from "../lib/finance";
 import { fiscaliteEnveloppe } from "../../shared/horizon";
 import {
-  construirePlan, ciblesEquiponderees, ciblesActuelles,
+  construirePlan, ciblesEquiponderees, ciblesActuelles, fraisHabituels, FRAIS_MAX_PCT,
 } from "../../shared/reequilibrage";
 
 /**
@@ -25,6 +25,10 @@ export default function Reequilibrage({ bourse, setBourse, replie, onBasculer })
   const [apport, setApport] = useState("");
   const [sansVente, setSansVente] = useState(false);
   const [tolerance, setTolerance] = useState(1);
+  // `null` : pas de saisie, on garde les frais habituels du journal.
+  const [fraisSaisis, setFraisSaisis] = useState(null);
+  const habituels = useMemo(() => fraisHabituels(bourse?.operations), [bourse?.operations]);
+  const fraisParOrdre = fraisSaisis == null ? habituels : Math.max(0, lireNombre(fraisSaisis) ?? 0);
 
   const ciblesPct = useMemo(
     () => Object.fromEntries(positions.filter((p) => Number.isFinite(p.poidsCible)).map((p) => [p.id, p.poidsCible])),
@@ -49,21 +53,25 @@ export default function Reequilibrage({ bourse, setBourse, replie, onBasculer })
         apport: lireNombre(apport) ?? 0,
         sansVente,
         seuilTolerancePct: tolerance,
+        fraisParOrdre,
       }),
-    [positions, ciblesPct, apport, sansVente, tolerance]
+    [positions, ciblesPct, apport, sansVente, tolerance, fraisParOrdre]
   );
 
-  // Impôt estimé sur la part de plus-value réellement cédée. Le moteur fiscal
-  // est celui déjà utilisé par la carte « plus-value nette après impôt ».
+  // Vendre puis racheter DANS un PEA, une assurance-vie ou un PER n'est pas
+  // imposé : seul un retrait l'est. Il n'y a d'impôt que sur un compte-titres.
+  const enveloppe = bourse?.envelope || "PEA";
+  const imposable = enveloppe === "CTO";
   const fisc = useMemo(() => {
-    if (plan.plusValueCedeeTotale <= 0) return null;
+    if (!imposable || plan.plusValueCedeeTotale <= 0) return null;
     return fiscaliteEnveloppe({
-      enveloppe: bourse?.envelope || "PEA",
+      enveloppe: "CTO",
       montant: plan.totalVentes,
       plusValue: plan.plusValueCedeeTotale,
       dureeDetentionAnnees: 0,
     });
-  }, [plan, bourse]);
+  }, [plan, imposable]);
+  const cout = plan.fraisEstimes + (fisc?.totalPrelevements ?? 0);
 
   const cibleDefinie = Object.keys(ciblesPct).length > 0;
 
@@ -163,6 +171,21 @@ export default function Reequilibrage({ bourse, setBourse, replie, onBasculer })
             className="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-sm font-data tabular-nums focus:outline-none focus:border-violet-400/60"
           />
         </div>
+        <div>
+          <label htmlFor="reeq-frais" className="text-micro text-slate-500 block mb-1">
+            Frais par ordre (€)
+          </label>
+          <input
+            id="reeq-frais"
+            type="number"
+            step="0.5"
+            min="0"
+            value={fraisSaisis ?? habituels}
+            onChange={(e) => setFraisSaisis(e.target.value)}
+            title="Par défaut : tes frais habituels, d'après ton journal"
+            className="w-24 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-sm font-data tabular-nums focus:outline-none focus:border-violet-400/60"
+          />
+        </div>
         <label className="flex items-center gap-2 text-xs text-slate-400 cursor-pointer pb-1">
           <input
             type="checkbox"
@@ -170,7 +193,6 @@ export default function Reequilibrage({ bourse, setBourse, replie, onBasculer })
             onChange={(e) => setSansVente(e.target.checked)}
             className="accent-violet-400"
           />
-          {/* Un rééquilibrage par apport ne déclenche aucun impôt. */}
           N'acheter que ce qui manque (aucune vente)
         </label>
       </div>
@@ -210,13 +232,33 @@ export default function Reequilibrage({ bourse, setBourse, replie, onBasculer })
         </p>
       )}
 
-      {fisc && (
-        <p className="flex items-start gap-1.5 text-micro text-amber-200 mt-2">
-          <AlertTriangle size={11} className="shrink-0 mt-0.5" aria-hidden="true" />
-          Les ventes exposeraient environ <span className="ghost-blur">{eur(plan.plusValueCedeeTotale)}</span> de plus-value, soit{" "}
-          <strong className="ghost-blur">{eur(fisc.totalPrelevements)}</strong> de prélèvements estimés. Un rééquilibrage par
-          apport, sans vente, n'en déclencherait aucun.
-        </p>
+      {(plan.aExecuter.length > 0 || plan.ecartesPourFrais > 0) && (
+        <div className="mt-3 flex flex-col gap-1 text-xs text-slate-400" aria-label="Coût du plan" role="group">
+          {plan.aExecuter.length > 0 && (
+            <p>
+              Coût du plan : <strong className="font-data tabular-nums text-slate-100 ghost-blur">{eur(cout, 2)}</strong>, dont{" "}
+              <span className="font-data tabular-nums ghost-blur">{eur(plan.fraisEstimes, 2)}</span> de frais
+              {fisc ? (
+                <>
+                  {" "}et <span className="font-data tabular-nums ghost-blur">{eur(fisc.totalPrelevements, 2)}</span> d&apos;impôt, à payer l&apos;an prochain.
+                </>
+              ) : (
+                <>. {plan.totalVentes > 0 && (imposable ? "Aucun impôt : pas de plus-value nette." : "Aucun impôt tant que l'argent reste dans l'enveloppe.")}</>
+              )}
+            </p>
+          )}
+          {plan.ecartesPourFrais > 0 && (
+            <p>
+              {plan.ecartesPourFrais} ordre{plan.ecartesPourFrais > 1 ? "s" : ""} mis de côté : les frais dépasseraient {FRAIS_MAX_PCT} % du montant.
+            </p>
+          )}
+          {plan.totalVentes > 0 && plan.apportSansVente != null && (
+            <p>
+              Pour ne rien vendre, il faudrait apporter{" "}
+              <span className="font-data tabular-nums text-slate-200 ghost-blur">{eur(Math.ceil(plan.apportSansVente))}</span>.
+            </p>
+          )}
+        </div>
       )}
 
       {/* ─── Cibles et ordres ───────────────────────────────────────────── */}
@@ -290,7 +332,7 @@ export default function Reequilibrage({ bourse, setBourse, replie, onBasculer })
                   <span className="shrink-0 w-[11rem] text-right">
                     {o.sens === "aucun" ? (
                       <span className="text-micro text-slate-500">
-                        {o.negligeable ? "dans la tolérance" : "rien à faire"}
+                        {o.negligeable ? "dans la tolérance" : o.tropCher ? "trop petit pour les frais" : "rien à faire"}
                       </span>
                     ) : (
                       <span
@@ -319,7 +361,7 @@ export default function Reequilibrage({ bourse, setBourse, replie, onBasculer })
 
         {plan.aExecuter.length === 0 && (
           <p className="text-sm text-emerald-400/90 mt-3">
-            Aucun ordre à passer : toutes les lignes sont dans la tolérance de {pctPlain(tolerance, 1)}.
+            Aucun ordre à passer{plan.ecartesPourFrais === 0 && <> : toutes les lignes sont dans la tolérance de {pctPlain(tolerance, 1)}</>}.
           </p>
         )}
       </div>

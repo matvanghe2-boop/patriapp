@@ -166,6 +166,7 @@ export function reconstituer({ bourse, dates = [], clotures = {}, indices = {}, 
   const capitalSerie = computeInvestedCapital(bourse);
 
   const debutFiable = premierJourFiable(bourse.operations, dates[0]);
+  const detenues = new Set((bourse.positions || []).map((p) => normalizeTicker(p.ticker)));
 
   const releves = [];
 
@@ -194,7 +195,7 @@ export function reconstituer({ bourse, dates = [], clotures = {}, indices = {}, 
     let complet = true;
     let valeur = 0;
     for (const p of positions) {
-      if (!p?.quantity) continue;
+      if (!p?.quantity || !detenues.has(normalizeTicker(p.ticker))) continue;
       const cours = clotures[p.ticker]?.[date];
       if (cours == null) {
         complet = false;
@@ -211,12 +212,12 @@ export function reconstituer({ bourse, dates = [], clotures = {}, indices = {}, 
       valeur += valeurPosition({ ...p, current_price: cours });
     }
     // Lignes détenues ce jour-là et SOLDÉES depuis : elles n'ont plus de
-    // position, donc le rejeu ci-dessus ne les rend pas. Les oublier retirait
-    // leur valeur du passé. Sans leur cours, ou sans leur taux de change, le
-    // jour est laissé tel quel.
-    const connues = new Set([...(bourse.positions || []), ...positions].map((p) => normalizeTicker(p.ticker)));
+    // position, donc plus de devise ni de taux. Les oublier retirait leur
+    // valeur du passé ; les compter sans regarder la devise prenait des dollars
+    // pour des euros. Sans leur cours, ou sans leur taux de change, le jour est
+    // laissé tel quel.
     for (const [ticker, lot] of rejouerJournal(jusquIci, socle.lots, bourse.positions).lots) {
-      if (connues.has(ticker) || !(lot.quantity > TITRES_EPSILON)) continue;
+      if (detenues.has(ticker) || !(lot.quantity > TITRES_EPSILON)) continue;
       const cours = clotures[ticker]?.[date];
       if (cours == null || (devises[ticker] ?? "EUR") !== "EUR") {
         complet = false;
@@ -354,9 +355,10 @@ export function debutRecalculable(bourse) {
  */
 export function memePortefeuille(historique = [], sauvegarde = []) {
   const actuel = new Map((historique || []).map((p) => [p?.date, Number(p?.valeur)]));
-  const communs = (sauvegarde || []).filter((p) => p?.valeur > 0 && actuel.get(p.date) > 0);
+  // Un jour à zéro dans la sauvegarde compte comme différent, pas comme absent.
+  const communs = (sauvegarde || []).filter((p) => actuel.get(p?.date) > 0);
   const proches = communs.filter((p) => {
-    const rapport = actuel.get(p.date) / p.valeur;
+    const rapport = p.valeur > 0 ? actuel.get(p.date) / p.valeur : 0;
     return rapport > 0.5 && rapport < 2;
   });
   return proches.length * 2 >= communs.length;

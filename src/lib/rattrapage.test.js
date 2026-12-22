@@ -312,6 +312,22 @@ describe("recalcul d'un portefeuille qui a vendu des lignes", () => {
     expect(recalculerReleves({ bourse, historique, clotures: faux })).toHaveLength(1);
   });
 
+  it("ne compte pas en euros une ligne étrangère achetée puis vendue après le socle", () => {
+    // Un titre à 400 $, soit 360 € : le relevé juste est 1 000 €, pas 1 040.
+    const etrangere = {
+      positions: [], cash_pocket: 1000,
+      operations: [
+        { id: "v", type: "VENTE", date: "2026-03-10", asset: "MSFT", quantity: 1, price: 360, fees: 0, montantNet: 360 },
+        { id: "m", type: "ACHAT", date: "2026-02-02", asset: "MSFT", quantity: 1, price: 360, fees: 0, montantNet: 360 },
+      ],
+      ledgerBaseline: { at: "2026-01-01", operationIds: [], cashOpening: 1000, lots: {} },
+    };
+    const cours = { MSFT: { "2026-03-02": 400 } };
+    expect(recalculerReleves({ bourse: etrangere, historique: [historique[0]], clotures: cours, devises: { MSFT: "USD" } })).toEqual([]);
+    // La même en euros, elle, est bien comptée : 640 de cash + 400.
+    expect(recalculerReleves({ bourse: etrangere, historique: [historique[0]], clotures: cours, devises: { MSFT: "EUR" } })[0].apres).toBe(1040);
+  });
+
   it("demande aussi les cours des lignes soldées pendant la période", () => {
     expect(tickersDeLaPeriode(bourse, "2026-03-02")).toEqual(["AAA", "BBB"]);
     expect(tickersDeLaPeriode(bourse, "2026-03-20")).toEqual(["AAA"]);
@@ -351,6 +367,7 @@ describe("recalcul d'un portefeuille qui a vendu des lignes", () => {
   it("reconnaît une sauvegarde qui n'est pas du même portefeuille", () => {
     const essai = historique.map((h) => ({ ...h, valeur: 60 }));
     expect(memePortefeuille(historique, essai)).toBe(false);
+    expect(memePortefeuille(historique, historique.map((h) => ({ ...h, valeur: 0 })))).toBe(false);
     // Un trou dans la courbe actuelle ne rend pas la bonne sauvegarde suspecte.
     const jours = ["02", "03", "04", "05", "06"].map((j) => ({ date: `2026-03-${j}`, valeur: 1000 }));
     expect(memePortefeuille([{ ...jours[0], valeur: 60 }, ...jours.slice(1)], jours)).toBe(true);

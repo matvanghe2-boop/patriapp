@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Wrench, AlertTriangle, Check } from "lucide-react";
 import { Card, CardLabel, GhostButton, CARD_THEMES } from "./ui";
 import { eur, formatDateShort, versementsSuspects, convertirEnAjustements } from "../lib/finance";
+import { copieAvant } from "../lib/copieAvant";
 import { useToast } from "../lib/ToastContext";
 
 /**
@@ -64,6 +65,7 @@ export default function ReparationJournal({ bourse, setBourse, appliquerJournal 
     if (ids.length === 0) return;
     const precedent = bourse;
     const suivantes = convertirEnAjustements(operations, ids);
+    copieAvant("avant de réparer le journal");
     setBourse(appliquerJournal(bourse, suivantes));
     showToast({
       message: `${ids.length} écriture(s) convertie(s) en ajustement de solde.`,
@@ -77,6 +79,7 @@ export default function ReparationJournal({ bourse, setBourse, appliquerJournal 
     if (ids.size === 0) return;
     const precedent = bourse;
     const suivantes = operations.filter((op) => !ids.has(op.id));
+    copieAvant("avant de réparer le journal");
     setBourse(appliquerJournal(bourse, suivantes));
     showToast({
       message: `${ids.size} écriture(s) supprimée(s) du journal.`,

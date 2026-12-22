@@ -225,7 +225,7 @@ export default function App() {
   // Alertes de seuil de la watchlist : évaluées quel que soit l'onglet ouvert,
   // comme le relevé quotidien — une alerte visible seulement depuis l'onglet
   // Watchlist n'aurait aucun intérêt.
-  const { rappels: alertesDues, acquitterAlerte } = useAlertesWatchlist({
+  const { rappels: alertesDues, acquitterAlerte, appliFermee } = useAlertesWatchlist({
     alertesWatchlist: patrimoine.alertesWatchlist,
     setAlertesWatchlist: patrimoine.setAlertesWatchlist,
   });
@@ -901,6 +901,7 @@ export default function App() {
             setReminders={patrimoine.setReminders}
             alertes={[...bilanDu, ...alertesDues, ...rappelsCalendrier, ...rappelsEssaisDus, ...rappelsAgendaDus]}
             onAcquitterAlerte={acquitterAlerte}
+            appliFermee={appliFermee}
             onAcquitterEssai={acquitterEssai}
             onAcquitterAgenda={acquitterAgenda}
             onAcquitterBilan={acquitterBilan}
