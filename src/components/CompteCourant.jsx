@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ordre } from "../lib/ordre";
 import { useSousOnglet } from "../lib/useHashRoute";
 import Avances from "./Avances";
 import {
@@ -25,6 +26,7 @@ import {
   appliquerImport, retirerReleve, categorie, operationsInhabituelles,
 } from "../lib/compteCourant";
 import ClasserOperations from "./ClasserOperations";
+import { useParTranches } from "./ParTranches";
 
 /**
  * Onglet Compte courant.
@@ -53,6 +55,8 @@ export default function CompteCourant({
   setCompteReleves,
   compteRegles = [],
   setCompteRegles,
+  // Les mêmes opérations, déjà classées par PatrimoineContext.
+  compteEnrichies = null,
   compteProvisoires = [],
   setCompteProvisoires,
   livrets = [],
@@ -80,13 +84,15 @@ export default function CompteCourant({
   // Le titulaire du relevé le plus récent sert à reconnaître les virements
   // entre ses propres comptes.
   const titulaire = useMemo(
-    () => [...compteReleves].sort((a, b) => String(a.fin).localeCompare(String(b.fin))).pop()?.titulaire || null,
+    () => [...compteReleves].sort((a, b) => ordre(String(a.fin), String(b.fin))).pop()?.titulaire || null,
     [compteReleves]
   );
   const enrichies = useMemo(
-    () => enrichir(compteOperations, { regles: compteRegles, titulaire }),
-    [compteOperations, compteRegles, titulaire]
+    () => compteEnrichies || enrichir(compteOperations, { regles: compteRegles, titulaire }),
+    [compteEnrichies, compteOperations, compteRegles, titulaire]
   );
+  // L'écran des opérations est long : le bas arrive juste après le haut.
+  const tranches = useParTranches(4, 1);
   const soldes = useMemo(() => soldesApres(compteOperations, compteReleves), [compteOperations, compteReleves]);
   const serie = useMemo(() => serieSolde(compteOperations, compteReleves), [compteOperations, compteReleves]);
   // Solde ESTIMÉ : le dernier relevé, corrigé des mouvements saisis depuis.
@@ -505,6 +511,7 @@ export default function CompteCourant({
                 </p>
               )}
 
+              {tranches >= 2 && (
               <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
                 <Card className="lg:col-span-3">
                   <CardLabel icon={CreditCard}>Opérations</CardLabel>
@@ -529,14 +536,15 @@ export default function CompteCourant({
                   <CourbeSolde serie={serie} periode={periode} />
                 </div>
               </div>
+              )}
 
-              <EntreesSorties mois={fluxPeriode} />
+              {tranches >= 3 && <EntreesSorties mois={fluxPeriode} />}
               </>
               )}
             </>
           )}
 
-          {sousOnglet === "operations" && (
+          {sousOnglet === "operations" && tranches >= 4 && (
             <ReconstitutionCourbe
               serie={serie}
               bourse={bourse}
@@ -548,11 +556,11 @@ export default function CompteCourant({
             />
           )}
 
-          {sousOnglet === "operations" && (
+          {sousOnglet === "operations" && tranches >= 4 && (
           <SectionRepliable titre="Relevés importés" icon={FileText} resume={`${compteReleves.length}`}>
             <ul className="divide-y divide-slate-800">
               {[...compteReleves]
-                .sort((a, b) => String(b.debut).localeCompare(String(a.debut)))
+                .sort((a, b) => ordre(String(b.debut), String(a.debut)))
                 .map((r) => (
                   <li key={r.id} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
                     {r.controleOk ? (

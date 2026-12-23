@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import { Search, X } from "lucide-react";
-import { sansAccent, DetailEntree } from "./PaletteCommandes";
+import { sansAccent, DetailEntree, lireIndex } from "./PaletteCommandes";
 
 // ─── Recherche globale ─────────────────────────────────────────────────────
 // Cherche dans l'index de toutes les sections de l'app (le même que la
@@ -22,7 +22,7 @@ export default function GlobalSearch({ index = [], onNavigate }) {
   const results = useMemo(() => {
     const q = sansAccent(query.trim());
     if (!q) return [];
-    return index.filter((it) => it.cle.includes(q)).slice(0, 12);
+    return lireIndex(index).filter((it) => it.cle.includes(q)).slice(0, 12);
   }, [query, index]);
 
   const go = (item) => {

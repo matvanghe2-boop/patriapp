@@ -1,14 +1,5 @@
-import { useMemo } from "react";
-import {
-  ResponsiveContainer,
-  ComposedChart,
-  Area,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ReferenceLine,
-} from "recharts";
+import { Suspense, useMemo } from "react";
+import { GrapheTrajectoire } from "./graphes";
 import { compact, eur, formatDateShort } from "../lib/finance";
 
 /**
@@ -94,72 +85,9 @@ export default function TrajectoireObjectif({ serie = [], cible = 0, hauteur = 9
 
   return (
     <div style={{ height: hauteur }} className="mt-2.5 -mx-1">
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={donnees} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
-          <defs>
-            <linearGradient id="zoneAvance" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#34d399" stopOpacity={0.28} />
-              <stop offset="100%" stopColor="#34d399" stopOpacity={0.02} />
-            </linearGradient>
-            <linearGradient id="zoneRetard" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#fb7185" stopOpacity={0.28} />
-              <stop offset="100%" stopColor="#fb7185" stopOpacity={0.02} />
-            </linearGradient>
-          </defs>
-
-          <XAxis dataKey="date" hide />
-          <YAxis hide domain={["dataMin", (max) => Math.max(max, cible) * 1.04]} />
-
-          {/* La cible elle-même, horizontale : le but ne bouge pas. */}
-          <ReferenceLine
-            y={cible}
-            stroke="#fbbf24"
-            strokeDasharray="2 4"
-            strokeWidth={1}
-            ifOverflow="extendDomain"
-          />
-
-          <Area
-            type="monotone"
-            dataKey="avance"
-            stroke="none"
-            fill="url(#zoneAvance)"
-            connectNulls={false}
-            isAnimationActive={false}
-          />
-          <Area
-            type="monotone"
-            dataKey="retard"
-            stroke="none"
-            fill="url(#zoneRetard)"
-            connectNulls={false}
-            isAnimationActive={false}
-          />
-
-          {/* Ligne cible « fantôme » : discrète, en pointillés, elle sert de
-              repère sans prétendre être une donnée observée. */}
-          <Line
-            type="monotone"
-            dataKey="attendu"
-            stroke="#64748b"
-            strokeWidth={1.2}
-            strokeDasharray="3 3"
-            dot={false}
-            isAnimationActive={false}
-          />
-          <Line
-            type="monotone"
-            dataKey="reel"
-            stroke="#e2e8f0"
-            strokeWidth={1.8}
-            dot={false}
-            connectNulls={false}
-            isAnimationActive={false}
-          />
-
-          <Tooltip content={<InfobulleTrajectoire />} cursor={{ stroke: "#475569", strokeDasharray: "3 3" }} />
-        </ComposedChart>
-      </ResponsiveContainer>
+      <Suspense fallback={null}>
+        <GrapheTrajectoire donnees={donnees} cible={cible} infobulle={<InfobulleTrajectoire />} />
+      </Suspense>
       <p className="text-micro text-slate-500 mt-1 px-1">
         Ligne pointillée : où il faudrait être. Zone colorée : <span className="ghost-blur">{compact(cible)}</span> visé à l&apos;échéance.
       </p>

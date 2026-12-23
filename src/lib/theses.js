@@ -1,4 +1,5 @@
 import { todayIso, lireNombre } from "./finance";
+import { ordre } from "./ordre";
 import { notePiotroski } from "./piotroski";
 
 /**
@@ -70,7 +71,7 @@ export function filThese(note) {
   if (note.postmortem?.date) {
     fil.push({ id: `${note.id}-cloture`, type: "cloture", date: note.postmortem.date, decision: note.postmortem.decision });
   }
-  return fil.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  return fil.sort((a, b) => ordre(String(a.date), String(b.date)));
 }
 
 /** Tous les événements de toutes les thèses, pour la frise de l'onglet. */
@@ -129,7 +130,7 @@ export function progressionObjectif({ pru, cours, objectif }) {
  * trop courte pour parler d'un mois.
  */
 export function variationRecente(serie = [], { aujourdhui = todayIso(), jours = 30, minJours = 20 } = {}) {
-  const points = (serie || []).filter((x) => x?.d && x.p > 0).sort((a, b) => a.d.localeCompare(b.d));
+  const points = (serie || []).filter((x) => x?.d && x.p > 0).sort((a, b) => ordre(a.d, b.d));
   if (points.length < 2) return null;
   const dernier = points[points.length - 1];
   const candidats = points.filter((x) => joursEntre(x.d, aujourdhui) >= minJours);
@@ -211,10 +212,10 @@ export function resultatsARelire({ notes = [], evenements = [], aujourdhui = tod
           joursEntre(e.date, aujourdhui) <= fenetreJours &&
           (!derniere || e.date > derniere)
       )
-      .sort((a, b) => b.date.localeCompare(a.date));
+      .sort((a, b) => ordre(b.date, a.date));
     if (publications[0]) sortie.push({ note, evenement: publications[0] });
   }
-  return sortie.sort((a, b) => b.evenement.date.localeCompare(a.evenement.date));
+  return sortie.sort((a, b) => ordre(b.evenement.date, a.evenement.date));
 }
 
 /** Part du portefeuille couverte par une thèse active. */
@@ -253,7 +254,7 @@ export function depuisVente(operations = [], ticker, coursActuel) {
   const t = normaliser(ticker);
   const ventes = (operations || [])
     .filter((o) => o?.type === "VENTE" && normaliser(o.asset) === t && lireNombre(o.price) > 0)
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    .sort((a, b) => ordre(String(a.date), String(b.date)));
   const derniere = ventes[ventes.length - 1];
   if (!derniere) return null;
   const prix = lireNombre(derniere.price);

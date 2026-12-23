@@ -1,4 +1,5 @@
 import { todayIso } from "./finance";
+import { ordre } from "./ordre";
 import { ageFiscal, ajouterMois } from "./epargne";
 import { statutContrat } from "./abonnements";
 import { suiviPlan } from "./investissementProgramme";
@@ -135,7 +136,7 @@ export function evenementsAgenda({
     }
   }
 
-  return liste.sort((a, b) => a.date.localeCompare(b.date) || a.titre.localeCompare(b.titre));
+  return liste.sort((a, b) => ordre(a.date, b.date) || a.titre.localeCompare(b.titre));
 }
 
 /** Rappels « c'est demain » pour le panneau de notifications. */

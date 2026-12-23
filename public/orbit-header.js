@@ -423,7 +423,22 @@
 
       // 2. toggle de thème maison — quasiment tous passent par une classe ou un
       //    data-attribute sur <html>/<body> (.dark, data-theme="…", style inline)
-      this._mo = new MutationObserver(this._sync);
+      //
+      //    Une seule relecture, APRÈS la peinture. Relire les couleurs dans la
+      //    foulée d'un changement oblige le navigateur à recalculer le style de
+      //    toute la page sur-le-champ : un site qui pose une variable CSS sur
+      //    <html> à chaque navigation payait 100 à 200 ms à chaque clic. Une
+      //    fois l'image peinte, le style est déjà à jour et la lecture gratuite.
+      this._bientot = function () {
+        if (this._prevue) return;
+        this._prevue = requestAnimationFrame(function () {
+          this._delai = setTimeout(function () {
+            this._prevue = 0;
+            this.applyPalette();
+          }.bind(this), 0);
+        }.bind(this));
+      }.bind(this);
+      this._mo = new MutationObserver(this._bientot);
       var opts = { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] };
       this._mo.observe(document.documentElement, opts);
       if (document.body) this._mo.observe(document.body, opts);
@@ -436,6 +451,9 @@
       if (this._mq) this._mq.removeEventListener('change', this._sync);
       if (this._mo) this._mo.disconnect();
       cancelAnimationFrame(this._raf);
+      cancelAnimationFrame(this._prevue);
+      clearTimeout(this._delai);
+      this._prevue = 0;
     }
 
     /** Force une réévaluation des couleurs (après un toggle de thème maison). */
@@ -449,23 +467,29 @@
       var appearance = this.attr('appearance', 'auto');
       var p = sniffPalette(this, this.getAttribute('accent-var'));
       var scheme = appearance === 'auto' ? p.scheme : appearance;
+      // Réécrire la même valeur fait quand même recalculer le style : on ne
+      // touche que ce qui change.
+      var style = this.style;
+      var poser = function (nom, valeur) {
+        if (style.getPropertyValue(nom) !== valeur) style.setProperty(nom, valeur);
+      };
 
       if (appearance === 'auto') {
-        this.style.setProperty('--_auto-bg', p.bg);
-        this.style.setProperty('--_auto-solid', p.solid);
-        this.style.setProperty('--_auto-text', p.text);
-        this.style.setProperty('--_auto-border', p.border);
+        poser('--_auto-bg', p.bg);
+        poser('--_auto-solid', p.solid);
+        poser('--_auto-text', p.text);
+        poser('--_auto-border', p.border);
       }
       // L'accent du site prime sur celui du thème, mais jamais sur accent="…".
-      if (p.accent && !this.getAttribute('accent')) {
-        this.style.setProperty('--_auto-accent', p.accent);
-      }
+      if (p.accent && !this.getAttribute('accent')) poser('--_auto-accent', p.accent);
 
       var bar = this.shadowRoot && this.shadowRoot.querySelector('.bar');
-      if (bar) bar.dataset.scheme = scheme;
+      if (bar && bar.dataset.scheme !== scheme) bar.dataset.scheme = scheme;
     }
 
-    attributeChangedCallback() { if (this.shadowRoot) this.render(); }
+    // Les attributs présents dans la page sont annoncés un par un AVANT la
+    // connexion : sans `_sync`, le header se dessinait une fois pour chacun.
+    attributeChangedCallback() { if (this._sync) this.render(); }
 
     attr(name, fallback) {
       var v = this.getAttribute(name);

@@ -5,6 +5,7 @@ import {
 } from "./storage";
 import { controlesDonnees } from "./qualiteDonnees";
 import { todayIso } from "./finance";
+import { quandLibre } from "./tempsMort";
 import {
   evaluerBadges, integrerEvaluation, leverDrapeau, annoncerBadges, ETAT_BADGES_VIDE,
 } from "./badges";
@@ -113,7 +114,8 @@ export function useSuiviBadges({ ghostMode = false } = {}) {
 
   useEffect(() => {
     if (!pret || estBacASable()) return undefined;
-    const t = setTimeout(() => {
+    let oublier = () => {};
+    const evaluer = () => {
       const { etat: suivant, nouveautes, premierPassage } = integrerEvaluation(
         etatRef.current,
         evaluerBadges(contexte),
@@ -124,8 +126,13 @@ export function useSuiviBadges({ ghostMode = false } = {}) {
       if (nouveautes.length) {
         annoncerBadges({ nouveautes, groupe: premierPassage || nouveautes.length > 1, premierPassage });
       }
-    }, DELAI_EVALUATION_MS);
-    return () => clearTimeout(t);
+    };
+    // Un long calcul que personne n'attend : il laisse passer l'affichage.
+    const t = setTimeout(() => (oublier = quandLibre(evaluer)), DELAI_EVALUATION_MS);
+    return () => {
+      clearTimeout(t);
+      oublier();
+    };
   }, [pret, contexte, setEtat]);
 
   return etat;

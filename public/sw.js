@@ -6,15 +6,18 @@
 // le localStorage : seule la coquille (HTML, JS, CSS) manquait pour que l'app
 // fonctionne sans réseau.
 //
-// Deux stratégies, et une abstention volontaire :
+// Trois stratégies, et une abstention volontaire :
 //
-//  - **Coquille applicative** (HTML, JS, CSS, icônes) : « stale-while-revalidate ».
+//  - **Fragments de Vite** (`/assets/`) : cache seul dès qu'ils y sont. Leur nom
+//    porte l'empreinte de leur contenu, ils ne changent jamais : les redemander
+//    un par un à chaque ouverture occupait le réseau pendant le démarrage.
+//  - **Reste de la coquille** (icônes, en-tête Orbit…) : « stale-while-revalidate ».
 //    On sert le cache immédiatement et on rafraîchit en arrière-plan. Le
 //    démarrage est instantané, et une nouvelle version est prise au chargement
 //    suivant.
 //  - **Navigation** : réseau d'abord, cache en repli. Ainsi une mise en ligne
 //    est visible tout de suite quand le réseau répond, et l'app démarre quand
-//    même s'il ne répond pas.
+//    même s'il ne répond pas, ou pas assez vite (voir ATTENTE_RESEAU_MS).
 //  - **`/api/*` : jamais de cache.** Un cours de bourse ou un taux périmé
 //    servi silencieusement serait pire qu'une erreur réseau visible. Les
 //    endpoints portent déjà leur propre cache HTTP côté serveur.
@@ -35,7 +38,9 @@
 // v7 : fin du coffre à papiers, donc du partage Android ; l'activation purge
 //      l'ancien cache « patrium-partage » avec les autres.
 // v8 : alertes de cours vérifiées quand l'appli est fermée (« periodicsync »).
-const VERSION = "patrium-v8";
+// v9 : fragments servis par le cache sans être redemandés, ouverture qui
+//      n'attend plus un réseau trop lent, en-tête et écran de démarrage allégés.
+const VERSION = "patrium-v9";
 const CACHE_COQUILLE = `${VERSION}-coquille`;
 
 // Copie des alertes de cours, déposée par l'appli (src/lib/alertesFermees.js) :
@@ -46,7 +51,43 @@ const ADRESSE_ALERTES = "/alertes-actives";
 // Le strict minimum pour afficher quelque chose hors ligne. Les fragments
 // (chunks) générés par Vite portent un nom haché à chaque build : les lister
 // ici serait vain, ils sont mis en cache au fil de l'eau par le `fetch`.
+// Au-delà, une page déjà en cache s'ouvre sans attendre le réseau : une
+// connexion qui traîne laissait un écran vide.
+const ATTENTE_RESEAU_MS = 2500;
+
 const RESSOURCES_INITIALES = ["/", "/index.html", "/manifest.json", "/icon-192.png", "/icon-512.png"];
+
+/**
+ * Les fragments que la page réclame à l'ouverture, lus dans la page elle-même.
+ *
+ * Gardés PENDANT l'installation, et non au fil de l'eau : le navigateur
+ * prépare alors leur code tout de suite, et la deuxième ouverture n'a plus à
+ * le compiler. Ils viennent d'être téléchargés : rien ne repart sur le réseau.
+ */
+async function garderLeDemarrage(cache) {
+  const page = await cache.match("/index.html");
+  if (page) await Promise.allSettled((await fragments(page)).map((url) => cache.add(url)));
+}
+
+/** Les `/assets/` que cite une page. */
+async function fragments(page) {
+  return [...new Set((await page.text()).match(/\/assets\/[^"']+/g) || [])];
+}
+
+/**
+ * Remplace la page gardée pour le hors ligne, une fois SES fragments gardés.
+ *
+ * L'ancienne page peut être celle qui s'affiche (réseau trop lent) : personne
+ * ne demande alors le code de la nouvelle. Rangée seule, elle s'ouvrirait vide
+ * à la prochaine coupure. S'il en manque un, l'ancienne reste.
+ */
+async function garderLaPage(page) {
+  if (page.status !== 200) return;
+  const cache = await caches.open(CACHE_COQUILLE);
+  const adresses = await fragments(page.clone());
+  await Promise.all(adresses.map(async (url) => (await cache.match(url)) || cache.add(url)));
+  await cache.put("/index.html", page);
+}
 
 /**
  * PAS DE `skipWaiting()` AUTOMATIQUE.
@@ -70,7 +111,9 @@ self.addEventListener("install", (event) => {
       .open(CACHE_COQUILLE)
       // `addAll` échoue en bloc si une seule ressource manque : on tolère les
       // absences pour ne pas empêcher l'installation du service worker.
-      .then((cache) => Promise.allSettled(RESSOURCES_INITIALES.map((url) => cache.add(url))))
+      .then((cache) =>
+        Promise.allSettled(RESSOURCES_INITIALES.map((url) => cache.add(url))).then(() => garderLeDemarrage(cache))
+      )
   );
 });
 
@@ -86,6 +129,9 @@ self.addEventListener("activate", (event) => {
       .then((noms) =>
         Promise.all(noms.filter((n) => !n.startsWith(VERSION) && n !== CACHE_ALERTES).map((n) => caches.delete(n)))
       )
+      // Le navigateur demande la page pendant que ce worker démarre, au lieu
+      // d'attendre qu'il soit prêt.
+      .then(() => self.registration.navigationPreload?.enable())
       .then(() => self.clients.claim())
   );
 });
@@ -118,21 +164,42 @@ self.addEventListener("fetch", (event) => {
   // Les données de marché ne doivent jamais être servies depuis un cache local.
   if (url.pathname.startsWith("/api/")) return;
 
-  // Navigation : réseau d'abord, index en cache si hors ligne.
+  // Navigation : réseau d'abord, index en cache si hors ligne ou trop lent.
   if (request.mode === "navigate") {
+    const reseau = Promise.resolve(event.preloadResponse)
+      .then((prechargee) => prechargee || fetch(request))
+      .then((reponse) => {
+        event.waitUntil(garderLaPage(reponse.clone()).catch(() => {}));
+        return reponse;
+      });
+    const enCache = () => caches.match("/index.html");
+    event.waitUntil(reseau.catch(() => {}));
     event.respondWith(
-      fetch(request)
-        .then((reponse) => {
-          const copie = reponse.clone();
-          caches.open(CACHE_COQUILLE).then((cache) => cache.put("/index.html", copie));
-          return reponse;
-        })
-        .catch(() => caches.match("/index.html").then((r) => r || Response.error()))
+      Promise.race([
+        reseau,
+        new Promise((resoudre) => setTimeout(resoudre, ATTENTE_RESEAU_MS))
+          .then(enCache)
+          // Rien en cache : on attend le réseau, quel que soit son temps.
+          .then((r) => r || reseau),
+      ]).catch(() => enCache().then((r) => r || Response.error()))
     );
     return;
   }
 
   if (!estCoquille(url)) return;
+
+  if (url.pathname.startsWith("/assets/")) {
+    event.respondWith(
+      caches.open(CACHE_COQUILLE).then(async (cache) => {
+        const enCache = await cache.match(request);
+        if (enCache) return enCache;
+        const reponse = await fetch(request);
+        if (reponse.status === 200) event.waitUntil(cache.put(request, reponse.clone()));
+        return reponse;
+      })
+    );
+    return;
+  }
 
   event.respondWith(
     caches.open(CACHE_COQUILLE).then(async (cache) => {

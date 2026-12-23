@@ -36,15 +36,12 @@ import { useAuth } from "./lib/AuthContext";
 import { useApparence } from "./lib/ApparenceContext";
 import { vibrer } from "./lib/haptique";
 import PaletteCommandes, { construireIndex, useRaccourciPalette } from "./components/PaletteCommandes";
-import ReglagesApparence from "./components/ReglagesApparence";
-import QuestionDonnees from "./components/QuestionDonnees";
-import JournalErreurs from "./components/JournalErreurs";
-import SanteDonnees from "./components/SanteDonnees";
-import SauvegardeAuto from "./components/SauvegardeAuto";
+import BandeauChiffrement from "./components/BandeauChiffrement";
+import { CHARGEURS, CHARGEURS_FENETRES, prechargerObjets3D } from "./lib/onglets";
+import { differe } from "./components/differe";
+import { FenetreIndisponible } from "./components/Indisponible";
+import { fermerEcranDemarrage } from "./lib/ecranDemarrage";
 import { effacerCopies, garderCopie, sauvegardeDeLaSemaine } from "./lib/sauvegardeAuto";
-import ReglagesChiffrement, { BandeauChiffrementVerrouille } from "./components/ReglagesChiffrement";
-import Retrospective from "./components/Retrospective";
-import ModePresentation from "./components/ModePresentation";
 import FeuillePlus from "./components/FeuillePlus";
 import AideRaccourcis from "./components/AideRaccourcis";
 import { surveillerRevelations } from "./lib/revelation";
@@ -66,52 +63,52 @@ import { useSuiviBadges } from "./lib/useBadges";
 import { usePastilles } from "./lib/usePastilles";
 import CelebrationBadges from "./components/badges/CelebrationBadges";
 
-// Chaque onglet est chargé à la demande. Le bundle initial ne contient plus
-// que le Dashboard : les 1 500 lignes de « PEA & Bourse », les graphiques
-// recharts de « Marché » et le simulateur ne sont téléchargés que si
-// l'utilisateur ouvre effectivement l'onglet correspondant.
-// Les pages sont chargées à la demande, et PRÉCHARGÉES quand l'application
-// n'a rien d'autre à faire (voir prechargerOnglets) : sans cela, chaque
-// premier passage sur un onglet affichait son squelette le temps du
-// téléchargement.
-const CHARGEURS = {
-  dashboard: () => import("./components/Dashboard"),
-  compte: () => import("./components/CompteCourant"),
-  livrets: () => import("./components/Livrets"),
-  bourse: () => import("./components/Bourse"),
-  simulation: () => import("./components/Simulation"),
-  strategie: () => import("./components/StrategieLogs"),
-  abonnements: () => import("./components/Abonnements"),
-  badges: () => import("./components/Badges"),
-};
-const Dashboard = lazy(CHARGEURS.dashboard);
-const CompteCourant = lazy(CHARGEURS.compte);
-const Livrets = lazy(CHARGEURS.livrets);
-const Bourse = lazy(CHARGEURS.bourse);
-const Simulation = lazy(CHARGEURS.simulation);
-const StrategieLogs = lazy(CHARGEURS.strategie);
-const Abonnements = lazy(CHARGEURS.abonnements);
-const Badges = lazy(CHARGEURS.badges);
+// Chaque onglet est chargé à la demande, et PRÉCHARGÉ quand l'application n'a
+// rien d'autre à faire (voir prechargerOnglets) : sans cela, chaque premier
+// passage sur un onglet affichait son squelette le temps du téléchargement.
+// La table des onglets et des fenêtres est dans lib/onglets.js.
+const Dashboard = differe(CHARGEURS.dashboard);
+const CompteCourant = differe(CHARGEURS.compte);
+const Livrets = differe(CHARGEURS.livrets);
+const Bourse = differe(CHARGEURS.bourse);
+const Simulation = differe(CHARGEURS.simulation);
+const StrategieLogs = differe(CHARGEURS.strategie);
+const Abonnements = differe(CHARGEURS.abonnements);
+const Badges = differe(CHARGEURS.badges);
+// Les fenêtres du menu ne servent pas à l'ouverture : leur code pesait près du
+// quart du paquet de démarrage, et chacune se calculait fermée.
+const ReglagesApparence = differe(CHARGEURS_FENETRES.apparence, FenetreIndisponible);
+const ReglagesChiffrement = differe(CHARGEURS_FENETRES.chiffrement, FenetreIndisponible);
+const QuestionDonnees = differe(CHARGEURS_FENETRES.question, FenetreIndisponible);
+const JournalErreurs = differe(CHARGEURS_FENETRES.journal, FenetreIndisponible);
+const SanteDonnees = differe(CHARGEURS_FENETRES.sante, FenetreIndisponible);
+const SauvegardeAuto = differe(CHARGEURS_FENETRES.sauvegarde, FenetreIndisponible);
+const Retrospective = differe(CHARGEURS_FENETRES.retrospective, FenetreIndisponible);
+const ModePresentation = differe(CHARGEURS_FENETRES.presentation, FenetreIndisponible);
 const TransfertAppareil = lazy(() => import("./components/TransfertAppareil"));
 // La scène d'un versement n'est téléchargée qu'au premier versement.
 const ArgentQuiVoyage = lazy(() => import("./components/ArgentQuiVoyage"));
 
 /**
- * Précharge les autres onglets un par un, pendant les temps morts du
- * navigateur. Rien ne part si l'utilisateur a demandé à économiser ses
+ * Précharge les autres onglets un par un, puis les fenêtres du menu et les
+ * objets 3D, pendant les temps morts du navigateur. Rien ne part si l'utilisateur a demandé à économiser ses
  * données mobiles : un onglet jamais ouvert ne vaut pas ce forfait.
  */
 function prechargerOnglets(ongletCourant) {
   if (typeof window === "undefined") return () => {};
   if (navigator.connection?.saveData) return () => {};
-  const file = Object.keys(CHARGEURS).filter((id) => id !== ongletCourant);
+  const file = [
+    ...Object.keys(CHARGEURS).filter((id) => id !== ongletCourant).map((id) => CHARGEURS[id]),
+    ...Object.values(CHARGEURS_FENETRES),
+    prechargerObjets3D,
+  ];
   let annule = false;
   let minuterie = null;
   const attendre = (f) =>
     window.requestIdleCallback ? window.requestIdleCallback(f, { timeout: 4000 }) : (minuterie = setTimeout(f, 1500));
   const suivant = () => {
     if (annule || file.length === 0) return;
-    CHARGEURS[file.shift()]()
+    file.shift()()
       .catch(() => {})
       .finally(() => attendre(suivant));
   };
@@ -354,21 +351,26 @@ export default function App() {
    * Les actions viennent EN PREMIER dans les résultats : taper « export » doit
    * proposer la sauvegarde avant de proposer une ligne dont le nom contient
    * ces lettres.
+   *
+   * L'index n'est construit qu'à la première recherche : il porte toutes les
+   * opérations du relevé.
    */
   const indexPalette = useMemo(
     () =>
-      construireIndex({
-        livrets: patrimoine.livrets,
-        bourse: patrimoine.bourse,
-        dettes: patrimoine.dettes,
-        watchlist: patrimoine.watchlist,
-        strategyNotes: patrimoine.strategyNotes,
-        enveloppes: patrimoine.enveloppes,
-        objectifs: patrimoine.objectifs,
-        subs: patrimoine.subs,
-        contracts: patrimoine.contracts,
-        compteEnrichies: patrimoine.compteEnrichies,
-      }),
+      auPremierAppel(() =>
+        construireIndex({
+          livrets: patrimoine.livrets,
+          bourse: patrimoine.bourse,
+          dettes: patrimoine.dettes,
+          watchlist: patrimoine.watchlist,
+          strategyNotes: patrimoine.strategyNotes,
+          enveloppes: patrimoine.enveloppes,
+          objectifs: patrimoine.objectifs,
+          subs: patrimoine.subs,
+          contracts: patrimoine.contracts,
+          compteEnrichies: patrimoine.compteEnrichies,
+        })
+      ),
     [
       patrimoine.livrets, patrimoine.bourse, patrimoine.dettes, patrimoine.watchlist,
       patrimoine.strategyNotes, patrimoine.enveloppes, patrimoine.objectifs,
@@ -549,8 +551,11 @@ export default function App() {
    * La variable est posée sur `<html>` parce qu'une barre de défilement de
    * document ne peut pas être stylée depuis un élément de la page : elle
    * appartient à la racine, quel que soit le conteneur qui déborde.
+   *
+   * `useInsertionEffect` : posée après l'affichage, elle faisait recalculer
+   * le style de toute la page une fois de plus à chaque changement d'onglet.
    */
-  useEffect(() => {
+  React.useInsertionEffect(() => {
     const teintes = {
       dashboard: "156 72%", compte: "84 81%", livrets: "230 94%", bourse: "252 95%",
       simulation: "46 97%", strategie: "353 96%", abonnements: "187 92%",
@@ -839,10 +844,12 @@ export default function App() {
         </div>
       </aside>
 
+      {/* Pas de clé d'onglet ici : elle détruisait et refaisait l'en-tête, la
+          recherche, les notifications et le fond à chaque clic. Seule la page
+          change (voir plus bas). */}
       <main
         id="contenu-principal"
-        key={tab}
-        className={`coquille-zone zone-vivante ${parCube ? "" : "entree-onglet"} flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 transition-colors duration-500 ${TAB_BG[tab] || ""}`}
+        className={`coquille-zone zone-vivante entree-onglet flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 transition-colors duration-500 ${TAB_BG[tab] || ""}`}
       >
         {/* La teinte de l'onglet dérive derrière le contenu, et prend
             l'humeur de la séance (voir FondVivant). */}
@@ -925,7 +932,7 @@ export default function App() {
 
         <BandeauStockage onExporter={handleExport} />
 
-        <BandeauChiffrementVerrouille onOuvrir={() => setChiffrementOuvert(true)} />
+        <BandeauChiffrement onOuvrir={() => setChiffrementOuvert(true)} />
 
         {/* Bac à sable : rien n'est enregistré tant que ce bandeau est là. */}
         {bacASable && (
@@ -970,6 +977,7 @@ export default function App() {
               un téléphone. */}
           <Suspense fallback={<TabSkeleton />}>
             <activeTab.Page {...patrimoine} />
+            <PremierEcran />
           </Suspense>
         </div>
       </main>
@@ -1018,7 +1026,8 @@ export default function App() {
 
       <AideRaccourcis />
 
-      <ModePresentation
+      <ALaDemande
+        fenetre={ModePresentation}
         ouvert={presentation}
         onFermer={() => setPresentation(false)}
         patrimoineNet={patrimoine.patrimoineNet}
@@ -1034,11 +1043,12 @@ export default function App() {
         actions={actionsPalette}
         onNaviguer={allerA}
       />
-      <ReglagesApparence ouvert={reglagesOuverts} onFermer={() => setReglagesOuverts(false)} />
-      <QuestionDonnees ouvert={questionOuverte} onFermer={() => setQuestionOuverte(false)} />
-      <JournalErreurs ouvert={journalOuvert} onFermer={() => setJournalOuvert(false)} />
-      <SanteDonnees ouvert={santeOuverte} onFermer={() => setSanteOuverte(false)} />
-      <SauvegardeAuto
+      <ALaDemande fenetre={ReglagesApparence} ouvert={reglagesOuverts} onFermer={() => setReglagesOuverts(false)} />
+      <ALaDemande fenetre={QuestionDonnees} ouvert={questionOuverte} onFermer={() => setQuestionOuverte(false)} />
+      <ALaDemande fenetre={JournalErreurs} ouvert={journalOuvert} onFermer={() => setJournalOuvert(false)} />
+      <ALaDemande fenetre={SanteDonnees} ouvert={santeOuverte} onFermer={() => setSanteOuverte(false)} />
+      <ALaDemande
+        fenetre={SauvegardeAuto}
         ouvert={sauvegardeAutoOuverte}
         onFermer={() => setSauvegardeAutoOuverte(false)}
         exporter={() => exportAllData(STORAGE_KEYS)}
@@ -1061,8 +1071,9 @@ export default function App() {
           />
         </Suspense>
       )}
-      <ReglagesChiffrement ouvert={chiffrementOuvert} onFermer={() => setChiffrementOuvert(false)} />
-      <Retrospective
+      <ALaDemande fenetre={ReglagesChiffrement} ouvert={chiffrementOuvert} onFermer={() => setChiffrementOuvert(false)} />
+      <ALaDemande
+        fenetre={Retrospective}
         ouvert={retroOuverte}
         onFermer={() => setRetroOuverte(false)}
         historyPast={patrimoine.historyPast}
@@ -1073,6 +1084,40 @@ export default function App() {
       />
     </div>
   );
+}
+
+/** Une valeur calculée au premier appel, puis gardée. */
+function auPremierAppel(calculer) {
+  let resultat;
+  let fait = false;
+  return () => {
+    if (!fait) {
+      resultat = calculer();
+      fait = true;
+    }
+    return resultat;
+  };
+}
+
+/**
+ * Une fenêtre du menu : téléchargée et montée à sa première ouverture, puis
+ * gardée en place pour que sa fermeture et sa réouverture restent immédiates.
+ */
+function ALaDemande({ fenetre: Fenetre, ouvert, ...reste }) {
+  const [montee, setMontee] = React.useState(ouvert);
+  if (ouvert && !montee) setMontee(true);
+  if (!montee) return null;
+  return (
+    <Suspense fallback={null}>
+      <Fenetre ouvert={ouvert} {...reste} />
+    </Suspense>
+  );
+}
+
+/** Rendu avec la première page, donc jamais avant elle : l'écran de démarrage peut s'effacer. */
+function PremierEcran() {
+  useEffect(fermerEcranDemarrage, []);
+  return null;
 }
 
 function GhostToggle({ ghostMode, setGhostMode }) {

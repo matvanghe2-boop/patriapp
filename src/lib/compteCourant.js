@@ -1,3 +1,4 @@
+import { ordre } from "./ordre";
 /**
  * Compte courant : ce que l'application déduit des opérations importées.
  *
@@ -64,7 +65,21 @@ export function categorie(id) {
 
 /** Majuscules sans accents ni ponctuation superflue : la forme de comparaison. */
 export function normaliser(texte) {
-  return String(texte ?? "")
+  const brut = String(texte ?? "");
+  const connu = normalises.get(brut);
+  if (connu !== undefined) return connu;
+  // Les mêmes marchands reviennent sur des centaines d'opérations, et chaque
+  // opération est lue plusieurs fois : la réponse est gardée.
+  if (normalises.size > 5000) normalises.clear();
+  const net = normaliserTexte(brut);
+  normalises.set(brut, net);
+  return net;
+}
+
+const normalises = new Map();
+
+function normaliserTexte(texte) {
+  return texte
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toUpperCase()
@@ -517,7 +532,7 @@ export function soldesApres(operations, releves) {
 export function soldeActuel(releves) {
   const dernier = [...(releves || [])]
     .filter((r) => r.soldeFin != null && r.fin)
-    .sort((a, b) => a.fin.localeCompare(b.fin))
+    .sort((a, b) => ordre(a.fin, b.fin))
     .pop();
   return dernier ? { solde: dernier.soldeFin, date: dernier.fin, releve: dernier } : null;
 }
@@ -547,13 +562,13 @@ export function serieSolde(operations, releves) {
     }
   }
   const triees = [...(operations || [])].sort(
-    (a, b) => a.date.localeCompare(b.date) || String(a.releveId).localeCompare(String(b.releveId)) || a.ordre - b.ordre
+    (a, b) => ordre(a.date, b.date) || ordre(String(a.releveId), String(b.releveId)) || a.ordre - b.ordre
   );
   for (const op of triees) {
     if (!soldes.has(op.id)) continue;
     parJour.set(op.date, { date: op.date, solde: soldes.get(op.id) });
   }
-  return [...parJour.values()].sort((a, b) => a.date.localeCompare(b.date)).map(({ date, solde }) => ({ date, solde }));
+  return [...parJour.values()].sort((a, b) => ordre(a.date, b.date)).map(({ date, solde }) => ({ date, solde }));
 }
 
 /**
@@ -565,7 +580,7 @@ export function serieSolde(operations, releves) {
  * relierait les deux bouts comme si de rien n'était.
  */
 export function raccordsReleves(releves) {
-  const tries = [...(releves || [])].filter((r) => r.debut && r.fin).sort((a, b) => a.debut.localeCompare(b.debut));
+  const tries = [...(releves || [])].filter((r) => r.debut && r.fin).sort((a, b) => ordre(a.debut, b.debut));
   const trous = [];
   for (let i = 1; i < tries.length; i += 1) {
     const avant = tries[i - 1];
@@ -715,7 +730,7 @@ export function parMois(enrichies) {
     else l.entrees += op.montant;
     mois.set(m, l);
   }
-  return [...mois.values()].sort((a, b) => a.mois.localeCompare(b.mois)).map((l) => ({ ...l, net: l.entrees - l.sorties }));
+  return [...mois.values()].sort((a, b) => ordre(a.mois, b.mois)).map((l) => ({ ...l, net: l.entrees - l.sorties }));
 }
 
 /** Plancher en dessous duquel une opération n'est jamais jugée inhabituelle. */

@@ -1,6 +1,7 @@
 import { Children, isValidElement } from "react";
 import { ArrowUp, ArrowDown, Eye, EyeOff, RotateCcw } from "lucide-react";
 import Modal from "./Modal";
+import { useParTranches } from "./ParTranches";
 import {
   BLOCS_DASHBOARD,
   DISPOSITION_DEFAUT,
@@ -31,16 +32,23 @@ export function Bloc({ children }) {
  * Les clés que pose `Children.toArray` dépendent de la place d'un bloc dans
  * le CODE, pas à l'écran : un bloc déplacé garde donc son état (champ en
  * cours de saisie, panneau ouvert).
+ *
+ * Les premiers blocs s'affichent tout de suite, les autres dans les instants
+ * qui suivent (voir ParTranches).
  */
 export function Disposition({ disposition, children }) {
   const parId = new Map();
   for (const enfant of Children.toArray(children)) {
     if (isValidElement(enfant) && enfant.props.id) parId.set(enfant.props.id, enfant);
   }
-  return blocsVisibles(disposition)
+  const blocs = blocsVisibles(disposition)
     .map((id) => parId.get(id))
     .filter(Boolean);
+  return blocs.slice(0, useParTranches(blocs.length, PREMIERS_BLOCS));
 }
+
+/** De quoi remplir le premier écran, même grand. */
+const PREMIERS_BLOCS = 5;
 
 /** Fenêtre de personnalisation : monter, descendre, masquer. */
 export function PersonnaliserDashboard({ open, onClose, disposition, setDisposition }) {

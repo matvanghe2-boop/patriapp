@@ -24,6 +24,7 @@ import LivretsReglementes from "./LivretsReglementes";
 import JaugeMatelas from "./JaugeMatelas";
 import { annoncerVoyage } from "../lib/voyage";
 import Volume from "./volume/Volume";
+import ParTranches from "./ParTranches";
 import Chiffre from "./volume/Chiffre";
 import { volumePossible } from "./volume/support";
 import { pasLingots } from "../lib/volume";
@@ -771,7 +772,7 @@ export default function Livrets({
       {subTab === "taux" && <RatesHub livrets={livrets} />}
 
       {subTab === "mes-livrets" && (
-      <>
+      <ParTranches premiere={3}>
       {/* ─── Le coffre : ce que tu as en sécurité, et ce que ça rapporte ─── */}
       <Card accent={CARD_THEMES.indigo} className="overflow-hidden">
         <div className="volume-duo volume-duo-coffre">
@@ -955,7 +956,7 @@ export default function Livrets({
 
       {/* Ventilation des enveloppes */}
       <Ventilation livretsTotal={livretsTotal} livrets={livrets} enveloppes={enveloppes ?? []} setEnveloppes={setEnveloppes} />
-      </>
+      </ParTranches>
       )}
     </div>
   );

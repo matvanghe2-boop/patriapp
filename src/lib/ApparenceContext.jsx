@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef } from "react";
+import { createContext, useContext, useInsertionEffect, useMemo, useRef } from "react";
 import { usePersistentState } from "./storage";
 import { ACCENTS, ACCENT_DEFAUT, accent as trouverAccent } from "./themes";
 
@@ -89,6 +89,10 @@ export function ApparenceProvider({ children }) {
   // ajoutée après coup ne doit pas rendre l'objet persisté invalide.
   const reglages = useMemo(() => ({ ...DEFAUTS, ...(apparence || {}) }), [apparence]);
 
+  // Tout ce qui suit écrit sur <html>, dont dépend le style de CHAQUE élément.
+  // `useInsertionEffect` passe avant toute mise en page : posés après, ces
+  // réglages faisaient calculer la page entière deux fois à l'ouverture.
+
   // ── Thème ────────────────────────────────────────────────────────────────
   //
   // La classe `bascule-theme` n'est posée QUE le temps du changement : elle
@@ -100,7 +104,7 @@ export function ApparenceProvider({ children }) {
   // Le premier rendu en est exempté : il n'y a pas de « depuis » à quitter, et
   // l'application s'ouvrirait en se colorant progressivement.
   const premierThemeApplique = useRef(false);
-  useEffect(() => {
+  useInsertionEffect(() => {
     const racine = document.documentElement;
 
     const appliquer = () => {
@@ -127,7 +131,7 @@ export function ApparenceProvider({ children }) {
   // Les variables sont posées sur <html> plutôt que dans une feuille : elles
   // dépendent d'un choix fait à l'exécution, ce qu'aucune classe Tailwind ne
   // peut exprimer (l'outil analyse le source en texte brut).
-  useEffect(() => {
+  useInsertionEffect(() => {
     const a = trouverAccent(reglages.accent);
     const racine = document.documentElement;
 
@@ -156,7 +160,7 @@ export function ApparenceProvider({ children }) {
   }, [reglages.accent]);
 
   // ── Densité ──────────────────────────────────────────────────────────────
-  useEffect(() => {
+  useInsertionEffect(() => {
     document.documentElement.setAttribute("data-densite", reglages.densite);
   }, [reglages.densite]);
 
@@ -164,7 +168,7 @@ export function ApparenceProvider({ children }) {
   // `data-mouvement="reduit"` double la media query CSS : il permet à
   // l'utilisateur de couper les animations DANS l'application sans toucher aux
   // réglages de son système, et inversement de les rallumer.
-  useEffect(() => {
+  useInsertionEffect(() => {
     const racine = document.documentElement;
     const reduit = reglages.animations === null ? systemeSansMouvement() : !reglages.animations;
     racine.setAttribute("data-mouvement", reduit ? "reduit" : "complet");
@@ -173,13 +177,13 @@ export function ApparenceProvider({ children }) {
   // ── Intensité des effets ─────────────────────────────────────────────────
   // Même principe : un attribut, lu par la feuille d'effets (effets.css) et
   // par les modules qui animent hors de React (src/lib/mouvement.js).
-  useEffect(() => {
+  useInsertionEffect(() => {
     document.documentElement.setAttribute("data-effets", reglages.effets === "sobre" ? "sobre" : "vivant");
   }, [reglages.effets]);
 
   // ── Sons ─────────────────────────────────────────────────────────────────
   // Lu par lib/sons.js au moment de jouer, hors de React.
-  useEffect(() => {
+  useInsertionEffect(() => {
     document.documentElement.setAttribute("data-sons", reglages.sons ? "oui" : "non");
   }, [reglages.sons]);
 

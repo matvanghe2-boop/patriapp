@@ -619,6 +619,22 @@
  * demi-largeur derrière elle : c'est le recul puis l'avancée (`translateZ`)
  * de part et d'autre de la rotation qui en font un cube plutôt qu'une porte.
  * ═══════════════════════════════════════════════════════════════════════════ */
+/* Ces mesures sont posées sur <html>. Une variable ordinaire se transmet à
+   toute la page : la changer refaisait le style de milliers d'éléments, trois
+   fois par changement d'onglet. Déclarées sans héritage, elles ne concernent
+   que <html>, et les faces du cube vont les chercher explicitement. */
+@property --cube-prof { syntax: "*"; inherits: false; }
+@property --cube-y-avant { syntax: "*"; inherits: false; }
+@property --cube-y-apres { syntax: "*"; inherits: false; }
+:root[data-cube]::view-transition,
+:root[data-cube]::view-transition-group(page-onglet),
+:root[data-cube]::view-transition-image-pair(page-onglet),
+:root[data-cube]::view-transition-old(page-onglet),
+:root[data-cube]::view-transition-new(page-onglet) {
+  --cube-prof: inherit;
+  --cube-y-avant: inherit;
+  --cube-y-apres: inherit;
+}
 :root[data-cube] #contenu-principal {
   view-transition-name: page-onglet;
 }

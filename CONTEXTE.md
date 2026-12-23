@@ -62,9 +62,17 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
   un geste qui réécrit des données en masse : `copieAvant(raison)` (`gestesEnMasse.test.jsx`).
 - **Alertes appli fermée sans serveur d'envoi** : le service worker est réveillé par le navigateur (`periodicsync`), donc Chrome et
   Edge avec l'appli installée seulement. Un vrai push demanderait de garder les seuils sur un serveur : non fait.
+- **Fluidité** (2026-12-23), à ne pas défaire. `<main>` n'a pas de clé par onglet (elle remontait tout et renvoyait les notifications). Écrans et
+  fenêtres passent par `differe` + `garder` : affichés du premier coup si leur code est déjà là, « Réessayer » sinon. Écrans longs par tranches (`ParTranches.jsx`),
+  tout d'un coup dès que l'on descend. recharts seulement dans `components/graphes/` (`decoupage.test.js`). Dates triées par `ordre`, pas
+  `localeCompare` (lent) ; un nom garde `localeCompare`. Réglages sur `<html>` en `useInsertionEffect`. Service worker v9 : `/assets/` depuis
+  le cache, 2,5 s d'attente réseau au plus, et une page n'est gardée qu'avec ses fragments (`serviceWorker.test.js`). Écarté : `<Activity>` pour garder les onglets en vie, qui rejoue `usePersistentState` (perte de données).
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
+- **Ouverture et onglets accélérés** (2026-12-23, en ligne). `node scripts/banc-fluidite.mjs <build> charge|onglets`, données
+  inventées. Téléphone lent simulé : première ouverture 16,4 → 9 à 10 s, réouverture 13,4 → 5 à 6 s. Onglets sur ce PC : première visite
+  0,8 → 0,12 à 0,16 s. L'écran de démarrage part dès que la page est prête, au lieu de 3 s fixes.
 - **Douze objets 3D dans l'appli** (2026-12-22, en ligne) : balance, lingot, tirelire (Accueil), trieuse (Compte courant › Analyse),
   coffre (Livrets), montagne (« Courbe | Relief » de Performance), globe (« Exposition par zone »), sablier (Projection), maison
   (Immobilier), boussole (Stratégie), planètes (Abonnements), médailles (Badges et célébration). Tests : `lib/volume.test.js`, `volume/ecrans.test.jsx`.
@@ -92,13 +100,16 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Sauvegarde : `publicationsResumees`, `calendrierDatesManuelles` et `filActualite` sont désormais exportés et
   effacés par « Réinitialiser ». `clesSauvegarde.test.js` refuse toute clé de `usePersistentState` qui ne serait
   ni dans `STORAGE_KEYS` ni dans `CLES_HORS_SAUVEGARDE` (avec sa raison).
-- Avant : calendrier des valeurs françaises (info-financiere.gouv.fr), résumé de publication, dates de dividende.
 
 ## Tâche en cours
 
 Aucune.
 
 ## Prochaines étapes / idées en attente
+- À vérifier par l'utilisateur : la fluidité sur son téléphone et ses vraies données ; l'écran de démarrage écourté.
+- Fluidité, cibles manquées : 6 s à la première ouverture et 3 s à la réouverture. Il reste surtout le calcul du premier rendu (`enrichir`,
+  mise en page) et la sortie animée de l'écran de démarrage (0,7 s).
+- `public/orbit-header.js` diffère maintenant de celui du hub Orbit : y reporter la correction, sinon une recopie l'effacerait.
 - À vérifier par l'utilisateur : la fluidité des objets 3D sur son téléphone, et s'ils lui plaisent sur ses propres chiffres. À lui de dire aussi si
   les planètes doivent avancer seules (« Prélevé au N » change sans geste) et si les proportions visibles en mode discret lui conviennent.
 - **CI rouge depuis le 2026-12-22 sans rapport avec le code** (2115 tests passent) : `npm audit` signale `es-toolkit` 1.51, tiré par
@@ -134,6 +145,8 @@ Aucune.
   écrans chargés en `lazy` dépassent leur délai (`App.test.jsx`, `PortefeuilleRepli.test.jsx`) sans qu'aucun code
   soit en cause. Relancés seuls, ils passent.
 - Le dossier `Desktop\Projet App\Patrimoine sauvegarde` est une sauvegarde, pas ce projet.
+- **Un essai dans un vrai Chrome dépose de fausses sauvegardes dans Téléchargements** (sauvegarde hebdomadaire ; 23 fichiers le 2026-12-23, mis à
+  la corbeille). Tout script qui pilote Chrome doit refuser les téléchargements, comme `scripts/banc-fluidite.mjs`.
 - **Ajouter ou supprimer un fichier suivi par git sans `npm run structure` casse la CI** (étape « Vérifier que
   structure.txt est à jour ») : arrivé au moins trois fois, la dernière le 2026-12-16. La vérification de fin de tour
   le contrôle désormais, y compris pour les fichiers pas encore suivis (constaté le 2026-12-17) : il faut alors

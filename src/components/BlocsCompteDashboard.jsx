@@ -1,4 +1,5 @@
 import { useMemo, useEffect } from "react";
+import { ordre } from "../lib/ordre";
 import { CreditCard, HeartPulse } from "lucide-react";
 import { Card, CardLabel, PastilleEtat, CARD_THEMES } from "./ui";
 import Montant from "./Montant";
@@ -22,7 +23,7 @@ const dateCourte = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
 export function ResumeCompteCourant({ compteSolde, compteEnrichies = [], budgetReel }) {
   const charges = useMemo(() => recurrences(compteEnrichies).charges, [compteEnrichies]);
   const dernieres = useMemo(
-    () => [...compteEnrichies].sort((a, b) => b.date.localeCompare(a.date) || b.ordre - a.ordre).slice(0, 3),
+    () => [...compteEnrichies].sort((a, b) => ordre(b.date, a.date) || b.ordre - a.ordre).slice(0, 3),
     [compteEnrichies]
   );
 

@@ -11,6 +11,7 @@
  *    déduction de sa catégorie.
  */
 import { moisDe, parMois, categorie } from "./compteCourant";
+import { ordre } from "./ordre";
 
 const mediane = (valeurs) => {
   const t = [...valeurs].sort((a, b) => a - b);
@@ -224,7 +225,7 @@ export function recurrences(enrichies) {
 
     for (const paquet of paquets) {
       const mois = [...new Set(paquet.map((o) => moisDe(o.date)))].sort();
-      const parDate = [...paquet].sort((a, b) => a.date.localeCompare(b.date));
+      const parDate = [...paquet].sort((a, b) => ordre(a.date, b.date));
       const derniere = parDate[parDate.length - 1];
       // Un prélèvement repose sur un mandat : deux mois suffisent. Un paiement
       // par carte ou un virement peuvent se ressembler deux mois de suite par
@@ -416,7 +417,7 @@ export function zoomCategorie(enrichies, id, mois) {
     nombre: achats.length,
     total,
     panierMoyen: achats.length ? Math.round(total / achats.length) : null,
-    parMois: [...parMoisMap.values()].sort((a, b) => a.mois.localeCompare(b.mois)),
+    parMois: [...parMoisMap.values()].sort((a, b) => ordre(a.mois, b.mois)),
     marchands: [...marchands.values()].sort((a, b) => b.total - a.total).slice(0, 5),
   };
 }
@@ -456,7 +457,7 @@ export function jeuxParMois(enrichies) {
     else l.gains += o.montant;
     mois.set(m, l);
   }
-  return [...mois.values()].sort((a, b) => a.mois.localeCompare(b.mois)).map((l) => ({ ...l, net: l.mises - l.gains }));
+  return [...mois.values()].sort((a, b) => ordre(a.mois, b.mois)).map((l) => ({ ...l, net: l.mises - l.gains }));
 }
 
 // ─── Flux ────────────────────────────────────────────────────────────────────
@@ -476,7 +477,7 @@ export function misDeCoteParMois(enrichies) {
     else l.entrant += o.montant;
     mois.set(m, l);
   }
-  return [...mois.values()].sort((a, b) => a.mois.localeCompare(b.mois)).map((l) => ({ ...l, net: l.sortant - l.entrant }));
+  return [...mois.values()].sort((a, b) => ordre(a.mois, b.mois)).map((l) => ({ ...l, net: l.sortant - l.entrant }));
 }
 
 /**

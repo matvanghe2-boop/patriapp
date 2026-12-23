@@ -1,5 +1,5 @@
-import { useState, useMemo, useEffect } from "react";
-import { ResponsiveContainer, Tooltip, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, ReferenceLine, ReferenceDot } from "recharts";
+import { useState, useMemo, useEffect, Suspense } from "react";
+import { ordre } from "../lib/ordre";
 import { TrendingUp, PiggyBank, Landmark, Wallet, ArrowUpRight, ArrowDownRight, Scale } from "lucide-react";
 import { Card, CardLabel, GhostButton, IconTrash, AddPanel, EmptyState, PageGlow, ChampNumerique, CARD_THEMES } from "./ui";
 import { eur, pct, pctPlain, compact, uid, guessEnvelope, ENVELOPE_META, computeDiversificationScore, computeInvestedCapital, investedCapitalAsOf, todayIso, netWorthDelta, projectMonthly, valeurPosition, lireNombre } from "../lib/finance";
@@ -30,7 +30,8 @@ import RemonterLeTemps from "./RemonterLeTemps";
 import AgendaFinancier from "./AgendaFinancier";
 import { enEurosConstants, inflationOfficielle } from "../lib/inflation";
 import { usePatrimoine } from "../lib/PatrimoineContext";
-import { TIME_FILTERS, getMonthsAgo, PointFinal, TimeFilterBar, ChartTooltip, PastilleOperations, RepereAnnotation } from "./CourbePatrimoineOutils";
+import { TIME_FILTERS, getMonthsAgo, TimeFilterBar } from "./CourbePatrimoineOutils";
+import { GraphePatrimoine } from "./graphes";
 import { creerAnnotation, placerAnnotations, LONGUEUR_MAX } from "../lib/annotations";
 import OnboardingCard from "./CarteBienvenue";
 import { ProfilReel, ProfileFreshness, formatDateFr } from "./ProfilMensuelOutils";
@@ -1073,129 +1074,22 @@ export default function Dashboard() {
           </div>
 
           <div className="h-52 mt-1">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={donneesCourbe} margin={{ left: -10, right: 5, top: 5 }}>
-                <defs>
-                  <linearGradient id="netWorthFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#10b981" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="projFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#10b981" stopOpacity={0.12} />
-                    <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="rgb(var(--c-slate-800))" vertical={false} />
-                <XAxis
-                  dataKey="cle" tickFormatter={(c) => libelleParCle[c] ?? ""}
-                  tick={{ fill: "rgb(var(--c-slate-500))", fontSize: 10 }} axisLine={false} tickLine={false} interval="preserveStartEnd"
-                />
-                <YAxis tickFormatter={compact} tick={{ fill: "rgb(var(--c-slate-500))", fontSize: 10 }} axisLine={false} tickLine={false} width={46} />
-                <Tooltip content={<ChartTooltip marqueursParCle={marqueursParCle} annotationsParCle={annotationsParCle} />} />
-                {/* Vertical reference line at "Aujourd'hui" */}
-                {cleAujourdhui && (
-                  <ReferenceLine x={cleAujourdhui} stroke="#475569" strokeDasharray="3 3" label={{ value: "Auj.", fill: "#475569", fontSize: 10 }} />
-                )}
-                {/*
-                  JALONS. La courbe montrait une trajectoire sans destination :
-                  on voyait monter, sans savoir vers quoi. Chaque objectif daté
-                  pose désormais son trait, et l'écart au trait se lit
-                  directement — c'est la question que l'écran Objectifs répond
-                  en chiffres, ici en un coup d'œil.
-                */}
-                {jalonsObjectifs.map((j) => (
-                  <ReferenceLine
-                    key={j.id}
-                    y={j.cible}
-                    stroke={j.atteint ? "#34d399" : "#fbbf24"}
-                    strokeDasharray="4 4"
-                    strokeOpacity={0.55}
-                    label={{ value: j.libelle, fill: j.atteint ? "#34d399" : "#fbbf24", fontSize: 9, position: "insideTopLeft" }}
-                  />
-                ))}
-                {/* Par poche : aires EMPILÉES, dont le sommet est le total. */}
-                {enPoches &&
-                  [
-                    ["poche_bourse", "Bourse", COULEURS_POCHES.bourse],
-                    ...decoupage.poches.map((p) => [p.cle, p.libelle, p.couleur]),
-                    ["poche_autres", "Autres", COULEURS_POCHES.autres],
-                  ].map(([cle, nom, couleur]) => (
-                    <Area
-                      key={cle}
-                      type="monotone"
-                      dataKey={cle}
-                      name={nom}
-                      stackId="poches"
-                      stroke={couleur}
-                      fill={couleur}
-                      fillOpacity={0.35}
-                      strokeWidth={1}
-                      isAnimationActive={false}
-                      connectNulls={false}
-                    />
-                  ))}
-                {/* Historical area */}
-                {!enPoches && <Area
-                  type="monotone"
-                  dataKey="value"
-                  name="Patrimoine net"
-                  stroke="#10b981"
-                  strokeWidth={2}
-                  fill="url(#netWorthFill)"
-                  connectNulls={false}
-                  // Un seul point dessiné, le dernier : il dit « c'est ici
-                  // qu'on en est ». Sans lui, l'œil doit chercher où la partie
-                  // mesurée s'arrête et où la projection commence.
-                  dot={<PointFinal serie={chartData} />}
-                  activeDot={{ r: 4 }}
-                />}
-                {/* Projection dashed line */}
-                <Line
-                  type="monotone"
-                  dataKey="projection"
-                  name="Projection"
-                  stroke="#10b981"
-                  strokeWidth={1.5}
-                  strokeDasharray="5 4"
-                  dot={false}
-                  strokeOpacity={0.55}
-                  connectNulls={true}
-                />
-                {/* Le plus haut de la période affichée : un repère, pas une
-                    fanfare. Il n'apparaît qu'avec assez de relevés pour qu'un
-                    « record » veuille dire quelque chose. */}
-                {pointRecord && (
-                  <ReferenceDot
-                    x={pointRecord.cle}
-                    y={pointRecord.value}
-                    r={4}
-                    fill="#fbbf24"
-                    stroke="rgb(var(--c-slate-950))"
-                    strokeWidth={1.5}
-                    isFront
-                    label={{ value: "Record", position: "top", fill: "#fbbf24", fontSize: 9 }}
-                  />
-                )}
-                {marqueurs.map((m) => (
-                  <ReferenceDot
-                    key={m.point.cle}
-                    x={m.point.cle}
-                    y={m.valeur}
-                    isFront
-                    shape={<PastilleOperations marqueur={m} />}
-                  />
-                ))}
-                {groupesAnnotations.map((g) => (
-                  <ReferenceDot
-                    key={`note-${g.point.cle}`}
-                    x={g.point.cle}
-                    y={g.valeur}
-                    isFront
-                    shape={<RepereAnnotation groupe={g} />}
-                  />
-                ))}
-              </ComposedChart>
-            </ResponsiveContainer>
+            <Suspense fallback={null}>
+              <GraphePatrimoine
+                donneesCourbe={donneesCourbe}
+                chartData={chartData}
+                libelleParCle={libelleParCle}
+                cleAujourdhui={cleAujourdhui}
+                jalonsObjectifs={jalonsObjectifs}
+                enPoches={enPoches}
+                decoupage={decoupage}
+                pointRecord={pointRecord}
+                marqueurs={marqueurs}
+                marqueursParCle={marqueursParCle}
+                groupesAnnotations={groupesAnnotations}
+                annotationsParCle={annotationsParCle}
+              />
+            </Suspense>
           </div>
           {vueCourbe === "poches" && !decoupage && (
             <p className="text-micro text-amber-300/90 mt-2">
@@ -1256,7 +1150,7 @@ export default function Dashboard() {
           )}
           {Array.isArray(annotations) && annotations.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Annotations de la courbe">
-              {[...annotations].sort((a, b) => a.date.localeCompare(b.date)).map((a) => (
+              {[...annotations].sort((a, b) => ordre(a.date, b.date)).map((a) => (
                 <li key={a.id} className="flex items-center gap-1 rounded-full border border-sky-400/25 bg-sky-500/5 pl-2.5 pr-1 py-0.5 text-micro text-sky-200">
                   <span aria-hidden="true">◆</span>
                   <span>{new Date(`${a.date}T00:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })} — {a.texte}</span>

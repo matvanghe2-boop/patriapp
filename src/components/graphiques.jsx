@@ -1,4 +1,5 @@
 import { useId, useMemo, useRef, useState } from "react";
+import { dateFr, nombreFr } from "../lib/formats";
 
 /**
  * Primitives graphiques écrites à la main, sans recharts.
@@ -359,7 +360,7 @@ export function decouperEnSemaines(jours = []) {
 /** « 2026-03-12 » → « jeudi 12 mars 2026 ». */
 export function libelleDate(iso) {
   const [a, m, j] = String(iso).split("-").map(Number);
-  return new Date(a, m - 1, j).toLocaleDateString("fr-FR", {
+  return dateFr(new Date(a, m - 1, j), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -378,7 +379,7 @@ export function totauxParMois(jours = []) {
   return totaux;
 }
 
-const formatDefaut = (n) => `${n > 0 ? "+" : ""}${Math.round(n).toLocaleString("fr-FR")} €`;
+const formatDefaut = (n) => `${n > 0 ? "+" : ""}${nombreFr(Math.round(n))} €`;
 const formatCourt = (n) => {
   const a = Math.abs(n);
   const signe = n > 0 ? "+" : n < 0 ? "−" : "";

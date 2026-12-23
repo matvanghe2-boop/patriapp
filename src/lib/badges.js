@@ -1,4 +1,5 @@
 import { todayIso, valeurReleve } from "./finance";
+import { ordre } from "./ordre";
 import { plafondLegal, PLAFONDS_LEGAUX } from "./plafondsLivrets";
 import { interetsQuinzaines } from "./livretsMouvements";
 import { revenusPassifsAnnuels } from "./revenusPassifs";
@@ -67,7 +68,7 @@ function historique(c) {
   return (Array.isArray(c.historique) ? c.historique : [])
     .map((p) => ({ date: jour(p?.date), valeur: valeurReleve(p) }))
     .filter((p) => p.date && Number.isFinite(p.valeur))
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => ordre(a.date, b.date));
 }
 
 /** Mois « AAAA-MM » suivant. */
@@ -159,7 +160,7 @@ function sangFroid(c) {
   const points = (Array.isArray(c.bourseHistory) ? c.bourseHistory : [])
     .filter((p) => p?.date && Number(p.valeur) > 0 && Number(p.capital) > 0)
     .map((p) => ({ date: jour(p.date), r: Number(p.valeur) / Number(p.capital) }))
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => ordre(a.date, b.date));
   const ventes = opsDeType(c, "VENTE").map((o) => jour(o.date));
   for (let i = 0; i < points.length; i++) {
     for (let j = i + 1; j < points.length && joursEntre(points[i].date, points[j].date) <= 31; j++) {

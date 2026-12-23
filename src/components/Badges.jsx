@@ -3,6 +3,7 @@ import { Medal, Lock } from "lucide-react";
 import { Card, PageGlow, CARD_THEMES } from "./ui";
 import Medaille, { MATIERES } from "./badges/Medaille";
 import Volume from "./volume/Volume";
+import ParTranches from "./ParTranches";
 import { volumePossible } from "./volume/support";
 import { usePersistentState } from "../lib/storage";
 import { useContexteBadges } from "../lib/useBadges";
@@ -96,7 +97,8 @@ export default function Badges() {
       {visibles.length === 0 ? (
         <p className="text-sm text-slate-500">Aucun badge ici pour l'instant.</p>
       ) : (
-        familles.map((f) => {
+        <ParTranches premiere={1}>
+        {familles.map((f) => {
           const duGroupe = visibles.filter((b) => b.famille === f.id);
           const tous = CATALOGUE.filter((b) => b.famille === f.id);
           const obtenus = tous.filter((b) => niveauAcquis(etat, b.id) > 0).length;
@@ -115,7 +117,8 @@ export default function Badges() {
               </ul>
             </section>
           );
-        })
+        })}
+        </ParTranches>
       )}
     </div>
   );

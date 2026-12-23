@@ -32,6 +32,12 @@ export const SCENES = {
   grandeMedaille: "medailles",
 };
 
+/** Télécharge le moteur puis chaque famille, une à une : à appeler dans un temps mort. */
+export async function prechargerVolumes() {
+  await import("./moteur");
+  for (const charger of Object.values(FAMILLES)) await charger();
+}
+
 export async function chargerScene(nom) {
   const [{ creerVue }, scenes] = await Promise.all([import("./moteur"), FAMILLES[SCENES[nom]]()]);
   return { creerVue, definition: scenes[nom] };

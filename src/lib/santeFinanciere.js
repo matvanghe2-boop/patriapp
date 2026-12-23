@@ -12,6 +12,7 @@
  */
 
 import { parMois } from "./compteCourant";
+import { ordre } from "./ordre";
 
 const borne = (x) => Math.max(0, Math.min(100, Math.round(x)));
 const etat = (score) => (score >= 75 ? "ok" : score >= 40 ? "attention" : "critique");
@@ -159,7 +160,7 @@ export function noterMois(historique = [], sante, mois) {
   if (existant && existant.score === entree.score && JSON.stringify(existant.criteres) === JSON.stringify(entree.criteres)) {
     return historique;
   }
-  return [...liste.filter((e) => e.mois !== mois), entree].sort((a, b) => a.mois.localeCompare(b.mois)).slice(-36);
+  return [...liste.filter((e) => e.mois !== mois), entree].sort((a, b) => ordre(a.mois, b.mois)).slice(-36);
 }
 
 /**

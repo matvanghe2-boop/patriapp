@@ -44,10 +44,13 @@ export function tournerEnCube({ sens, changer }) {
   // Le point de fuite se place au milieu de l'écran, pas au milieu de la page :
   // une page de trois écrans de haut pivoterait sinon autour d'un point que
   // personne ne voit, et ses bords fileraient en biais.
-  const milieu = (el) => `${Math.round(window.innerHeight / 2 - el.getBoundingClientRect().top)}px`;
+  const milieu = (cadre) => `${Math.round(window.innerHeight / 2 - cadre.top)}px`;
   const jeton = ++rotation;
-  racine.style.setProperty("--cube-prof", `${Math.round(zone.getBoundingClientRect().width / 2)}px`);
-  racine.style.setProperty("--cube-y-avant", milieu(zone));
+  // Une seule lecture, AVANT toute écriture : dans l'autre ordre, le navigateur
+  // refaisait tout le style de l'écran qu'on quitte.
+  const depart = zone.getBoundingClientRect();
+  racine.style.setProperty("--cube-prof", `${Math.round(depart.width / 2)}px`);
+  racine.style.setProperty("--cube-y-avant", milieu(depart));
   racine.setAttribute("data-cube", sens);
 
   const nettoyer = () => {
@@ -62,7 +65,7 @@ export function tournerEnCube({ sens, changer }) {
     const transition = document.startViewTransition(() => {
       changer();
       const arrivee = document.getElementById("contenu-principal");
-      if (arrivee) racine.style.setProperty("--cube-y-apres", milieu(arrivee));
+      if (arrivee) racine.style.setProperty("--cube-y-apres", milieu(arrivee.getBoundingClientRect()));
     });
     transition.finished.then(nettoyer, nettoyer);
     // Une rotation remplacée par une autre (deux onglets cliqués coup sur

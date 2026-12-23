@@ -1,3 +1,4 @@
+import { ordre } from "./ordre";
 /**
  * Annotations de la courbe du patrimoine : les événements de vie que les
  * chiffres ne racontent pas — un premier salaire, l'aide des parents, un
@@ -29,7 +30,7 @@ export function placerAnnotations(annotations = [], points = [], cleValeur = "va
   const premiere = mesures[0].date;
   const derniere = mesures[mesures.length - 1].date;
   const groupes = new Map();
-  for (const a of [...(annotations || [])].sort((x, y) => x.date.localeCompare(y.date))) {
+  for (const a of [...(annotations || [])].sort((x, y) => ordre(x.date, y.date))) {
     if (!a?.date || a.date < premiere || a.date > derniere) continue;
     let cible = mesures[0];
     for (const m of mesures) {
@@ -44,4 +45,4 @@ export function placerAnnotations(annotations = [], points = [], cleValeur = "va
 
 /** Annotations d'une année civile, pour la rétrospective. */
 export const annotationsDeLAnnee = (annotations = [], an) =>
-  (annotations || []).filter((a) => String(a.date).startsWith(String(an))).sort((x, y) => x.date.localeCompare(y.date));
+  (annotations || []).filter((a) => String(a.date).startsWith(String(an))).sort((x, y) => ordre(x.date, y.date));

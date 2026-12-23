@@ -12,6 +12,7 @@
  * entrée (positif).
  */
 import { soldeActuel } from "./compteCourant";
+import { ordre } from "./ordre";
 import { applyOperationsToBourse, uid } from "./finance";
 import { ajouterMouvement } from "./livretsMouvements";
 
@@ -69,7 +70,7 @@ export function mouvementsAutresComptes({ bourse, livrets } = {}) {
       });
     }
   }
-  return liste.sort((a, b) => a.date.localeCompare(b.date));
+  return liste.sort((a, b) => ordre(a.date, b.date));
 }
 
 /**
@@ -145,7 +146,7 @@ export function estimerSolde({ releves, provisoires = [], mouvements = [], opera
     soldeReleve: base.solde,
     date: base.date,
     ajustement,
-    provisoires: provisoiresRetenus.sort((a, b) => a.date.localeCompare(b.date)),
+    provisoires: provisoiresRetenus.sort((a, b) => ordre(a.date, b.date)),
     provisoiresEnDouble: saisis.filter((p) => doublons.has(p.id)).map((p) => ({ ...p, double: doublons.get(p.id) })),
     autres,
     horsCompte: (mouvements || []).filter((m) => m.horsCompteCourant && m.date > base.date),
@@ -163,7 +164,7 @@ export function estimerSolde({ releves, provisoires = [], mouvements = [], opera
 export function virementsSansCorrespondance(enrichies, liens) {
   return (enrichies || [])
     .filter((o) => o.famille === "interne" && o.analyse?.type === "virement" && !liens.has(o.id) && !o.lienIgnore)
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => ordre(b.date, a.date));
 }
 
 /** Enregistre dans le portefeuille le versement (ou retrait) lu dans le relevé. */

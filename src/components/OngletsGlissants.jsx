@@ -39,7 +39,10 @@ export default function OngletsGlissants({
     if (!barre) return;
     const el = barre.querySelector('[aria-selected="true"]');
     if (!el) return;
-    setCurseur({ x: el.offsetLeft, largeur: el.offsetWidth });
+    const x = el.offsetLeft;
+    const largeur = el.offsetWidth;
+    // Même place : garder le même objet évite un second rendu pour rien.
+    setCurseur((c) => (c?.x === x && c.largeur === largeur ? c : { x, largeur }));
   }, []);
 
   useLayoutEffect(() => {

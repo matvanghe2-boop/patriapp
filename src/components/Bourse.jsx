@@ -38,6 +38,7 @@ import PeaFiscalWidget from "./PeaFiscalWidget";
 import { ForeignCurrencyWarning, EligibilitePeaWarning } from "./AvertissementsPortefeuille";
 import CashPocketCard from "./CashPocketCard";
 import AddPositionPanel from "./AddPositionPanel";
+import ParTranches from "./ParTranches";
 
 // `cle` est le nom sous lequel l'indice est rangé dans `bourseHistory`. Il
 // vivait jusqu'ici en dur dans `captureSnapshot` ; le rattrapage en a besoin
@@ -368,7 +369,7 @@ export default function Bourse() {
       />
 
       {subTab === "portefeuille" && (
-      <>
+      <ParTranches premiere={2}>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Le halo reprend le SENS de la séance, que le pourcentage écrit
@@ -783,7 +784,7 @@ export default function Bourse() {
         replie={replie("investissementProgramme")}
         onBasculer={basculer("investissementProgramme")}
       />
-      </>
+      </ParTranches>
       )}
 
       {/*

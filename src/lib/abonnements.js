@@ -1,6 +1,8 @@
 import { lireNombre, todayIso, projectMonthly } from "./finance";
+import { ordre } from "./ordre";
 import { normaliser } from "./compteCourant";
 import { mensualiser } from "./doublonsAbonnements";
+import { nombreFr } from "./formats";
 
 /**
  * Abonnements — tout ce que l'onglet calcule, sans interface.
@@ -273,10 +275,19 @@ const MOTS_VIDES = new Set([
   "THE", "LES", "DES", "DE", "DU", "LA", "LE", "ET", "PLUS", "SERVICES", "SERVICE", "FRANCE", "PAYMENT", "PAYMENTS",
 ]);
 
-const mots = (texte) =>
-  normaliser(texte)
-    .split(/[^A-Z0-9&]+/)
-    .filter((m) => m.length >= 3 && !MOTS_VIDES.has(m));
+const motsConnus = new Map();
+// Gardés : le rapprochement compare chaque abonnement à chaque débit du relevé.
+function mots(texte) {
+  let liste = motsConnus.get(texte);
+  if (!liste) {
+    if (motsConnus.size > 5000) motsConnus.clear();
+    liste = normaliser(texte)
+      .split(/[^A-Z0-9&]+/)
+      .filter((m) => m.length >= 3 && !MOTS_VIDES.has(m));
+    motsConnus.set(texte, liste);
+  }
+  return liste;
+}
 
 /**
  * Un abonnement correspond-il à une clé de marchand du relevé ? La clé posée
@@ -289,8 +300,8 @@ export function correspond(sub, cle) {
   if (sub.cleCompte) return sub.cleCompte === cle;
   const attendus = mots(sub.label);
   if (attendus.length === 0) return false;
-  const presents = new Set(mots(cle));
-  return attendus.every((m) => presents.has(m));
+  const presents = mots(cle);
+  return attendus.every((m) => presents.includes(m));
 }
 
 const euros = (centimes) => Math.round(Math.abs(centimes)) / 100;
@@ -313,7 +324,7 @@ const proches = (a, b) => Math.abs(a - b) <= Math.max(0.05, Math.abs(b) * 0.01);
  */
 function verifier(sub, ops, finDonnees) {
   if (ops.length === 0) return { trouve: false };
-  const tries = [...ops].sort((a, b) => a.date.localeCompare(b.date));
+  const tries = [...ops].sort((a, b) => ordre(a.date, b.date));
   const derniereOp = tries[tries.length - 1];
   const derniere = { date: derniereOp.date, montant: euros(derniereOp.montant) };
 
@@ -358,7 +369,7 @@ function verifier(sub, ops, finDonnees) {
   return { trouve: true, derniere, ancien, depuis, alerte, detail, nombre: tries.length };
 }
 
-const fmt = (v) => `${v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+const fmt = (v) => `${nombreFr(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 const dateFr = (iso) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 

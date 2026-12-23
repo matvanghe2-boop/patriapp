@@ -1,5 +1,7 @@
 import * as T from "three";
 import { appareilEconome, effetsVivants } from "../../lib/mouvement";
+import { quandLibre } from "../../lib/tempsMort";
+import { compiler } from "./compilation";
 import { PI, TOUR, couleur, vec, vider } from "./formes";
 
 /**
@@ -13,6 +15,10 @@ import { PI, TOUR, couleur, vec, vider } from "./formes";
  * au repos (les médailles) se rendort, et la boucle s'arrête quand plus
  * personne n'a rien à dessiner. Animations coupées, effets sobres ou appareil
  * économe : une image fixe, redessinée seulement quand les données changent.
+ *
+ * Rien ne fige la page non plus : les objets s'installent un par un dans les
+ * temps morts, et n'apparaissent qu'une fois leurs matières compilées par la
+ * carte graphique, de son côté (voir compilation.js).
  *
  * CHARGÉ À LA DEMANDE avec three.js (voir catalogue.js et Volume.jsx).
  *
@@ -62,6 +68,9 @@ function demarrer() {
   if (rendu) return;
   rendu = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   rendu.setPixelRatio(1);
+  // Relire le journal de chaque matière attend la carte graphique : compilation.js
+  // vérifie le résultat une fois qu'elle a fini.
+  rendu.debug.checkShaderErrors = false;
   rendu.outputEncoding = T.sRGBEncoding;
   rendu.toneMapping = T.ACESFilmicToneMapping;
   rendu.toneMappingExposure = 1.08;
@@ -76,7 +85,11 @@ function demarrer() {
   // three.js recharge les formes, mais pas les reflets calculés.
   rendu.domElement.addEventListener("webglcontextrestored", () => {
     reflets = studio();
-    for (const v of VUES) if (v.scene) v.scene.environment = reflets;
+    for (const v of VUES) {
+      if (!v.scene) continue;
+      v.scene.environment = reflets;
+      v.prete = compiler(rendu, v.scene, v.camera);
+    }
     toutReveiller();
   });
   // Réglages d'apparence (sur <html>) et mode discret (sur <body>).
@@ -127,7 +140,6 @@ function creerEtiquette(cadre, repere, classe) {
 }
 
 export function creerVue(cadre, definition, donnees, { pret, evenement, panne } = {}) {
-  demarrer();
   const o = definition.options;
   const toile = document.createElement("canvas");
   toile.setAttribute("aria-hidden", "true");
@@ -145,6 +157,8 @@ export function creerVue(cadre, definition, donnees, { pret, evenement, panne } 
     but: null,
     t: 0,
     force: 3,
+    /** Les matières sont-elles compilées ? Interrogée à chaque image tant que non. */
+    prete: () => false,
     actif: 0,
     prise: false,
     etroit: false,
@@ -176,6 +190,7 @@ export function creerVue(cadre, definition, donnees, { pret, evenement, panne } 
     vider(v.fixe);
     v.cle = definition.cle?.(v.donnees);
     v.image = definition.construire(v.groupe, v) || (() => {});
+    v.prete = compiler(rendu, v.scene, v.camera);
   }
 
   function dimensionner() {
@@ -241,21 +256,37 @@ export function creerVue(cadre, definition, donnees, { pret, evenement, panne } 
 
   // ── Écran, taille, doigt et souris ─────────────────────────────────────────
   const taille = new ResizeObserver(dimensionner);
+  const etape = (travail) => () => {
+    if (!VUES.has(v)) return;
+    try {
+      travail();
+    } catch (e) {
+      v.tomber(e);
+    }
+  };
   const guetEcran = new IntersectionObserver(
     ([e]) => {
       v.ecran = e.isIntersecting;
       if (!v.ecran) return;
-      if (!v.scene) {
-        try {
-          installer();
-        } catch (e) {
-          v.tomber(e);
-          return;
-        }
-        taille.observe(cadre);
+      if (v.scene) {
+        v.surEntree?.();
+        v.reveiller();
+      } else if (!v.demandee) {
+        v.demandee = true;
+        // Chacun son tour : trois objets sur un même écran se construisaient
+        // dans la même image, en plein changement d'onglet.
+        if (!rendu) quandLibre(etape(demarrer));
+        quandLibre(
+          etape(() => {
+            demarrer();
+            installer();
+            taille.observe(cadre);
+            if (!v.ecran) return;
+            v.surEntree?.();
+            v.reveiller();
+          })
+        );
       }
-      v.surEntree?.();
-      v.reveiller();
     },
     { rootMargin: "80px" }
   );
@@ -339,9 +370,10 @@ function toutReveiller() {
   for (const v of VUES) v.reveiller();
 }
 
-/** Cette vue a-t-elle une image à dessiner maintenant ? */
+/** Cette vue a-t-elle une image à dessiner maintenant ? `null` : pas encore prête. */
 function doitDessiner(v) {
   if (!v.ecran || !v.scene || !v.w) return false;
+  if (!v.prete()) return null;
   if (v.calme) return --v.force >= 0;
   if (!v.o.repos) return true;
   return (
@@ -359,10 +391,11 @@ function boucle(maintenant) {
   for (const v of VUES) {
     v.calme = calme;
     v.discret = discret;
-    if (!doitDessiner(v)) continue;
-    encore = true;
     try {
-      dessiner(v, dt);
+      const aDessiner = doitDessiner(v);
+      // `null` : la carte graphique compile encore, on reviendra voir.
+      if (aDessiner !== false) encore = true;
+      if (aDessiner) dessiner(v, dt);
     } catch (e) {
       v.tomber(e);
     }

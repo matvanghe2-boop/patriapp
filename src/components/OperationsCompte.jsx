@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react";
+import { ordre } from "../lib/ordre";
 import {
   ShoppingCart, UtensilsCrossed, Car, House, Zap, Smartphone, Repeat, ShoppingBag, Ticket, Plane,
   Dumbbell, HeartPulse, Dices, Banknote, Landmark, FileText, ArrowUpRight, ArrowDownLeft, CircleDashed,
@@ -149,7 +150,7 @@ export default function OperationsCompte({
   // d'une journée, l'ordre inverse du relevé, pour que le solde affiché en tête
   // du jour soit bien celui de la dernière opération.
   const jours = useMemo(() => {
-    const triees = [...visibles].sort((a, b) => b.date.localeCompare(a.date) || b.ordre - a.ordre);
+    const triees = [...visibles].sort((a, b) => ordre(b.date, a.date) || b.ordre - a.ordre);
     const groupes = [];
     for (const op of triees) {
       const dernier = groupes[groupes.length - 1];

@@ -1,4 +1,5 @@
 import { dividendeNet } from "../../shared/eligibilitePea";
+import { nombreFr } from "./formats";
 
 /**
  * Identifiant local d'une entité saisie (position, opération, note, jalon…).
@@ -16,13 +17,13 @@ export const uid = () =>
 
 // Un montant qui s'arrondit à zéro s'écrit « 0,00 € », jamais « -0,00 € ».
 export const eur = (n, digits = 0) =>
-  (Math.abs(n) < 0.5 / 10 ** digits ? 0 : n ?? 0).toLocaleString("fr-FR", {
+  nombreFr(Math.abs(n) < 0.5 / 10 ** digits ? 0 : n ?? 0, {
     style: "currency", currency: "EUR", maximumFractionDigits: digits,
   });
 
 /** Montant signé (+/−), pour un gain ou une perte. Un zéro ne porte pas de signe. */
 export const eurSigne = (n, digits = 2) =>
-  (n ?? 0).toLocaleString("fr-FR", {
+  nombreFr(n ?? 0, {
     style: "currency", currency: "EUR", minimumFractionDigits: digits, maximumFractionDigits: digits, signDisplay: "exceptZero",
   });
 

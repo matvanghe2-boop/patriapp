@@ -1,7 +1,6 @@
-import React from "react";
+import React, { lazy, Suspense, useEffect } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
-import Login, { LOCAL_ONLY_FLAG } from "./components/Login.jsx";
 import { isSupabaseConfigured } from "./lib/supabaseClient";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import MiseAJourDisponible from "./components/MiseAJourDisponible.jsx";
@@ -15,22 +14,43 @@ import "./index.css";
 import "./effets.css";
 import "./scenes.css";
 import { installerJournal } from "./lib/journalErreurs";
+import { LOCAL_ONLY_FLAG } from "./lib/modeLocal";
+import { prechargerOngletCourant } from "./lib/onglets";
+import { fermerEcranDemarrage } from "./lib/ecranDemarrage";
 
 // Erreurs non rattrapées et promesses rejetées : gardées dans le journal de
 // l'appareil (voir journalErreurs.js), jamais envoyées.
 installerJournal();
 
+// Le code du premier écran part maintenant, en parallèle de la vérification de
+// la session : il partait après, une fois App monté.
+const premierEcran = prechargerOngletCourant();
+/** Au-delà, l'application s'affiche sans attendre son premier écran. */
+const ATTENTE_PREMIER_ECRAN_MS = 400;
+
+// Une fois connecté, l'écran de connexion ne sert plus à rien.
+const Login = lazy(() => import("./components/Login.jsx"));
+
+function Connexion() {
+  useEffect(fermerEcranDemarrage, []);
+  return <Login />;
+}
+
+function Attente() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-950">
+      <div role="status" className="text-sm text-slate-500">
+        Chargement…
+      </div>
+    </div>
+  );
+}
+
 function AuthGate() {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950">
-        <div role="status" className="text-sm text-slate-500">
-          Chargement…
-        </div>
-      </div>
-    );
+    return <Attente />;
   }
   // Tant qu'aucune déconnexion explicite n'a eu lieu, la session Supabase
   // persiste automatiquement (voir supabaseClient.js) — donc `user` reste
@@ -39,7 +59,13 @@ function AuthGate() {
   // local : une variable d'environnement oubliée au déploiement ne doit pas
   // transformer l'écran de connexion en cul-de-sac.
   const localOnly = !isSupabaseConfigured && sessionStorage.getItem(LOCAL_ONLY_FLAG) === "1";
-  if (!user && !localOnly) return <Login />;
+  if (!user && !localOnly) {
+    return (
+      <Suspense fallback={<Attente />}>
+        <Connexion />
+      </Suspense>
+    );
+  }
 
   // Le provider patrimonial n'est monté qu'une fois l'utilisateur connu :
   // usePersistentState interroge Supabase dès son montage, il ne doit pas
@@ -56,7 +82,7 @@ function AuthGate() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(
+const application = (
   <React.StrictMode>
     <ErrorBoundary>
       <AuthProvider>
@@ -75,6 +101,13 @@ ReactDOM.createRoot(document.getElementById("root")).render(
       </AuthProvider>
     </ErrorBoundary>
   </React.StrictMode>
+);
+
+// L'écran de démarrage couvre la page : autant rendre l'application en une
+// fois, premier écran compris, que calculer d'abord une coquille que personne
+// ne voit et tout remettre en page ensuite.
+Promise.race([premierEcran, new Promise((suite) => setTimeout(suite, ATTENTE_PREMIER_ECRAN_MS))]).then(() =>
+  ReactDOM.createRoot(document.getElementById("root")).render(application)
 );
 
 // Service worker : rend l'app installable (icône écran d'accueil / bureau)

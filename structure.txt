@@ -112,6 +112,7 @@ public/univers/fr-small.json
 public/univers/russell2000.json
 public/univers/sbf120.json
 public/univers/stoxx600.json
+scripts/banc-fluidite.mjs
 scripts/couleurs-logos.mjs
 scripts/generate-structure.mjs
 scripts/importer-ishares.mjs
@@ -178,6 +179,7 @@ src/components/AvertissementsPortefeuille.jsx
 src/components/BackupReminder.jsx
 src/components/BadgeFraicheurCours.jsx
 src/components/Badges.jsx
+src/components/BandeauChiffrement.jsx
 src/components/BandeauStockage.jsx
 src/components/BandeauStockage.test.jsx
 src/components/BilanMensuel.jsx
@@ -238,6 +240,7 @@ src/components/Immobilier.jsx
 src/components/ImportReleve.jsx
 src/components/IndicateurGlissant.jsx
 src/components/IndicesWidget.jsx
+src/components/Indisponible.jsx
 src/components/InflationPerso.jsx
 src/components/InteretsFinAnnee.jsx
 src/components/InvestissementProgramme.jsx
@@ -279,6 +282,8 @@ src/components/OriginePatrimoine.jsx
 src/components/PaletteCommandes.jsx
 src/components/PanneauTransparence.jsx
 src/components/PanneauTransparence.test.jsx
+src/components/ParTranches.jsx
+src/components/ParTranches.test.jsx
 src/components/PeaFiscalWidget.jsx
 src/components/PerHistorique.jsx
 src/components/PilesAllocation.jsx
@@ -344,8 +349,15 @@ src/components/badges/Medaille.css
 src/components/badges/Medaille.jsx
 src/components/badges/iconesBadges.js
 src/components/devisesEcrans.test.jsx
+src/components/differe.jsx
+src/components/differe.test.jsx
 src/components/gestes.jsx
 src/components/gestesEnMasse.test.jsx
+src/components/graphes/GrapheCascade.jsx
+src/components/graphes/GraphePatrimoine.jsx
+src/components/graphes/GrapheRevenus.jsx
+src/components/graphes/GrapheTrajectoire.jsx
+src/components/graphes/index.js
 src/components/graphiques.jsx
 src/components/graphiques.test.jsx
 src/components/modeDiscret.test.jsx
@@ -368,6 +380,7 @@ src/components/volume/Chiffre.jsx
 src/components/volume/Volume.css
 src/components/volume/Volume.jsx
 src/components/volume/catalogue.js
+src/components/volume/compilation.js
 src/components/volume/ecrans.test.jsx
 src/components/volume/formes.js
 src/components/volume/masqueTerres.js
@@ -379,6 +392,7 @@ src/components/volume/scenes/medailles.js
 src/components/volume/scenes/projets.js
 src/components/volume/scenes/reperes.js
 src/components/volume/support.js
+src/decoupage.test.js
 src/effets.css
 src/index.css
 src/lib/ApparenceContext.jsx
@@ -415,6 +429,7 @@ src/lib/calendrierManuel.test.js
 src/lib/cascade.js
 src/lib/cascade.test.js
 src/lib/categorisationAssistee.js
+src/lib/chargeurs.js
 src/lib/chiffreAffairesZones.js
 src/lib/chiffreAffairesZones.test.js
 src/lib/chiffrement.js
@@ -448,6 +463,7 @@ src/lib/doublonsAbonnements.js
 src/lib/doublonsAbonnements.test.js
 src/lib/echeances.js
 src/lib/echeances.test.js
+src/lib/ecranDemarrage.js
 src/lib/epargne.js
 src/lib/epargne.test.js
 src/lib/exportOperations.js
@@ -462,6 +478,8 @@ src/lib/finance.js
 src/lib/finance.test.js
 src/lib/fonctionsGlobales.test.js
 src/lib/formatPct.test.js
+src/lib/formats.js
+src/lib/formats.test.js
 src/lib/glisse.js
 src/lib/haptique.js
 src/lib/histoireTaux.js
@@ -490,6 +508,7 @@ src/lib/livretsMouvements.test.js
 src/lib/marqueursCourbe.js
 src/lib/marqueursCourbe.test.js
 src/lib/migrations.js
+src/lib/modeLocal.js
 src/lib/moments.js
 src/lib/moments.test.js
 src/lib/morph.js
@@ -501,6 +520,9 @@ src/lib/notionDuJour.test.js
 src/lib/notionsCatalogue.js
 src/lib/objectifs.js
 src/lib/objectifs.test.js
+src/lib/onglets.js
+src/lib/onglets.test.js
+src/lib/ordre.js
 src/lib/pairs.js
 src/lib/pairs.test.js
 src/lib/pastilles.js
@@ -547,6 +569,7 @@ src/lib/seance.js
 src/lib/seance.test.js
 src/lib/sectors.js
 src/lib/sectors.test.js
+src/lib/serviceWorker.test.js
 src/lib/sons.js
 src/lib/sons.test.js
 src/lib/splits.test.js
@@ -557,6 +580,7 @@ src/lib/storage.test.jsx
 src/lib/styleGraphique.js
 src/lib/supabaseClient.js
 src/lib/syncStatus.js
+src/lib/tempsMort.js
 src/lib/themes.js
 src/lib/thermometre.js
 src/lib/thermometre.test.js

@@ -35,7 +35,9 @@
     <script src="/orbit-splash.js"></script>
   </head>
   <body class="bg-slate-950">
-    <orbit-splash app-name="Patrium" theme="finance"></orbit-splash>
+    <!-- "manual" : l'application le ferme dès que son premier écran est peint
+         (src/lib/ecranDemarrage.js), au lieu d'attendre trois secondes. -->
+    <orbit-splash app-name="Patrium" theme="finance" manual></orbit-splash>
     <!-- "static" au lieu de "compact" : le header défile au lieu de rester
          collé, pour ne pas doubler la barre de navigation de l'app. -->
     <orbit-header app-name="Patrium" theme="finance" static></orbit-header>

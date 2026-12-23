@@ -1,4 +1,5 @@
 import { todayIso } from "./finance";
+import { ordre } from "./ordre";
 import { recurrences } from "./analyseCompte";
 import { RATES_CATALOG } from "../../shared/ratesCatalog";
 
@@ -54,7 +55,7 @@ export function inflationCharges(enrichies = [], { moisMin = 2 } = {}) {
   const parId = new Map((enrichies || []).map((o) => [o.id, o]));
   const lignes = [];
   for (const c of charges) {
-    const ops = c.ids.map((id) => parId.get(id)).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
+    const ops = c.ids.map((id) => parId.get(id)).filter(Boolean).sort((a, b) => ordre(a.date, b.date));
     if (ops.length < 2) continue;
     const premier = ops[0];
     const dernier = ops[ops.length - 1];

@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useCallback } from "react";
+import { ordre } from "./ordre";
 import { usePersistentState } from "./storage";
 import { weightedAverageRate, upsertByDate, todayIso, valeurPosition, coutPosition, rebaselineLedger } from "./finance";
 import { enrichir } from "./compteCourant";
@@ -299,7 +300,7 @@ export function PatrimoineProvider({ children }) {
   // réels. Les deux valeurs saisies à la main (`cash`, `profile`) restent
   // stockées : elles reprennent la main si tous les relevés sont retirés.
   const compteEnrichies = useMemo(() => {
-    const dernierReleve = [...compteReleves].sort((a, b) => String(a.fin).localeCompare(String(b.fin))).pop();
+    const dernierReleve = [...compteReleves].sort((a, b) => ordre(String(a.fin), String(b.fin))).pop();
     return enrichir(compteOperations, { regles: compteRegles, titulaire: dernierReleve?.titulaire || null });
   }, [compteOperations, compteRegles, compteReleves]);
   // Versements PEA et mouvements de livrets : ils passent par le compte

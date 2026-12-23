@@ -44,19 +44,29 @@ export function feriesEuronext(annee) {
   return new Set([`${annee}-01-01`, decaler(-2), decaler(1), `${annee}-05-01`, `${annee}-12-25`, `${annee}-12-26`]);
 }
 
+let formateurParis = null;
+/**
+ * Un seul formateur pour toute la visite : c'est lui qui coûte, pas la lecture
+ * de l'heure. Créé au premier usage, pour ne pas retarder le démarrage.
+ */
+function formateurDeParis() {
+  formateurParis ??= new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Paris",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    weekday: "short",
+    hourCycle: "h23",
+  });
+  return formateurParis;
+}
+
 /** Date, jour de semaine et minute de la journée, à l'heure de Paris. */
 function heureDeParis(date) {
   const parties = Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Europe/Paris",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      weekday: "short",
-      hourCycle: "h23",
-    })
+    formateurDeParis()
       .formatToParts(date)
       .map((p) => [p.type, p.value])
   );

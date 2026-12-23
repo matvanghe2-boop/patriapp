@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ordre } from "../lib/ordre";
 import { CalendarClock, X, TrendingUp, TrendingDown, ShieldCheck, RefreshCw, Play } from "lucide-react";
 import Recit, { Etiquette } from "./Recit";
 import Montant from "./Montant";
@@ -177,7 +178,7 @@ export function construireBilan({
   const seuil = new Date(aujourdhui.getTime() - 30 * 86400000);
   const anciens = (historyPast || [])
     .filter((h) => h?.date && new Date(h.date) <= seuil)
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    .sort((a, b) => ordre(String(a.date), String(b.date)));
   const reference = anciens[anciens.length - 1];
 
   if (reference && reference.value > 0) {

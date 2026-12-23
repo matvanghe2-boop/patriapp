@@ -141,15 +141,20 @@ function tracer(svg) {
   const fin = [];
 
   if (genre === "recharts") {
-    courbesRecharts(svg).forEach((p) => {
-      // Longueur relue au dernier moment : la courbe a pu changer depuis sa
-      // préparation (largeur enfin connue, cours arrivé entre-temps).
-      const l = longueur(p);
+    // Longueur relue au dernier moment : la courbe a pu changer depuis sa
+    // préparation (largeur enfin connue, cours arrivé entre-temps). Toutes les
+    // lectures d'abord, puis les écritures, puis UN calcul de style pour tout
+    // le graphique : un par courbe refaisait la mise en page à chaque fois.
+    const courbes = courbesRecharts(svg).map((p) => [p, longueur(p)]);
+    courbes.forEach(([p, l]) => {
       if (!l) return nettoyer(p, ["stroke-dasharray", "stroke-dashoffset"]);
       p.style.transition = "none";
       p.style.strokeDasharray = `${l}`;
       p.style.strokeDashoffset = `${l}`;
-      void p.getBoundingClientRect();
+    });
+    if (courbes.length > 0) void svg.getBoundingClientRect();
+    courbes.forEach(([p, l]) => {
+      if (!l) return;
       p.style.transition = `stroke-dashoffset ${DUREE_TRACE_MS}ms ${COURBE} ${depart}ms`;
       p.style.strokeDashoffset = "0";
       fin.push(() => nettoyer(p, ["stroke-dasharray", "stroke-dashoffset", "transition"]));

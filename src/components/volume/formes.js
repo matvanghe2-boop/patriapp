@@ -126,15 +126,19 @@ export function tige(a, b, r, matiere, n = 12) {
   return o;
 }
 
-/** Plusieurs formes [géométrie, x, y, z, ry, rz] fondues en une seule : un seul dessin. */
+/** Plusieurs formes [géométrie, x, y, z, ry, rz, hauteur] fondues en une seule : un seul dessin. */
 export function fondre(liste) {
   const P = [];
   const N = [];
   const v = new T.Vector3();
   const nm = new T.Matrix3();
-  for (const [g0, x = 0, y = 0, z = 0, ry = 0, rz = 0] of liste) {
-    const g = g0.index ? g0.toNonIndexed() : g0;
-    const M = new T.Matrix4().makeRotationFromEuler(new T.Euler(0, ry, rz)).setPosition(x, y, z);
+  const etirer = new T.Vector3();
+  // Une même forme revient des dizaines de fois : elle n'est dépliée qu'une fois.
+  const depliees = new Map();
+  for (const [g0, x = 0, y = 0, z = 0, ry = 0, rz = 0, sy = 1] of liste) {
+    let g = depliees.get(g0);
+    if (!g) depliees.set(g0, (g = g0.index ? g0.toNonIndexed() : g0));
+    const M = new T.Matrix4().makeRotationFromEuler(new T.Euler(0, ry, rz)).scale(etirer.set(1, sy, 1)).setPosition(x, y, z);
     nm.getNormalMatrix(M);
     const { position: p, normal: n } = g.attributes;
     for (let i = 0; i < p.count; i++) {

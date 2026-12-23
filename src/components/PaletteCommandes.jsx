@@ -136,6 +136,14 @@ export function construireIndex({
   return items;
 }
 
+/**
+ * L'index, construit au premier besoin s'il est donné sous forme de fonction.
+ *
+ * Il porte toutes les opérations du relevé : le bâtir à chaque ouverture de
+ * l'application, palette fermée, retardait le premier écran pour rien.
+ */
+export const lireIndex = (index) => (typeof index === "function" ? index() : index);
+
 /** Détail d'une entrée : ce qui la situe, puis sa somme, masquable. */
 export function DetailEntree({ entree }) {
   const { detail, montant, categorie } = entree;
@@ -161,7 +169,7 @@ export default function PaletteCommandes({ ouvert, onFermer, index = [], actions
       .filter((a) => !q || sansAccent(`${a.libelle} ${a.motsCles || ""}`).includes(q))
       .map((a) => ({ ...a, categorie: "Action", estAction: true }));
     if (!q) return cmds.slice(0, 8);
-    const trouves = index.filter((i) => i.cle.includes(q)).slice(0, 12);
+    const trouves = lireIndex(index).filter((i) => i.cle.includes(q)).slice(0, 12);
     return [...cmds, ...trouves];
   }, [requete, index, actions]);
 

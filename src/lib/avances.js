@@ -1,4 +1,5 @@
 import { todayIso, lireNombre } from "./finance";
+import { ordre } from "./ordre";
 import { normaliser } from "./compteCourant";
 
 /**
@@ -55,7 +56,7 @@ export function rapprocherAvances(avances = [], enrichies = []) {
 
   const credits = (enrichies || [])
     .filter((o) => o.montant > 0 && o.analyse?.type === "virement")
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => ordre(a.date, b.date));
 
   const parPersonne = new Map();
   for (const r of resultats.values()) {
@@ -66,7 +67,7 @@ export function rapprocherAvances(avances = [], enrichies = []) {
   }
 
   for (const liste of parPersonne.values()) {
-    liste.sort((a, b) => a.avance.date.localeCompare(b.avance.date));
+    liste.sort((a, b) => ordre(a.avance.date, b.avance.date));
     const personne = liste[0].avance.personne;
     for (const op of credits) {
       if (!vientDe(op, personne)) continue;

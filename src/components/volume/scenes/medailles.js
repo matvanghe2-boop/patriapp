@@ -114,6 +114,8 @@ function formeIcone(svg) {
   const r = 0.05;
   const morceaux = [];
   const bille = new T.SphereGeometry(r, 8, 6);
+  // Un seul segment, haut de 1, étiré à la longueur de chacun.
+  const segment = new T.CylinderGeometry(r, r, 1, 8, 1, true);
   for (const trait of lireTraits(svg)) {
     const P = trait.map(([x, y]) => [(x - 12) * ECHELLE, (12 - y) * ECHELLE]);
     P.forEach(([x, y], i) => {
@@ -123,12 +125,13 @@ function formeIcone(svg) {
       const l = Math.hypot(x - x0, y - y0);
       if (l < 1e-4) return;
       morceaux.push([
-        new T.CylinderGeometry(r, r, l, 8, 1, true),
+        segment,
         (x + x0) / 2,
         (y + y0) / 2,
         0,
         0,
         Math.atan2(y - y0, x - x0) - PI / 2,
+        l,
       ]);
     });
   }

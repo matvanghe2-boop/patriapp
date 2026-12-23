@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GraduationCap, ChevronLeft, ChevronRight } from "lucide-react";
 import { todayIso } from "../lib/finance";
-import { construireNotion } from "../lib/notionDuJour";
+import { CHARGEURS_FENETRES } from "../lib/onglets";
 import { usePatrimoine } from "../lib/PatrimoineContext";
 
 /**
@@ -13,6 +13,9 @@ import { usePatrimoine } from "../lib/PatrimoineContext";
  * qu'on ne clique pas : c'est une lecture à la demande, pas une alerte.
  * Les flèches feuillettent le catalogue sans rien enregistrer : le
  * lendemain, on repart de la notion du jour.
+ *
+ * Le catalogue (59 Ko de textes) n'est téléchargé qu'à la première ouverture,
+ * ou dans un temps mort.
  */
 export default function NotionDuJour() {
   const {
@@ -21,6 +24,7 @@ export default function NotionDuJour() {
   } = usePatrimoine();
   const [ouvert, setOuvert] = useState(false);
   const [decalage, setDecalage] = useState(0);
+  const [construireNotion, setConstruireNotion] = useState(null);
   const ref = useRef(null);
   const bouton = useRef(null);
   const aujourdhui = todayIso();
@@ -46,7 +50,7 @@ export default function NotionDuJour() {
   // Calculée seulement à l'ouverture : l'en-tête est sur tous les onglets.
   const notion = useMemo(
     () =>
-      ouvert
+      ouvert && construireNotion
         ? construireNotion({
             aujourdhui,
             decalage,
@@ -60,10 +64,16 @@ export default function NotionDuJour() {
             bourseTotal,
           })
         : null,
-    [ouvert, aujourdhui, decalage, bourse, livrets, bourseHistory, matelasMois, epargneMensuelle, tauxEpargne, livretsTotal, bourseTotal]
+    [ouvert, construireNotion, aujourdhui, decalage, bourse, livrets, bourseHistory, matelasMois, epargneMensuelle, tauxEpargne, livretsTotal, bourseTotal]
   );
 
   const basculer = () => {
+    if (!construireNotion) {
+      CHARGEURS_FENETRES.notion()
+        .then((m) => setConstruireNotion(() => m.construireNotion))
+        // Hors ligne avant le premier téléchargement : le bouton redevient fermé.
+        .catch(() => setOuvert(false));
+    }
     setOuvert((o) => !o);
     setDecalage(0);
   };

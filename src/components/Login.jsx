@@ -2,10 +2,8 @@ import { useState, useId } from "react";
 import { Lock, Mail, LogIn, UserPlus, AlertCircle, CheckCircle2, KeyRound, ArrowLeft, ShieldCheck } from "lucide-react";
 import { useAuth } from "../lib/AuthContext";
 import { isSupabaseConfigured } from "../lib/supabaseClient";
+import { LOCAL_ONLY_FLAG } from "../lib/modeLocal";
 import { translateAuthError, assessPassword, MIN_PASSWORD_LENGTH } from "../lib/authErrors";
-
-/** Marqueur de session « j'utilise l'app sans compte », lu par <AuthGate>. */
-export const LOCAL_ONLY_FLAG = "patrimoine:localOnly";
 
 export default function Login() {
   const { signInWithPassword, signUp, resetPassword } = useAuth();
