@@ -1,6 +1,6 @@
 /*!
  * Orbit — Écran de chargement (<orbit-splash>)
- * Version 2.0.0 — fichier fabriqué par `npm run modules` dans le dépôt Orbit :
+ * Version 2.1.0 — fichier fabriqué par `npm run modules` dans le dépôt Orbit :
  * ne pas le modifier ici, la prochaine synchronisation l'écraserait.
  *
  * Web Component autonome, sans dépendance, sans asset externe, sans appel réseau.
@@ -12,10 +12,11 @@
  * À placer en PREMIER enfant de <body>, et le script SANS defer dans <head> :
  * le splash doit couvrir la page avant qu'elle ne peigne quoi que ce soit.
  *
- * Deux durées :
- *   complet — première visite du jour : mise en scène du thème, 3 s au moins ;
- *   court   — les visites suivantes du même jour : 0,8 s au moins.
- * Dans les deux cas l'écran attend que la page soit prête, et part aussitôt.
+ * Deux versions :
+ *   complet — première visite du jour : la mise en scène du thème ;
+ *   court   — les visites suivantes du même jour : la mascotte et le nom.
+ * Dans les deux cas l'écran part dès que la page est prête, après 0,8 s au
+ * moins : la scène habille l'attente, elle ne la crée pas.
  * L'anneau suit ce chargement : il ne se referme qu'au moment de partir.
  * Un clic ou une touche ferme l'écran tout de suite.
  *
@@ -26,7 +27,7 @@
  *   accent     — couleur d'accent CSS, écrase le thème ET la détection
  *   accent-var — variable CSS du site à utiliser comme accent, ex. "--gold"
  *   tagline    — texte sous le nom ; "" ou "none" pour le retirer (défaut: "Réseau Orbit")
- *   duration   — durée minimale de la version complète, en ms (défaut: 3000, min 3000)
+ *   duration   — durée minimale de la version complète, en ms (défaut: 800, min 800)
  *   once       — session | always                          (défaut: "session")
  *                "session" = une fois par onglet : un rechargement ou un retour
  *                sur l'onglet ne rejoue rien.
@@ -45,7 +46,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = '2.0.0';
+  var VERSION = '2.1.0';
   function arrivee() {
     if (typeof window === 'undefined') return null; // lu hors d'un navigateur (tests)
     if (window.__orbitArrivee !== undefined) return window.__orbitArrivee;
@@ -795,8 +796,7 @@
   }
   coverEarly();
   var SAFETY_MS = 8000;  // le splash ne doit JAMAIS rester coincé sur la page
-  var COMPLET_MS = 3000; // le temps de dérouler une scène en entier
-  var COURT_MS = 800;    // le temps que la mascotte arrive : moins ferait un clignotement
+  var MIN_MS = 800;
   var PATIENCE_MS = 1500;
   function lire(magasin, cle) { try { return window[magasin].getItem(cle); } catch (e) { return null; } }
   function noter(magasin, cle, v) { try { window[magasin].setItem(cle, v); } catch (e) { /* mode privé */ } }
@@ -817,9 +817,8 @@
       this._prevOverflow = document.documentElement.style.overflow;
       document.documentElement.style.overflow = 'hidden';
       var reduced = matchMedia('(prefers-reduced-motion:reduce)').matches;
-      this._min = this.mode === 'complet'
-        ? (reduced ? 700 : Math.max(COMPLET_MS, parseInt(this.attr('duration', '0'), 10) || 0))
-        : (reduced ? 500 : COURT_MS);
+      this._min = reduced ? 500
+        : Math.max(MIN_MS, (this.mode === 'complet' && parseInt(this.attr('duration', '0'), 10)) || 0);
       this._surPret = this._pageChargee.bind(this);
       this._surDom = function () { this._patience = setTimeout(this._surPret, PATIENCE_MS); }.bind(this);
       if (!this.hasAttribute('manual') && !this.hasAttribute('attend')) {

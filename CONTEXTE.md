@@ -70,6 +70,7 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
+- 2026-12-24, **en ligne** : modules Orbit 2.1.0 (l'écran de chargement part dès que la page est prête, 0,8 s au moins), cache `patrium-v11`. Patrium garde `manual` : il décide lui-même du départ.
 - **Démo publique `/?demo`** (en ligne le 2026-12-24) : `src/lib/modeDemo.js` remplace le stockage du navigateur par une
   mémoire jetable avant tout le reste, coupe Supabase, les sauvegardes automatiques, les notifications et le dépôt des alertes de cours
   (ce cache est celui de la vraie appli) ; le jeu d'exemple est chargé avant le premier affichage.

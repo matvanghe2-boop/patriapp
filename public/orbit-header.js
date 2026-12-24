@@ -1,6 +1,6 @@
 /*!
  * Orbit — Header réutilisable (<orbit-header>)
- * Version 2.0.0 — fichier fabriqué par `npm run modules` dans le dépôt Orbit :
+ * Version 2.1.0 — fichier fabriqué par `npm run modules` dans le dépôt Orbit :
  * ne pas le modifier ici, la prochaine synchronisation l'écraserait.
  *
  * Web Component autonome, sans dépendance, sans asset externe, sans appel réseau.
@@ -43,7 +43,7 @@
  */
 (function () {
   'use strict';
-  var VERSION = '2.0.0';
+  var VERSION = '2.1.0';
   var HUB_URL = 'https://orbit-umber-sigma.vercel.app';
   function arrivee() {
     if (typeof window === 'undefined') return null; // lu hors d'un navigateur (tests)
