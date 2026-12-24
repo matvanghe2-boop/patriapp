@@ -10,6 +10,7 @@ import {
   entrerBacASable, estBacASable, abonnerBacASable, usePersistentState,
 } from "./lib/storage";
 import { usePatrimoine, STORAGE_KEYS } from "./lib/PatrimoineContext";
+import { enDemo, quitterDemo } from "./lib/modeDemo";
 import { todayIso, netWorthDelta, variationDuJour } from "./lib/finance";
 import { useDailySnapshot } from "./lib/useDailySnapshot";
 import { useAlertesWatchlist } from "./lib/useAlertesWatchlist";
@@ -934,6 +935,22 @@ export default function App() {
 
         <BandeauChiffrement onOuvrir={() => setChiffrementOuvert(true)} />
 
+        {enDemo && (
+          <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-sky-400/40 bg-sky-500/15 px-4 py-2.5 text-sm text-sky-100">
+            <FlaskConical size={16} className="shrink-0" aria-hidden="true" />
+            <span className="flex-1 min-w-[14rem]">
+              Démo : des chiffres inventés, à manipuler librement. Rien n'est enregistré, recharger remet tout en place.
+            </span>
+            <button
+              type="button"
+              onClick={quitterDemo}
+              className="rounded-lg bg-sky-300 hover:bg-sky-200 px-3 py-1 text-xs font-semibold text-slate-950"
+            >
+              Quitter la démo
+            </button>
+          </div>
+        )}
+
         {/* Bac à sable : rien n'est enregistré tant que ce bandeau est là. */}
         {bacASable && (
           <div role="status" className="sticky top-0 z-40 mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-sky-400/40 bg-sky-500/15 px-4 py-2.5 text-sm text-sky-100 backdrop-blur">
@@ -965,7 +982,7 @@ export default function App() {
           </div>
         )}
 
-        <BackupReminder onExport={handleExport} />
+        {!enDemo && <BackupReminder onExport={handleExport} />}
 
         {/* La clé force le remontage — et donc l'animation d'entrée — à chaque
             changement d'onglet. aria-live annonce le changement de section aux

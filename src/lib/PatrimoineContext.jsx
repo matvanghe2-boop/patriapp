@@ -1,4 +1,5 @@
-import { createContext, useContext, useMemo, useCallback } from "react";
+import { createContext, useContext, useMemo, useCallback, useEffect, useState } from "react";
+import { enDemo } from "./modeDemo";
 import { ordre } from "./ordre";
 import { usePersistentState } from "./storage";
 import { weightedAverageRate, upsertByDate, todayIso, valeurPosition, coutPosition, rebaselineLedger } from "./finance";
@@ -485,7 +486,15 @@ export function PatrimoineProvider({ children }) {
     ]
   );
 
-  return <PatrimoineContext.Provider value={value}>{children}</PatrimoineContext.Provider>;
+  // Dans la démo, l'application n'apparaît qu'une fois le jeu d'exemple en place : montée sur du vide, elle
+  // annoncerait chaque dividende et chaque palier comme s'ils venaient d'arriver.
+  const [pret, setPret] = useState(!enDemo);
+  if (!pret && !isEmpty) setPret(true);
+  useEffect(() => {
+    if (!pret) loadDemoData();
+  }, [pret, loadDemoData]);
+
+  return <PatrimoineContext.Provider value={value}>{pret && children}</PatrimoineContext.Provider>;
 }
 
 export function usePatrimoine() {

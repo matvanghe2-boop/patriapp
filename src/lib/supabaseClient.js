@@ -1,9 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
+import { enDemo } from "./modeDemo";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-export const isSupabaseConfigured = Boolean(url && anonKey);
+export const isSupabaseConfigured = Boolean(url && anonKey) && !enDemo;
 
 /**
  * URL et clé publique exposées telles quelles, pour les rares écritures qui ne
@@ -14,7 +15,7 @@ export const isSupabaseConfigured = Boolean(url && anonKey);
  */
 export const supabaseConfig = { url, anonKey };
 
-if (!isSupabaseConfigured) {
+if (!isSupabaseConfigured && !enDemo) {
   // On ne bloque pas l'app : elle reste utilisable en local uniquement
   // (comme avant), avec un message clair pour toi côté écran de connexion.
   console.warn(

@@ -65,11 +65,15 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - **Fluidité** (2026-12-23), à ne pas défaire. `<main>` n'a pas de clé par onglet (elle remontait tout et renvoyait les notifications). Écrans et
   fenêtres passent par `differe` + `garder` : affichés du premier coup si leur code est déjà là, « Réessayer » sinon. Écrans longs par tranches (`ParTranches.jsx`),
   tout d'un coup dès que l'on descend. recharts seulement dans `components/graphes/` (`decoupage.test.js`). Dates triées par `ordre`, pas
-  `localeCompare` (lent) ; un nom garde `localeCompare`. Réglages sur `<html>` en `useInsertionEffect`. Service worker v9 : `/assets/` depuis
+  `localeCompare` (lent) ; un nom garde `localeCompare`. Réglages sur `<html>` en `useInsertionEffect`. Service worker (v10) : `/assets/` depuis
   le cache, 2,5 s d'attente réseau au plus, et une page n'est gardée qu'avec ses fragments (`serviceWorker.test.js`). Écarté : `<Activity>` pour garder les onglets en vie, qui rejoue `usePersistentState` (perte de données).
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
+- **Démo publique `/?demo`** (en ligne le 2026-12-24) : `src/lib/modeDemo.js` remplace le stockage du navigateur par une
+  mémoire jetable avant tout le reste, coupe Supabase, les sauvegardes automatiques, les notifications et le dépôt des alertes de cours
+  (ce cache est celui de la vraie appli) ; le jeu d'exemple est chargé avant le premier affichage.
+  `modeDemo` doit rester le **premier import de `main.jsx`**. Modules Orbit 2.0.0 en même temps.
 - **Ouverture et onglets accélérés** (2026-12-23, en ligne). `node scripts/banc-fluidite.mjs <build> charge|onglets`, données
   inventées. Téléphone lent simulé : première ouverture 16,4 → 9 à 10 s, réouverture 13,4 → 5 à 6 s. Onglets sur ce PC : première visite
   0,8 → 0,12 à 0,16 s. L'écran de démarrage part dès que la page est prête, au lieu de 3 s fixes.
@@ -109,7 +113,7 @@ Aucune.
 - À vérifier par l'utilisateur : la fluidité sur son téléphone et ses vraies données ; l'écran de démarrage écourté.
 - Fluidité, cibles manquées : 6 s à la première ouverture et 3 s à la réouverture. Il reste surtout le calcul du premier rendu (`enrichir`,
   mise en page) et la sortie animée de l'écran de démarrage (0,7 s).
-- `public/orbit-header.js` diffère maintenant de celui du hub Orbit : y reporter la correction, sinon une recopie l'effacerait.
+- `public/orbit-header.js` et `orbit-splash.js` se fabriquent dans Orbit (`npm run modules`), corrections de Patrium comprises : ne pas les modifier ici.
 - À vérifier par l'utilisateur : la fluidité des objets 3D sur son téléphone, et s'ils lui plaisent sur ses propres chiffres. À lui de dire aussi si
   les planètes doivent avancer seules (« Prélevé au N » change sans geste) et si les proportions visibles en mode discret lui conviennent.
 - **CI rouge depuis le 2026-12-22 sans rapport avec le code** (2115 tests passent) : `npm audit` signale `es-toolkit` 1.51, tiré par

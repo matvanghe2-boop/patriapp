@@ -1,3 +1,5 @@
+// En premier : la démo remplace le stockage du navigateur avant que quiconque ne le lise.
+import { enDemo } from "./lib/modeDemo";
 import React, { lazy, Suspense, useEffect } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
@@ -58,7 +60,7 @@ function AuthGate() {
   // Sans Supabase configuré, l'app reste pleinement utilisable en stockage
   // local : une variable d'environnement oubliée au déploiement ne doit pas
   // transformer l'écran de connexion en cul-de-sac.
-  const localOnly = !isSupabaseConfigured && sessionStorage.getItem(LOCAL_ONLY_FLAG) === "1";
+  const localOnly = enDemo || (!isSupabaseConfigured && sessionStorage.getItem(LOCAL_ONLY_FLAG) === "1");
   if (!user && !localOnly) {
     return (
       <Suspense fallback={<Attente />}>

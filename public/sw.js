@@ -40,7 +40,7 @@
 // v8 : alertes de cours vérifiées quand l'appli est fermée (« periodicsync »).
 // v9 : fragments servis par le cache sans être redemandés, ouverture qui
 //      n'attend plus un réseau trop lent, en-tête et écran de démarrage allégés.
-const VERSION = "patrium-v9";
+const VERSION = "patrium-v10";
 const CACHE_COQUILLE = `${VERSION}-coquille`;
 
 // Copie des alertes de cours, déposée par l'appli (src/lib/alertesFermees.js) :

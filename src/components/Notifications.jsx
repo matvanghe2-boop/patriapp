@@ -1,6 +1,7 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import { Bell, BellRing, Plus, Trash2, Check } from "lucide-react";
 import { uid, todayIso } from "../lib/finance";
+import { enDemo } from "../lib/modeDemo";
 
 const todayStr = () => todayIso();
 const currentYearMonth = () => todayStr().slice(0, 7);
@@ -64,7 +65,7 @@ export default function Notifications({ reminders = [], setReminders, alertes = 
   // Fonctionne tant que l'onglet ou l'app installée est ouvert(e) — voir
   // l'explication "notifications push" pour les limites de cette approche.
   useEffect(() => {
-    if (permission !== "granted") return;
+    if (permission !== "granted" || enDemo) return; // les rappels de la démo sont inventés
     dueList.forEach((r) => {
       const key = `${r.id}-${r.type === "monthly" ? currentYearMonth() : "once"}`;
       if (notifiedRef.current.has(key)) return;

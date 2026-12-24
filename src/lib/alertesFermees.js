@@ -1,3 +1,5 @@
+import { enDemo } from "./modeDemo";
+
 /**
  * Alertes de cours quand l'appli est fermée.
  *
@@ -7,6 +9,9 @@
  *
  * Le worker ne lit pas le localStorage : l'appli lui dépose ici une copie des
  * alertes, symbole et seuil, rien d'autre.
+ *
+ * La démo ne touche à rien de tout cela : ce cache et cette inscription sont
+ * ceux de la vraie appli, sur le même appareil.
  */
 const CACHE = "patrium-alertes";
 const ADRESSE = "/alertes-actives";
@@ -19,7 +24,7 @@ const INTERVALLE_MS = 12 * 3600_000;
  * dépôt précédent, plus maintenant) : elle a vu le cours repasser.
  */
 export async function deposerAlertes(alertes = []) {
-  if (typeof caches === "undefined") return;
+  if (enDemo || typeof caches === "undefined") return;
   const cache = await caches.open(CACHE);
   const depot = await cache.match(ADRESSE);
   const avant = new Map((depot ? await depot.json() : []).map((a) => [`${a.id}|${a.seuil}|${a.sens}`, a.notifiee && !a.acquittee]));
@@ -36,6 +41,7 @@ export async function deposerAlertes(alertes = []) {
  * @returns {Promise<"actif"|"installer"|"indisponible">}
  */
 export async function programmerVerification(voulue) {
+  if (enDemo) return "indisponible";
   const inscription = await globalThis.navigator?.serviceWorker?.getRegistration?.();
   if (!inscription?.periodicSync) return "indisponible";
   if (!voulue) {

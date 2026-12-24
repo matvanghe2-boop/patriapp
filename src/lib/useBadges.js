@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePatrimoine } from "./PatrimoineContext";
+import { enDemo } from "./modeDemo";
 import {
   usePersistentState, useEtatChiffrement, getLastBackupAt, estBacASable, attendreHydratationCloud,
 } from "./storage";
@@ -123,7 +124,8 @@ export function useSuiviBadges({ ghostMode = false } = {}) {
       );
       if (suivant === etatRef.current) return;
       setEtat(suivant);
-      if (nouveautes.length) {
+      // En démo, les badges du jeu d'exemple sont là d'avance : seuls ceux que le visiteur gagne se fêtent.
+      if (nouveautes.length && !(enDemo && premierPassage)) {
         annoncerBadges({ nouveautes, groupe: premierPassage || nouveautes.length > 1, premierPassage });
       }
     };

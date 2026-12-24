@@ -508,6 +508,8 @@ src/lib/livretsMouvements.test.js
 src/lib/marqueursCourbe.js
 src/lib/marqueursCourbe.test.js
 src/lib/migrations.js
+src/lib/modeDemo.js
+src/lib/modeDemo.test.js
 src/lib/modeLocal.js
 src/lib/moments.js
 src/lib/moments.test.js

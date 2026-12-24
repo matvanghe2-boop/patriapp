@@ -1,4 +1,5 @@
 import { todayIso } from "./finance";
+import { enDemo } from "./modeDemo";
 
 /**
  * Sauvegarde automatique dans un dossier choisi par l'utilisateur.
@@ -37,6 +38,8 @@ export const sauvegardeAutoDisponible = () =>
 
 // ─── IndexedDB minimal : une poignée de dossier ne tient pas dans le localStorage ─
 function ouvrirBase() {
+  // La démo n'ouvre pas les copies de l'appareil : tous les appels d'ici traitent un refus comme « pas de base ».
+  if (enDemo) return Promise.reject(new Error("Pas de copie en démo"));
   return new Promise((resoudre, rejeter) => {
     const requete = indexedDB.open(BASE, 1);
     requete.onupgradeneeded = () => requete.result.createObjectStore(MAGASIN);
@@ -127,6 +130,7 @@ export function telechargerSauvegarde(donnees, nom = nomFichier()) {
  *   « attente » : le navigateur redemande l'accès au dossier, il faut un clic.
  */
 export async function sauvegardeDeLaSemaine(exporter, maintenant = new Date()) {
+  if (enDemo) return { issue: "rien" };
   const jour = todayIso(maintenant);
   const donnees = exporter();
   if (!aDesDonnees(donnees)) return { issue: "rien" };
