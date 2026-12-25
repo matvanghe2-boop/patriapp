@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { chargerScene } from "./catalogue";
 import { volumePossible } from "./support";
+import { quandLibre } from "../../lib/tempsMort";
 import "./Volume.css";
 
 /** Distance à l'écran où l'on commence à télécharger l'objet. */
@@ -48,6 +49,7 @@ export default function Volume({
     const el = cadre.current;
     if (!possible || !el) return undefined;
     let demonte = false;
+    let oublier = null;
     const abandonner = () => {
       if (demonte) return;
       dernier.current.surPret?.(false);
@@ -71,7 +73,9 @@ export default function Volume({
       ([e]) => {
         if (!e.isIntersecting) return;
         guet.disconnect();
-        monter();
+        // three.js ne passe pas devant l'écran lui-même : il attend un temps
+        // mort, donc le départ de l'écran de chargement.
+        oublier = quandLibre(monter, { dAbord: true });
       },
       { rootMargin: APPROCHE }
     );
@@ -79,6 +83,7 @@ export default function Volume({
     return () => {
       demonte = true;
       guet.disconnect();
+      oublier?.();
       vue.current?.detruire();
       vue.current = null;
     };

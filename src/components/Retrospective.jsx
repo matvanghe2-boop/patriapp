@@ -9,6 +9,7 @@ import { eur, pct, pctPlain } from "../lib/finance";
 import { construireRetrospective, anneesDisponibles, nomMois, joursDeLAnnee, semainesAgitees } from "../lib/retrospective";
 import { usePersistentState } from "../lib/storage";
 import { annotationsDeLAnnee } from "../lib/annotations";
+import "./Retrospective.css";
 
 /**
  * Rétrospective annuelle.

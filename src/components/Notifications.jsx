@@ -134,6 +134,8 @@ export default function Notifications({ reminders = [], setReminders, alertes = 
         onClick={() => setOpen((o) => !o)}
         className="relative text-slate-400 hover:text-slate-100 p-1.5 rounded-lg border border-transparent hover:border-slate-800"
         title="Notifications"
+        aria-label={dueList.length > 0 ? `Notifications (${dueList.length})` : "Notifications"}
+        aria-expanded={open}
       >
         {permission === "granted" ? <BellRing size={16} /> : <Bell size={16} />}
         {dueList.length > 0 && (
@@ -144,7 +146,7 @@ export default function Notifications({ reminders = [], setReminders, alertes = 
       </button>
 
       {open && (
-        <div className="absolute right-0 z-30 mt-2 w-80 max-h-[26rem] overflow-y-auto rounded-lg border border-slate-800 bg-slate-950 shadow-xl p-3">
+        <div className="absolute -right-9 md:right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] max-h-[26rem] overflow-y-auto rounded-lg border border-slate-800 bg-slate-950 shadow-xl p-3">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-slate-300 uppercase tracking-wide">Rappels</span>
             <button onClick={() => setShowAdd((s) => !s)} className="flex items-center gap-1 text-micro text-amber-300/80 hover:text-amber-300">

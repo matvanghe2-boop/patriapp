@@ -84,10 +84,14 @@ export default function TrajectoireObjectif({ serie = [], cible = 0, hauteur = 9
   if (!exploitable) return null;
 
   return (
-    <div style={{ height: hauteur }} className="mt-2.5 -mx-1">
-      <Suspense fallback={null}>
-        <GrapheTrajectoire donnees={donnees} cible={cible} infobulle={<InfobulleTrajectoire />} />
-      </Suspense>
+    <div className="mt-2.5 -mx-1">
+      {/* La hauteur vaut pour le graphique seul : la légende, comprise dedans,
+          débordait sur la ligne suivante. */}
+      <div style={{ height: hauteur }}>
+        <Suspense fallback={null}>
+          <GrapheTrajectoire donnees={donnees} cible={cible} infobulle={<InfobulleTrajectoire />} />
+        </Suspense>
+      </div>
       <p className="text-micro text-slate-500 mt-1 px-1">
         Ligne pointillée : où il faudrait être. Zone colorée : <span className="ghost-blur">{compact(cible)}</span> visé à l&apos;échéance.
       </p>

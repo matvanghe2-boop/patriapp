@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { CalendarClock, Coins, FileText, Target, CheckCircle2 } from "lucide-react";
 import { Card, CardLabel } from "./ui";
-import EtatVide from "./EtatVide";
 import Montant from "./Montant";
 import { prochainesEcheances } from "../lib/echeances";
 import CompteARebours from "./CompteARebours";
@@ -66,10 +65,10 @@ export default function ProchainesEcheances({
       <CardLabel icon={CalendarClock}>Prochaines échéances</CardLabel>
 
       {echeances.length === 0 ? (
-        <EtatVide picto="calendrier" titre="Rien dans les six prochaines semaines">
-          Dividendes attendus, fins d'engagement, préavis de résiliation et échéances d'objectifs
-          apparaîtront ici dès qu'une date approche.
-        </EtatVide>
+        // Une ligne, et ce qu'elle couvre : l'agenda de l'année peut avoir d'autres dates la même semaine.
+        <p className="text-sm text-slate-300">
+          Rien dans les six prochaines semaines : ni dividende, ni préavis, ni fin de contrat, ni objectif.
+        </p>
       ) : (
         <>
         {/* La plus proche passe à la une, en cases qui défilent : une date
@@ -116,11 +115,13 @@ export default function ProchainesEcheances({
         </>
       )}
 
-      <p className="text-micro text-slate-500 mt-3">
-        Six semaines d'horizon. Un préavis de résiliation est daté du dernier jour utile pour
-        l'envoyer, pas de la fin du contrat — un contrat qui se termine dans deux mois avec trois
-        mois de préavis est déjà reconduit.
-      </p>
+      {echeances.length > 0 && (
+        <p className="text-micro text-slate-500 mt-3">
+          Six semaines d'horizon. Un préavis de résiliation est daté du dernier jour utile pour
+          l'envoyer, pas de la fin du contrat — un contrat qui se termine dans deux mois avec trois
+          mois de préavis est déjà reconduit.
+        </p>
+      )}
     </Card>
   );
 }

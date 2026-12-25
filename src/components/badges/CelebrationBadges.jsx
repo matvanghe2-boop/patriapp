@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import Modal from "../Modal";
-import Medaille, { GrandeMedaille } from "./Medaille";
+import { garder } from "../../lib/chargeurs";
 import {
   ecouterBadges, BADGE_PAR_ID, rareteDe, estANiveaux, libelleSeuil, NIVEAU_MAX, RARETES,
 } from "../../lib/badges";
@@ -21,6 +21,8 @@ import { jouerSon } from "../../lib/sons";
  * Effets sobres ou mouvement réduit : un simple toast, comme les moments.
  */
 const VISIBLES = 12;
+/** Les médailles et leur style n'arrivent qu'avec le premier badge gagné, pas à chaque ouverture. */
+const chargerMedaille = garder(() => import("./Medaille"));
 const COULEURS = {
   commun: ["#f7d6b4", "#c98546", "#fbbf24"],
   "peu-commun": ["#ffffff", "#c3ccd8", "#93c5fd"],
@@ -56,11 +58,15 @@ export default function CelebrationBadges({ onVoir }) {
       ecouterBadges((annonce) => {
         const nouveautes = trier((annonce?.nouveautes || []).filter((n) => BADGE_PAR_ID[n.id]));
         if (!nouveautes.length) return;
+        const dire = () => showToast({ message: messageDe(annonce, nouveautes) });
         if (!effetsVivants() || mouvementReduit()) {
-          showToast({ message: messageDe(annonce, nouveautes) });
+          dire();
           return;
         }
-        setFile((f) => [...f, { ...annonce, nouveautes, cle: `${Date.now()}-${Math.random()}` }]);
+        chargerMedaille().then(
+          () => setFile((f) => [...f, { ...annonce, nouveautes, cle: `${Date.now()}-${Math.random()}` }]),
+          dire
+        );
       }),
     [showToast]
   );
@@ -78,6 +84,7 @@ export default function CelebrationBadges({ onVoir }) {
   if (!courante) return null;
 
   const { nouveautes } = courante;
+  const { default: Medaille, GrandeMedaille } = chargerMedaille.module;
   const groupe = courante.groupe || nouveautes.length > 1;
   const meilleure = rareteDe(BADGE_PAR_ID[nouveautes[0].id], nouveautes[0].niveau);
   const titreId = `celebration-${courante.cle}`;
@@ -92,9 +99,9 @@ export default function CelebrationBadges({ onVoir }) {
         panelClassName="celebration-badges-panneau w-full max-w-lg rounded-2xl border border-fuchsia-400/30 bg-slate-900 shadow-2xl"
       >
         {groupe ? (
-          <Groupe annonce={courante} titreId={titreId} />
+          <Groupe annonce={courante} titreId={titreId} Medaille={Medaille} />
         ) : (
-          <Seul nouveaute={nouveautes[0]} titreId={titreId} />
+          <Seul nouveaute={nouveautes[0]} titreId={titreId} GrandeMedaille={GrandeMedaille} />
         )}
         <div className="flex flex-wrap justify-center gap-2 px-6 pb-6">
           <button
@@ -117,7 +124,7 @@ export default function CelebrationBadges({ onVoir }) {
   );
 }
 
-function Seul({ nouveaute, titreId }) {
+function Seul({ nouveaute, titreId, GrandeMedaille }) {
   const badge = BADGE_PAR_ID[nouveaute.id];
   const rarete = rareteDe(badge, nouveaute.niveau);
   return (
@@ -138,7 +145,7 @@ function Seul({ nouveaute, titreId }) {
   );
 }
 
-function Groupe({ annonce, titreId }) {
+function Groupe({ annonce, titreId, Medaille }) {
   const { nouveautes } = annonce;
   const visibles = nouveautes.slice(0, VISIBLES);
   const medailles = nouveautes.reduce((s, n) => s + (n.niveau - n.depuis), 0);

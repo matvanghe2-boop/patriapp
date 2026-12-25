@@ -59,6 +59,7 @@ export function useContexteBadges(etat) {
       allocationTarget,
       depensesMensuelles: p.profile?.monthly_expenses || 0,
       compteEnrichies: p.compteEnrichies,
+      compteEnLecture: p.compteEnLecture,
       compteReleves: p.compteReleves,
       subs: p.subs,
       ignores,
@@ -114,7 +115,7 @@ export function useSuiviBadges({ ghostMode = false } = {}) {
   }, [ghostMode, setEtat]);
 
   useEffect(() => {
-    if (!pret || estBacASable()) return undefined;
+    if (!pret || contexte.compteEnLecture || estBacASable()) return undefined;
     let oublier = () => {};
     const evaluer = () => {
       const { etat: suivant, nouveautes, premierPassage } = integrerEvaluation(

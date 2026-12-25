@@ -604,164 +604,8 @@
   --c-pink-950: 253 242 248;
 }
 
-/* Choix explicite du sombre : il l'emporte même si le système est en clair. */
-:root[data-theme="sombre"] {
-  color-scheme: dark;
-  --c-slate-50: 248 250 252;
-  --c-slate-100: 241 245 249;
-  --c-slate-200: 226 232 240;
-  --c-slate-300: 203 213 225;
-  --c-slate-400: 148 163 184;
-  --c-slate-500: 122 137 160;
-  --c-slate-600: 71 85 105;
-  --c-slate-700: 51 65 85;
-  --c-slate-800: 30 41 59;
-  --c-slate-900: 15 23 42;
-  --c-slate-950: 2 6 23;
-  --c-amber-50: 255 251 235;
-  --c-amber-100: 254 243 199;
-  --c-amber-200: 253 230 138;
-  --c-amber-300: 252 211 77;
-  --c-amber-400: 251 191 36;
-  --c-amber-500: 245 158 11;
-  --c-amber-600: 217 119 6;
-  --c-amber-700: 180 83 9;
-  --c-amber-800: 146 64 14;
-  --c-amber-900: 120 53 15;
-  --c-amber-950: 69 26 3;
-  --c-emerald-50: 236 253 245;
-  --c-emerald-100: 209 250 229;
-  --c-emerald-200: 167 243 208;
-  --c-emerald-300: 110 231 183;
-  --c-emerald-400: 52 211 153;
-  --c-emerald-500: 16 185 129;
-  --c-emerald-600: 5 150 105;
-  --c-emerald-700: 4 120 87;
-  --c-emerald-800: 6 95 70;
-  --c-emerald-900: 6 78 59;
-  --c-emerald-950: 2 44 34;
-  --c-violet-50: 245 243 255;
-  --c-violet-100: 237 233 254;
-  --c-violet-200: 221 214 254;
-  --c-violet-300: 196 181 253;
-  --c-violet-400: 167 139 250;
-  --c-violet-500: 139 92 246;
-  --c-violet-600: 124 58 237;
-  --c-violet-700: 109 40 217;
-  --c-violet-800: 91 33 182;
-  --c-violet-900: 76 29 149;
-  --c-violet-950: 46 16 101;
-  --c-rose-50: 255 241 242;
-  --c-rose-100: 255 228 230;
-  --c-rose-200: 254 205 211;
-  --c-rose-300: 253 164 175;
-  --c-rose-400: 251 113 133;
-  --c-rose-500: 244 63 94;
-  --c-rose-600: 225 29 72;
-  --c-rose-700: 190 18 60;
-  --c-rose-800: 159 18 57;
-  --c-rose-900: 136 19 55;
-  --c-rose-950: 76 5 25;
-  --c-cyan-50: 236 254 255;
-  --c-cyan-100: 207 250 254;
-  --c-cyan-200: 165 243 252;
-  --c-cyan-300: 103 232 249;
-  --c-cyan-400: 34 211 238;
-  --c-cyan-500: 6 182 212;
-  --c-cyan-600: 8 145 178;
-  --c-cyan-700: 14 116 144;
-  --c-cyan-800: 21 94 117;
-  --c-cyan-900: 22 78 99;
-  --c-cyan-950: 8 51 68;
-  --c-indigo-50: 238 242 255;
-  --c-indigo-100: 224 231 255;
-  --c-indigo-200: 199 210 254;
-  --c-indigo-300: 165 180 252;
-  --c-indigo-400: 129 140 248;
-  --c-indigo-500: 99 102 241;
-  --c-indigo-600: 79 70 229;
-  --c-indigo-700: 67 56 202;
-  --c-indigo-800: 55 48 163;
-  --c-indigo-900: 49 46 129;
-  --c-indigo-950: 30 27 75;
-  --c-teal-50: 240 253 250;
-  --c-teal-100: 204 251 241;
-  --c-teal-200: 153 246 228;
-  --c-teal-300: 94 234 212;
-  --c-teal-400: 45 212 191;
-  --c-teal-500: 20 184 166;
-  --c-teal-600: 13 148 136;
-  --c-teal-700: 15 118 110;
-  --c-teal-800: 17 94 89;
-  --c-teal-900: 19 78 74;
-  --c-teal-950: 4 47 46;
-  --c-fuchsia-50: 253 244 255;
-  --c-fuchsia-100: 250 232 255;
-  --c-fuchsia-200: 245 208 254;
-  --c-fuchsia-300: 240 171 252;
-  --c-fuchsia-400: 232 121 249;
-  --c-fuchsia-500: 217 70 239;
-  --c-fuchsia-600: 192 38 211;
-  --c-fuchsia-700: 162 28 175;
-  --c-fuchsia-800: 134 25 143;
-  --c-fuchsia-900: 112 26 117;
-  --c-fuchsia-950: 74 4 78;
-  --c-orange-50: 255 247 237;
-  --c-orange-100: 255 237 213;
-  --c-orange-200: 254 215 170;
-  --c-orange-300: 253 186 116;
-  --c-orange-400: 251 146 60;
-  --c-orange-500: 249 115 22;
-  --c-orange-600: 234 88 12;
-  --c-orange-700: 194 65 12;
-  --c-orange-800: 154 52 18;
-  --c-orange-900: 124 45 18;
-  --c-orange-950: 67 20 7;
-  --c-blue-50: 239 246 255;
-  --c-blue-100: 219 234 254;
-  --c-blue-200: 191 219 254;
-  --c-blue-300: 147 197 253;
-  --c-blue-400: 96 165 250;
-  --c-blue-500: 59 130 246;
-  --c-blue-600: 37 99 235;
-  --c-blue-700: 29 78 216;
-  --c-blue-800: 30 64 175;
-  --c-blue-900: 30 58 138;
-  --c-blue-950: 23 37 84;
-  --c-sky-50: 240 249 255;
-  --c-sky-100: 224 242 254;
-  --c-sky-200: 186 230 253;
-  --c-sky-300: 125 211 252;
-  --c-sky-400: 56 189 248;
-  --c-sky-500: 14 165 233;
-  --c-sky-600: 2 132 199;
-  --c-sky-700: 3 105 161;
-  --c-sky-800: 7 89 133;
-  --c-sky-900: 12 74 110;
-  --c-sky-950: 8 47 73;
-  --c-lime-50: 247 254 231;
-  --c-lime-100: 236 252 203;
-  --c-lime-200: 217 249 157;
-  --c-lime-300: 190 242 100;
-  --c-lime-400: 163 230 53;
-  --c-lime-500: 132 204 22;
-  --c-lime-600: 101 163 13;
-  --c-lime-700: 77 124 15;
-  --c-lime-800: 63 98 18;
-  --c-lime-900: 54 83 20;
-  --c-lime-950: 26 46 5;
-  --c-pink-50: 253 242 248;
-  --c-pink-100: 252 231 243;
-  --c-pink-200: 251 207 232;
-  --c-pink-300: 249 168 212;
-  --c-pink-400: 244 114 182;
-  --c-pink-500: 236 72 153;
-  --c-pink-600: 219 39 119;
-  --c-pink-700: 190 24 93;
-  --c-pink-800: 157 23 77;
-  --c-pink-900: 131 24 67;
-  --c-pink-950: 80 7 36;
-}
+/* Le choix explicite du sombre n'a pas de bloc à lui : c'est la base de `:root`,
+   et la règle du système clair s'efface devant lui (`:not([data-theme="sombre"])`). */
 
 /* ═══════════════════ COULEUR D'ACCENT ═════════════════════════════════════
  * L'accent choisi par l'utilisateur REDÉFINIT LA RAMPE AMBRE.
@@ -782,8 +626,8 @@
  * thème. `:root[data-accent="x"]` et `:root[data-theme="clair"]` ont la même
  * spécificité : à égalité, c'est l'ordre du fichier qui tranche, et un bloc
  * d'accent placé avant se ferait écraser au changement de thème. D'où aussi
- * les variantes combinées `[data-accent][data-theme]`, qui reprennent la main
- * dans les deux sens.
+ * la variante combinée `[data-accent][data-theme="clair"]`, qui reprend la main
+ * en clair ; en sombre, le premier bloc suffit.
  *
  * L'ambre n'a pas de bloc : c'est la rampe de base, et l'absence d'attribut
  * suffit à la laisser s'appliquer.
@@ -830,19 +674,6 @@
     --c-amber-900: 209 250 229;
     --c-amber-950: 236 253 245;
 }
-:root[data-accent="emerald"][data-theme="sombre"] {
-    --c-amber-50: 236 253 245;
-    --c-amber-100: 209 250 229;
-    --c-amber-200: 167 243 208;
-    --c-amber-300: 110 231 183;
-    --c-amber-400: 52 211 153;
-    --c-amber-500: 16 185 129;
-    --c-amber-600: 5 150 105;
-    --c-amber-700: 4 120 87;
-    --c-amber-800: 6 95 70;
-    --c-amber-900: 6 78 59;
-    --c-amber-950: 2 44 34;
-}
 
 /* ── indigo ─────────────────────────────────────────────────────────────── */
 :root[data-accent="indigo"] {
@@ -885,19 +716,6 @@
     --c-amber-800: 199 210 254;
     --c-amber-900: 224 231 255;
     --c-amber-950: 238 242 255;
-}
-:root[data-accent="indigo"][data-theme="sombre"] {
-    --c-amber-50: 238 242 255;
-    --c-amber-100: 224 231 255;
-    --c-amber-200: 199 210 254;
-    --c-amber-300: 165 180 252;
-    --c-amber-400: 129 140 248;
-    --c-amber-500: 99 102 241;
-    --c-amber-600: 79 70 229;
-    --c-amber-700: 67 56 202;
-    --c-amber-800: 55 48 163;
-    --c-amber-900: 49 46 129;
-    --c-amber-950: 30 27 75;
 }
 
 /* ── violet ─────────────────────────────────────────────────────────────── */
@@ -942,19 +760,6 @@
     --c-amber-900: 237 233 254;
     --c-amber-950: 245 243 255;
 }
-:root[data-accent="violet"][data-theme="sombre"] {
-    --c-amber-50: 245 243 255;
-    --c-amber-100: 237 233 254;
-    --c-amber-200: 221 214 254;
-    --c-amber-300: 196 181 253;
-    --c-amber-400: 167 139 250;
-    --c-amber-500: 139 92 246;
-    --c-amber-600: 124 58 237;
-    --c-amber-700: 109 40 217;
-    --c-amber-800: 91 33 182;
-    --c-amber-900: 76 29 149;
-    --c-amber-950: 46 16 101;
-}
 
 /* ── rose ─────────────────────────────────────────────────────────────── */
 :root[data-accent="rose"] {
@@ -997,19 +802,6 @@
     --c-amber-800: 254 205 211;
     --c-amber-900: 255 228 230;
     --c-amber-950: 255 241 242;
-}
-:root[data-accent="rose"][data-theme="sombre"] {
-    --c-amber-50: 255 241 242;
-    --c-amber-100: 255 228 230;
-    --c-amber-200: 254 205 211;
-    --c-amber-300: 253 164 175;
-    --c-amber-400: 251 113 133;
-    --c-amber-500: 244 63 94;
-    --c-amber-600: 225 29 72;
-    --c-amber-700: 190 18 60;
-    --c-amber-800: 159 18 57;
-    --c-amber-900: 136 19 55;
-    --c-amber-950: 76 5 25;
 }
 
 /* ── cyan ─────────────────────────────────────────────────────────────── */
@@ -1054,19 +846,6 @@
     --c-amber-900: 207 250 254;
     --c-amber-950: 236 254 255;
 }
-:root[data-accent="cyan"][data-theme="sombre"] {
-    --c-amber-50: 236 254 255;
-    --c-amber-100: 207 250 254;
-    --c-amber-200: 165 243 252;
-    --c-amber-300: 103 232 249;
-    --c-amber-400: 34 211 238;
-    --c-amber-500: 6 182 212;
-    --c-amber-600: 8 145 178;
-    --c-amber-700: 14 116 144;
-    --c-amber-800: 21 94 117;
-    --c-amber-900: 22 78 99;
-    --c-amber-950: 8 51 68;
-}
 
 /* ── teal ─────────────────────────────────────────────────────────────── */
 :root[data-accent="teal"] {
@@ -1110,19 +889,6 @@
     --c-amber-900: 204 251 241;
     --c-amber-950: 240 253 250;
 }
-:root[data-accent="teal"][data-theme="sombre"] {
-    --c-amber-50: 240 253 250;
-    --c-amber-100: 204 251 241;
-    --c-amber-200: 153 246 228;
-    --c-amber-300: 94 234 212;
-    --c-amber-400: 45 212 191;
-    --c-amber-500: 20 184 166;
-    --c-amber-600: 13 148 136;
-    --c-amber-700: 15 118 110;
-    --c-amber-800: 17 94 89;
-    --c-amber-900: 19 78 74;
-    --c-amber-950: 4 47 46;
-}
 
 /* ── orange ─────────────────────────────────────────────────────────────── */
 :root[data-accent="orange"] {
@@ -1165,19 +931,6 @@
     --c-amber-800: 254 215 170;
     --c-amber-900: 255 237 213;
     --c-amber-950: 255 247 237;
-}
-:root[data-accent="orange"][data-theme="sombre"] {
-    --c-amber-50: 255 247 237;
-    --c-amber-100: 255 237 213;
-    --c-amber-200: 254 215 170;
-    --c-amber-300: 253 186 116;
-    --c-amber-400: 251 146 60;
-    --c-amber-500: 249 115 22;
-    --c-amber-600: 234 88 12;
-    --c-amber-700: 194 65 12;
-    --c-amber-800: 154 52 18;
-    --c-amber-900: 124 45 18;
-    --c-amber-950: 67 20 7;
 }
 
 /* ═══════════════════ TEINTES DE DOMAINE ═══════════════════════════════════
@@ -1248,7 +1001,6 @@
   :root:not([data-theme="sombre"]) { --clair: 1; --a-carte: 0.1; --a-fond: 0.6; --l-fond: 93%; }
 }
 :root[data-theme="clair"] { --clair: 1; --a-carte: 0.1; --a-fond: 0.6; --l-fond: 93%; }
-:root[data-theme="sombre"] { --clair: 0; --a-carte: 0.12; --a-fond: 0.85; --l-fond: 20%; }
 
 /* Couleurs composées, communes aux huit teintes. Les valeurs de repli servent
    à `.teinte-accent`, dont la teinte change avec le réglage de l'utilisateur
@@ -1301,41 +1053,81 @@
   outline-offset: 2px;
 }
 
-/* Fond de page teinté. */
 /*
  * Fond de page teinté par domaine.
  *
- * DEUX SOURCES DE LUMIÈRE plutôt qu'un dégradé linéaire unique. Le dégradé
- * d'origine partait du coin haut-gauche et s'éteignait à 45 % : sur un fond
- * déjà très sombre, la teinte n'était perceptible que sur les premiers
- * centimètres, et complètement absente au-delà de la ligne de flottaison.
+ * DEUX SOURCES DE LUMIÈRE plutôt qu'un dégradé linéaire unique : un chaud en
+ * haut à gauche, un d'appoint en bas à droite. Ils teintent toute la hauteur de
+ * l'écran sans former de bande franche, et suivent l'onglet courant.
  *
- * Deux halos radiaux — un chaud en haut à gauche, un d'appoint en bas à
- * droite — teintent toute la hauteur de l'écran sans jamais former de bande
- * franche, et suivent l'onglet courant puisque la teinte est une variable.
+ * La teinte appartient à l'ÉCRAN, pas au document : sinon, un onglet long se
+ * viderait de sa couleur en bas de page. Elle est posée sur un calque collant
+ * et non par `background-attachment: fixed`, qui oblige le navigateur à
+ * repeindre tout le fond à chaque image d'un défilement. Le calque, lui, est
+ * peint une fois et ne bouge plus.
  *
- * `background-attachment: fixed` : la teinte appartient à l'ÉCRAN, pas au
- * document. Sans elle, un onglet long verrait le dégradé défiler et se vider
- * de sa couleur en bas de page, exactement là où elle manquait déjà.
+ * Les deux couleurs sont des variables DÉCLARÉES (`@property`) : c'est ce qui
+ * permet de les faire glisser d'un onglet à l'autre, un dégradé entier ne
+ * s'interpole pas. Sans prise en charge, la teinte change d'un coup.
  */
-.fond-domaine {
+@property --fond-1 { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --fond-2 { syntax: "<color>"; inherits: false; initial-value: transparent; }
+.fond-page {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  overflow: clip;
+  pointer-events: none;
+}
+.fond-page::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  display: block;
+  height: 100vh;
+  max-height: 100%;
+  will-change: transform;
+  --fond-1: hsl(var(--teinte-h) 62% var(--l-fond) / var(--a-fond));
+  --fond-2: hsl(var(--teinte-2-h, var(--teinte-h)) 58% var(--l-fond) / calc(var(--a-fond) * 0.66));
+  /* Mesuré sur l'écran et non sur la zone de contenu, qui commence après la
+     barre latérale (`--rail`) : la lumière reste où elle a toujours été. */
   background-image:
-    radial-gradient(
-      120% 85% at 12% -8%,
-      hsl(var(--teinte-h) 62% var(--l-fond) / var(--a-fond)),
-      transparent 62%
-    ),
-    radial-gradient(
-      90% 70% at 92% 104%,
-      hsl(var(--teinte-2-h, var(--teinte-h)) 58% var(--l-fond) / calc(var(--a-fond) * 0.66)),
-      transparent 60%
-    );
-  background-attachment: fixed;
+    radial-gradient(120vw 85vh at calc(12vw - var(--rail, 0px)) -8vh, var(--fond-1), transparent 62%),
+    radial-gradient(90vw 70vh at calc(92vw - var(--rail, 0px)) 104vh, var(--fond-2), transparent 60%);
+  transition: --fond-1 300ms ease, --fond-2 300ms ease;
+}
+@media (min-width: 768px) {
+  .fond-page { --rail: 15rem; }
+}
+:root[data-mouvement="reduit"] .fond-page::before { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-mouvement="complet"]) .fond-page::before { transition: none; }
 }
 
-/* Halos ambiants. */
-.halo-a { background: hsl(var(--teinte) / 0.1); }
-.halo-b { background: hsl(var(--teinte-2) / 0.08); }
+/*
+ * Halos ambiants, un seul calque par écran.
+ *
+ * C'étaient deux disques unis de 40 et 28 rem passés sous un flou de 130 et
+ * 120 px. Les arrêts ci-dessous sont le PROFIL de ces disques floutés, calculé
+ * une fois : la même lumière, sans que la carte graphique ait à flouter.
+ */
+.halos {
+  background-image:
+    radial-gradient(
+      circle 640px at 25% 224px,
+      hsl(var(--teinte) / 0.0952), hsl(var(--teinte) / 0.0933) 10%, hsl(var(--teinte) / 0.0873) 20%,
+      hsl(var(--teinte) / 0.0762) 30%, hsl(var(--teinte) / 0.0601) 40%, hsl(var(--teinte) / 0.0417) 50%,
+      hsl(var(--teinte) / 0.0247) 60%, hsl(var(--teinte) / 0.0123) 70%, hsl(var(--teinte) / 0.0051) 80%,
+      hsl(var(--teinte) / 0.0017) 90%, transparent
+    ),
+    radial-gradient(
+      circle 540px at calc(100% - 128px) calc(33.333% + 224px),
+      hsl(var(--teinte-2) / 0.066), hsl(var(--teinte-2) / 0.0635) 10%, hsl(var(--teinte-2) / 0.0564) 20%,
+      hsl(var(--teinte-2) / 0.0456) 30%, hsl(var(--teinte-2) / 0.0329) 40%, hsl(var(--teinte-2) / 0.0209) 50%,
+      hsl(var(--teinte-2) / 0.0115) 60%, hsl(var(--teinte-2) / 0.0054) 70%, hsl(var(--teinte-2) / 0.0021) 80%,
+      hsl(var(--teinte-2) / 0.0007) 90%, transparent
+    );
+}
 
 /* ═══════════════════ DENSITÉ ══════════════════════════════════════════════
  * Deux crans, réglés depuis les préférences. Le tableau de positions, le
@@ -1933,104 +1725,6 @@
   outline-offset: 3px;
 }
 
-/* ═══════════════════ RÉTROSPECTIVE ════════════════════════════════════════
- * Le seul écran de l'application qui a le droit d'être spectaculaire : une
- * fois par an, sur des chiffres réels. La composition est plus généreuse
- * qu'ailleurs — un chiffre vedette, puis les faits — sans jamais quitter la
- * palette du domaine.
- * ═══════════════════════════════════════════════════════════════════════════ */
-.retro { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
-.retro-tete { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.retro-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.6875rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: hsl(var(--teinte));
-}
-.retro-annee {
-  font-size: clamp(2rem, 8vw, 2.75rem);
-  line-height: 1;
-  color: rgb(var(--c-slate-50));
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-.retro-label {
-  font-size: 0.6875rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: rgb(var(--c-slate-500));
-  margin: 0 0 0.5rem;
-}
-.retro-vedette {
-  padding: 1.25rem;
-  border-radius: 1rem;
-  border: 1px solid hsl(var(--teinte) / 0.3);
-  background-image: linear-gradient(to bottom right, hsl(var(--teinte) / 0.14), transparent 60%);
-}
-.retro-montant {
-  display: block;
-  font-size: clamp(1.75rem, 7vw, 2.5rem);
-  color: rgb(var(--c-slate-50));
-  line-height: 1.1;
-}
-.retro-delta {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-  font-size: 0.875rem;
-  margin: 0.5rem 0 0;
-}
-.retro-bloc { display: flex; flex-direction: column; }
-.retro-note {
-  font-size: 0.6875rem;
-  color: rgb(var(--c-slate-500));
-  margin: 0.6rem 0 0;
-  line-height: 1.5;
-}
-.retro-grille {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 0.6rem;
-}
-.retro-fait {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.15rem 0.6rem;
-  align-items: center;
-  padding: 0.75rem 0.9rem;
-  border-radius: 0.75rem;
-  border: 1px solid rgb(var(--c-slate-800));
-  background: rgb(var(--c-slate-950) / 0.5);
-}
-.retro-fait-icone { grid-row: span 2; color: rgb(var(--c-slate-500)); }
-.retro-fait-hausse .retro-fait-icone { color: rgb(var(--c-emerald-400)); }
-.retro-fait-baisse .retro-fait-icone { color: rgb(var(--c-rose-400)); }
-.retro-fait-label {
-  font-size: 0.625rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: rgb(var(--c-slate-500));
-}
-.retro-fait-valeur {
-  display: flex;
-  align-items: baseline;
-  gap: 0.45rem;
-  flex-wrap: wrap;
-  font-size: 0.875rem;
-  color: rgb(var(--c-slate-100));
-}
-.retro-pied {
-  font-size: 0.6875rem;
-  color: rgb(var(--c-slate-600));
-  text-align: center;
-  margin: 0;
-}
-
-
 /* ═══════════════════ BASCULE DE THÈME ET D'ACCENT ═════════════════════════
  * Un fondu court sur les seules propriétés de couleur, pour que le passage du
  * clair au sombre — ou d'un accent à l'autre — se lise comme une transition
@@ -2150,12 +1844,6 @@
   --etat-critique: 190 18 60;
   --etat-neutre: 71 85 105;
 }
-:root[data-theme="sombre"] {
-  --etat-ok: 52 211 153;
-  --etat-attention: 251 191 36;
-  --etat-critique: 251 113 133;
-  --etat-neutre: 148 163 184;
-}
 
 .etat-ok { color: rgb(var(--etat-ok)); }
 .etat-attention { color: rgb(var(--etat-attention)); }
@@ -2249,15 +1937,6 @@
   .coquille-zone {
     border: 1px solid rgb(var(--c-slate-800));
     border-radius: 1rem;
-    /*
-     * `background-color` et NON le raccourci `background`.
-     *
-     * Le raccourci réinitialise toutes les sous-propriétés qu'il ne mentionne
-     * pas, `background-image` comprise. Or c'est le même élément qui porte
-     * `.fond-domaine` : le dégradé teinté de chaque onglet était donc effacé,
-     * et l'application se retrouvait uniformément grise, sans plus aucune
-     * couleur de domaine derrière les widgets.
-     */
     background-color: rgb(var(--c-slate-950));
     box-shadow: 0 24px 60px -40px rgb(0 0 0 / 0.9);
     overflow: clip;
@@ -2441,70 +2120,6 @@
    n'est donc marqué que sur la ligne effectivement demandée — d'où l'attribut
    conditionnel posé dans Bourse.jsx plutôt qu'une classe fixe. */
 
-/* ═══════════════════ MODE PRÉSENTATION ════════════════════════════════════
- * Le mode Ghost sert à montrer son écran SANS les chiffres. Le besoin inverse
- * existe : les montrer, en grand, à quelqu'un assis à côté ou sur un écran
- * externe. C'est aussi ce qui rend l'application lisible posée sur un bureau,
- * à un mètre.
- * ═══════════════════════════════════════════════════════════════════════════ */
-.presentation {
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  background: rgb(var(--c-slate-950));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2rem;
-  padding: 2rem;
-  text-align: center;
-}
-.presentation-valeur {
-  font-family: "IBM Plex Mono", monospace;
-  font-variant-numeric: tabular-nums slashed-zero;
-  font-size: clamp(3rem, 13vw, 8rem);
-  line-height: 1;
-  letter-spacing: -0.03em;
-  color: rgb(var(--c-slate-50));
-}
-.presentation-label {
-  font-size: 0.875rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: rgb(var(--c-slate-500));
-}
-.presentation-reperes {
-  display: flex;
-  gap: clamp(1.5rem, 6vw, 4rem);
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.presentation-repere {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-.presentation-repere b {
-  font-family: "IBM Plex Mono", monospace;
-  font-variant-numeric: tabular-nums slashed-zero;
-  font-size: clamp(1.25rem, 4vw, 2rem);
-  font-weight: 500;
-  color: rgb(var(--c-slate-100));
-}
-.presentation-repere span {
-  font-size: 0.6875rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: rgb(var(--c-slate-500));
-}
-.presentation-sortie {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-}
-
-
 /* ═══════════════════ DEUX COLONNES SUR GRAND ÉCRAN ════════════════════════
  * L'onglet Bourse empile huit blocs sur une seule colonne bornée à
  * `max-w-6xl`. Sur un écran de 1 440 px, la moitié droite reste vide et le
@@ -2678,46 +2293,6 @@
   white-space: nowrap;
 }
 
-
-/* ═══════════════════ FRISE UNIFIÉE ════════════════════════════════════════
- * Les achats et ventes vivaient dans le journal, les dividendes dans le suivi,
- * les jalons dans la Timeline, les objectifs atteints nulle part. La frise les
- * remet dans l'ordre et rend lisible ce qu'aucun de ces écrans ne montrait :
- * la succession.
- * ═══════════════════════════════════════════════════════════════════════════ */
-.frise-unifiee {
-  position: relative;
-  list-style: none;
-  margin: 0;
-  padding: 0 0 0 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-/* Le trait s'arrête au dernier point plutôt que de courir jusqu'au bas du
-   bloc : une ligne qui dépasse suggère une suite qui n'existe pas. */
-.frise-unifiee::before {
-  content: "";
-  position: absolute;
-  left: 3.5px;
-  top: 0.55rem;
-  bottom: 0.55rem;
-  width: 1px;
-  background: rgb(var(--c-slate-800));
-}
-.frise-ev { position: relative; }
-.frise-point {
-  position: absolute;
-  left: -1.25rem;
-  top: 0.4rem;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  /* La bordure de la couleur du fond détache le point du trait, sans quoi les
-     deux se confondent en un simple épaississement. */
-  border: 2px solid rgb(var(--c-slate-900));
-  box-sizing: content-box;
-}
 
 body {
   /* `Inter Variable` est le nom de famille exposé par le paquet variable ;

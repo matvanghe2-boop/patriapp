@@ -1,0 +1,101 @@
+/* ═══════════════════ CHANGEMENT D'ONGLET EN CUBE ══════════════════════════
+ * App.jsx (allerA) et lib/cube.js. L'ancien écran et le nouveau sont les deux
+ * faces voisines d'un cube qui tourne d'un quart de tour : deux instantanés
+ * pris par le navigateur (View Transitions), que le compositeur fait pivoter
+ * sans rien recalculer de la page. Effets vivants seulement ; là où l'API
+ * manque, le glissement d'origine reste.
+ *
+ * La face repose à plat (z = 0) et tourne autour d'un axe situé une
+ * demi-largeur derrière elle : c'est le recul puis l'avancée (`translateZ`)
+ * de part et d'autre de la rotation qui en font un cube plutôt qu'une porte.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+/* Ces mesures sont posées sur <html>. Une variable ordinaire se transmet à
+   toute la page : la changer refaisait le style de milliers d'éléments, trois
+   fois par changement d'onglet. Déclarées sans héritage, elles ne concernent
+   que <html>, et les faces du cube vont les chercher explicitement. */
+@property --cube-prof { syntax: "*"; inherits: false; }
+@property --cube-y-avant { syntax: "*"; inherits: false; }
+@property --cube-y-apres { syntax: "*"; inherits: false; }
+:root[data-cube]::view-transition,
+:root[data-cube]::view-transition-group(page-onglet),
+:root[data-cube]::view-transition-image-pair(page-onglet),
+:root[data-cube]::view-transition-old(page-onglet),
+:root[data-cube]::view-transition-new(page-onglet) {
+  --cube-prof: inherit;
+  --cube-y-avant: inherit;
+  --cube-y-apres: inherit;
+}
+:root[data-cube] #contenu-principal {
+  view-transition-name: page-onglet;
+}
+/* Le reste de l'écran (navigation, en-tête) ne fond pas : il change d'un coup. */
+:root[data-cube]::view-transition-old(root),
+:root[data-cube]::view-transition-new(root) {
+  animation: none;
+}
+:root[data-cube]::view-transition-group(page-onglet) {
+  animation-duration: 560ms;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.2, 1);
+  /* Les arêtes du cube ne débordent pas sur la barre de navigation. */
+  overflow: clip;
+}
+:root[data-cube]::view-transition-old(page-onglet),
+:root[data-cube]::view-transition-new(page-onglet) {
+  --persp: calc(var(--cube-prof, 600px) * 3.2);
+  animation-duration: 560ms;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.2, 1);
+  animation-fill-mode: both;
+  backface-visibility: hidden;
+  mix-blend-mode: normal;
+}
+:root[data-cube]::view-transition-old(page-onglet) {
+  transform-origin: 50% var(--cube-y-avant, 50vh);
+}
+:root[data-cube]::view-transition-new(page-onglet) {
+  transform-origin: 50% var(--cube-y-apres, 50vh);
+}
+:root[data-cube="droite"]::view-transition-old(page-onglet) { animation-name: cube-sort-a-gauche; }
+:root[data-cube="droite"]::view-transition-new(page-onglet) { animation-name: cube-entre-par-droite; }
+:root[data-cube="gauche"]::view-transition-old(page-onglet) { animation-name: cube-sort-a-droite; }
+:root[data-cube="gauche"]::view-transition-new(page-onglet) { animation-name: cube-entre-par-gauche; }
+
+@keyframes cube-sort-a-gauche {
+  from {
+    transform: perspective(var(--persp)) translateZ(calc(-1 * var(--cube-prof, 600px))) rotateY(0deg) translateZ(var(--cube-prof, 600px));
+    filter: brightness(1);
+  }
+  to {
+    transform: perspective(var(--persp)) translateZ(calc(-1 * var(--cube-prof, 600px))) rotateY(-90deg) translateZ(var(--cube-prof, 600px));
+    filter: brightness(0.4);
+  }
+}
+@keyframes cube-entre-par-droite {
+  from {
+    transform: perspective(var(--persp)) translateZ(calc(-1 * var(--cube-prof, 600px))) rotateY(90deg) translateZ(var(--cube-prof, 600px));
+    filter: brightness(0.4);
+  }
+  to {
+    transform: perspective(var(--persp)) translateZ(calc(-1 * var(--cube-prof, 600px))) rotateY(0deg) translateZ(var(--cube-prof, 600px));
+    filter: brightness(1);
+  }
+}
+@keyframes cube-sort-a-droite {
+  from {
+    transform: perspective(var(--persp)) translateZ(calc(-1 * var(--cube-prof, 600px))) rotateY(0deg) translateZ(var(--cube-prof, 600px));
+    filter: brightness(1);
+  }
+  to {
+    transform: perspective(var(--persp)) translateZ(calc(-1 * var(--cube-prof, 600px))) rotateY(90deg) translateZ(var(--cube-prof, 600px));
+    filter: brightness(0.4);
+  }
+}
+@keyframes cube-entre-par-gauche {
+  from {
+    transform: perspective(var(--persp)) translateZ(calc(-1 * var(--cube-prof, 600px))) rotateY(-90deg) translateZ(var(--cube-prof, 600px));
+    filter: brightness(0.4);
+  }
+  to {
+    transform: perspective(var(--persp)) translateZ(calc(-1 * var(--cube-prof, 600px))) rotateY(0deg) translateZ(var(--cube-prof, 600px));
+    filter: brightness(1);
+  }
+}

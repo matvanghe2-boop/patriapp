@@ -1,8 +1,14 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { fileURLToPath } from "node:url";
+
+/** L'écran d'ouverture de l'application installée. */
+const ACCUEIL = "/src/components/Dashboard.jsx";
+/** Au-delà, un regroupement ci-dessous s'est défait. */
+const FRAGMENTS_MAX = 12;
 
 /**
- * Annonce dans index.html le code du premier écran et les polices.
+ * Annonce dans index.html le code et le style du premier écran, et les polices.
  *
  * Le navigateur ne les découvrait qu'après avoir téléchargé ET exécuté le
  * paquet de démarrage. Annoncés dès la première ligne, ils arrivent en même
@@ -17,8 +23,8 @@ function annoncerPremierEcran() {
       order: "post",
       handler(html, { bundle }) {
         if (!bundle) return [];
-        const ecran = Object.values(bundle).find((f) => f.facadeModuleId?.endsWith("/src/components/Dashboard.jsx"));
-        if (!ecran) throw new Error("Premier écran introuvable dans le build (src/components/Dashboard.jsx).");
+        const ecran = Object.values(bundle).find((f) => f.facadeModuleId?.endsWith(ACCUEIL));
+        if (!ecran) throw new Error("Premier écran introuvable dans le build (Dashboard.jsx).");
         const fragments = new Set();
         const suivre = (nom) => {
           if (fragments.has(nom) || !bundle[nom]) return;
@@ -26,15 +32,45 @@ function annoncerPremierEcran() {
           bundle[nom].imports.forEach(suivre);
         };
         suivre(ecran.fileName);
+        // 44 fichiers partaient à chaque ouverture ; six suffisent (2026-12-25).
+        if (fragments.size > FRAGMENTS_MAX || [...fragments].some((f) => /charts|formes/.test(f))) {
+          throw new Error(`Le premier écran attend ${fragments.size} fichiers : ${[...fragments].join(", ")}`);
+        }
+        const styles = new Set([...fragments].flatMap((f) => [...(bundle[f].viteMetadata?.importedCss ?? [])]));
         const balise = (attrs) => ({ tag: "link", attrs: { ...attrs, crossorigin: "" }, injectTo: "head" });
         return [
           ...[...fragments].filter((f) => !html.includes(f)).map((f) => balise({ rel: "modulepreload", href: `/${f}` })),
+          ...[...styles].filter((f) => !html.includes(f)).map((f) => balise({ rel: "preload", as: "style", href: `/${f}` })),
           ...Object.keys(bundle)
             .filter((f) => POLICES.test(f))
             .map((f) => balise({ rel: "preload", as: "font", type: "font/woff2", href: `/${f}` })),
         ];
       },
     },
+  };
+}
+
+/**
+ * Range dans `accueil` ce que l'Accueil importe sans attendre.
+ *
+ * Laissé à lui-même, le découpage fait un fichier par combinaison d'écrans : une
+ * icône partagée par trois onglets voyageait seule, et l'ouverture demandait 44
+ * fichiers. L'Accueil est annoncé dans index.html, donc toujours téléchargé :
+ * les autres onglets trouvent ce paquet déjà là.
+ */
+function codeDeLAccueil() {
+  let fichiers = null;
+  return (id, ctx) => {
+    if (!fichiers) {
+      fichiers = new Set();
+      const suivre = (f) => {
+        if (fichiers.has(f)) return;
+        fichiers.add(f);
+        ctx.getModuleInfo(f)?.importedIds.forEach(suivre);
+      };
+      suivre([...ctx.getModuleIds?.() ?? []].find((f) => f.endsWith(ACCUEIL)) ?? fileURLToPath(new URL(`.${ACCUEIL}`, import.meta.url)).replaceAll("\\", "/"));
+    }
+    return fichiers.has(id) && !id.endsWith(ACCUEIL) ? "accueil" : null;
   };
 }
 
@@ -53,9 +89,12 @@ export default defineConfig({
         // garde React chez lui (`src/decoupage.test.js` vérifie que rien n'y ramène recharts).
         codeSplitting: {
           groups: [
-            { name: "react", priority: 3, test: /node_modules[\\/](?:react|react-dom|scheduler|use-sync-external-store)[\\/]/ },
-            { name: "supabase", priority: 2, test: /node_modules[\\/]@supabase[\\/]/ },
-            { name: "charts", priority: 1, test: /node_modules[\\/]recharts[\\/]/ },
+            { name: "react", priority: 5, test: /node_modules[\\/](?:react|react-dom|scheduler|use-sync-external-store)[\\/]/ },
+            { name: "supabase", priority: 4, test: /node_modules[\\/]@supabase[\\/]/ },
+            { name: "charts", priority: 3, test: /node_modules[\\/]recharts[\\/]/ },
+            // Le démarrage puis l'Accueil, chacun d'un seul tenant (voir `codeDeLAccueil`).
+            { name: "socle", priority: 2, tags: ["$initial"], test: /^(?!.*\/src\/main\.jsx$)/ },
+            { name: codeDeLAccueil(), debugName: "accueil", priority: 1 },
           ],
         },
       },

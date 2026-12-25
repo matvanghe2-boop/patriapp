@@ -1,9 +1,12 @@
+import { REPOS_MS, defilementEnCours } from "./decorCalme";
+
 /**
  * Une file de travaux qui peuvent attendre un temps mort du navigateur.
  *
  * Un seul travail par temps mort, chacun son tour : l'image suivante, un clic
  * ou l'animation en cours passent toujours avant. Rien ne part non plus tant
  * que l'écran de démarrage est là : il s'ouvre sans à-coup, sur un écran prêt.
+ * Ni pendant un défilement, où il n'y a pas de temps mort.
  */
 const file = [];
 let rendezVous = false;
@@ -32,6 +35,7 @@ function suivant() {
   };
   if (attendreDemarrage(reprendre)) return;
   const faire = () => {
+    if (defilementEnCours()) return void setTimeout(reprendre, REPOS_MS);
     rendezVous = false;
     const travail = file.shift();
     // D'abord le rendez-vous suivant : un travail qui échoue n'arrête pas la file.

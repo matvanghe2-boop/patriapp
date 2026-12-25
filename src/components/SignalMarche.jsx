@@ -26,7 +26,8 @@ export function useSeance() {
   return etat;
 }
 
-export default function SignalMarche({ etat }) {
+/** `detaille` : le libellé en toutes lettres, même sur téléphone. */
+export default function SignalMarche({ etat, detaille = false }) {
   return (
     <span
       className="signal-marche"
@@ -34,8 +35,8 @@ export default function SignalMarche({ etat }) {
       title={`Euronext Paris — ${LIBELLES[etat.raison]} (séance de 9 h à 17 h 30, heure de Paris)`}
     >
       <span className="signal-point" aria-hidden="true" />
-      <span className="hidden lg:inline">{LIBELLES[etat.raison]}</span>
-      <span className="sr-only lg:hidden">{LIBELLES[etat.raison]}</span>
+      <span className={detaille ? "" : "hidden lg:inline"}>{LIBELLES[etat.raison]}</span>
+      {!detaille && <span className="sr-only lg:hidden">{LIBELLES[etat.raison]}</span>}
     </span>
   );
 }

@@ -121,7 +121,7 @@ export function controlesDonnees(etat = {}, { aujourdhui = todayIso() } = {}) {
   for (const o of objectifs) {
     const cible = lireNombre(o.cible) ?? 0;
     if (o.echeance && o.echeance < aujourdhui && cible > patrimoineNet) {
-      ajouter({ id: `objectif-${o.id}`, gravite: "info", domaine: "Objectifs", texte: `« ${o.libelle || "Objectif"} » : échéance passée le ${o.echeance}, sans être atteint. À repousser ou à retirer ?`, lien: { onglet: "dashboard" } });
+      ajouter({ id: `objectif-${o.id}`, gravite: "info", domaine: "Objectifs", texte: `« ${o.libelle || "Objectif"} » : échéance passée le ${o.echeance}, sans être atteint. À repousser ou à retirer ?`, lien: { onglet: "dashboard", sous: "avenir" } });
     }
   }
   for (const s of subs) {

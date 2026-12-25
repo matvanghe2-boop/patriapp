@@ -102,15 +102,19 @@ function apparier(gauche, droite, { tolerance = TOLERANCE_JOURS } = {}) {
 }
 
 /**
+ * Les virements qui peuvent aller vers ses propres comptes. Un virement vers
+ * une autre personne (« VIR INST WINAMAX ») n'est jamais un versement sur l'un
+ * d'eux, même au même montant.
+ */
+export const virementsSansPersonne = (operations) =>
+  (operations || []).filter((o) => o.analyse?.type === "virement" && (o.famille === "interne" || !o.analyse.contrepartie));
+
+/**
  * Virements du relevé déjà enregistrés dans un autre onglet :
  * `Map(id de l'opération du relevé → mouvement)`.
  */
 export function rapprocher(operations, mouvements) {
-  // Un virement vers une autre personne (« VIR INST WINAMAX ») n'est jamais
-  // un versement sur ses propres comptes, même au même montant.
-  const virements = (operations || []).filter(
-    (o) => o.analyse?.type === "virement" && (o.famille === "interne" || !o.analyse.contrepartie)
-  );
+  const virements = virementsSansPersonne(operations);
   const libres = (mouvements || []).filter((m) => !m.horsCompteCourant);
   return apparier(virements, libres);
 }

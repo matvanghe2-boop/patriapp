@@ -3,6 +3,7 @@ import { ListChecks, NotebookPen, FileText, Repeat, PiggyBank, Wallet, ChevronRi
 import { Card, CardLabel, PastilleEtat, CARD_THEMES } from "./ui";
 import { elementsAFaire } from "../lib/aFaire";
 import { allerVers } from "../lib/useHashRoute";
+import { ouvrirPanneau } from "../lib/panneaux";
 import { usePersistentState } from "../lib/storage";
 
 /**
@@ -16,16 +17,13 @@ import { usePersistentState } from "../lib/storage";
  */
 
 const ICONES = { these: NotebookPen, contrat: FileText, abonnement: Repeat, epargne: PiggyBank, bourse: Wallet, donnees: Stethoscope };
-
-/** Ouvre un panneau de l'application (voir l'écouteur dans App.jsx). */
-export const ouvrirPanneau = (id) => window.dispatchEvent(new CustomEvent("patrium:ouvrir", { detail: id }));
 const LIBELLES_URGENCE = { critique: "Urgent", attention: "Bientôt", info: "À voir" };
 const ETAT = { critique: "critique", attention: "attention", info: "neutre" };
 const VISIBLES = 5;
 
 export default function CentreAFaire({
   livrets, bourse, matelasMois, tauxReference, strategyNotes, subs, contracts, compteEnrichies,
-  enveloppes, objectifs, compteReleves, patrimoineNet,
+  enveloppes, objectifs, compteReleves, patrimoineNet, compteEnLecture = false,
 }) {
   // Lus ici plutôt que reçus : ces deux clés appartiennent aux onglets Bourse
   // et Abonnements, et le Dashboard n'a aucune raison de les connaître.
@@ -56,7 +54,9 @@ export default function CentreAFaire({
       <Card role="ambiant" accent={CARD_THEMES.emerald}>
         <p className="flex items-center gap-2 text-sm text-slate-400">
           <CircleCheck size={15} className="etat-ok shrink-0" aria-hidden="true" />
-          Rien ne demande ton attention aujourd'hui : thèses, contrats, abonnements et épargne sont à jour.
+          {compteEnLecture
+            ? "Lecture de tes relevés…"
+            : "Rien ne demande ton attention aujourd'hui : thèses, contrats, abonnements et épargne sont à jour."}
         </p>
       </Card>
     );

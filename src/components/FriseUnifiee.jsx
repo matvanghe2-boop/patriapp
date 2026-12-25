@@ -6,6 +6,7 @@ import Montant from "./Montant";
 import { lireNombre } from "../lib/finance";
 import { evenementsTheses } from "../lib/theses";
 import { usePersistentState } from "../lib/storage";
+import "./FriseUnifiee.css";
 
 /**
  * Frise unifiée — onglet Stratégie & Logs.

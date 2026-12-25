@@ -33,6 +33,7 @@ export const CHARGEURS_FENETRES = {
   retrospective: garder(() => import("../components/Retrospective")),
   presentation: garder(() => import("../components/ModePresentation")),
   notion: garder(() => import("./notionDuJour")),
+  partage: garder(() => import("../components/PartageImage")),
 };
 
 /** Les objets 3D, en tout dernier, et seulement si cet appareil sait les dessiner. */

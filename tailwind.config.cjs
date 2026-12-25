@@ -22,6 +22,13 @@
 
 
 module.exports = {
+  // `bg-opacity-50` et ses sœurs n'existent nulle part ici : l'opacité s'écrit
+  // `bg-slate-950/60`. Sans elles, chaque classe de couleur perd une variable
+  // et son repli, soit une quinzaine de Ko dans la feuille du premier écran.
+  corePlugins: {
+    textOpacity: false, backgroundOpacity: false, borderOpacity: false,
+    divideOpacity: false, placeholderOpacity: false, ringOpacity: false,
+  },
   content: ["./index.html", "./src/**/*.{js,jsx}"],
   darkMode: ["class", "[data-theme=\"sombre\"]"],
   theme: {

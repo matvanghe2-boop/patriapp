@@ -1,8 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Receipt } from "lucide-react";
 import { Card, CardLabel, CARD_THEMES } from "./ui";
 import { eur, pctPlain } from "../lib/finance";
 import { coutDesFrais } from "../lib/performanceComparee";
+import { REPERES_TAUX, TAUX_PAR_DEFAUT, tauxAuChoix } from "../lib/tauxProjection";
+import ChoixTaux from "./ChoixTaux";
 import Explication from "./performance/Explication";
 
 /**
@@ -15,7 +17,11 @@ import Explication from "./performance/Explication";
  * l'euro, qui pèse sur vingt ans.
  */
 export default function CoutDesFrais({ operations = [], rendementAnnuelPct = null, partDuGainPct = null }) {
-  const cout = useMemo(() => coutDesFrais(operations, rendementAnnuelPct), [operations, rendementAnnuelPct]);
+  const [choix, setChoix] = useState(TAUX_PAR_DEFAUT);
+  // Un rendement négatif ne se prolonge pas : il compte comme non mesurable, dans `coutDesFrais` aussi.
+  const taux = useMemo(() => tauxAuChoix(REPERES_TAUX.placement, rendementAnnuelPct > 0 ? rendementAnnuelPct : null), [rendementAnnuelPct]);
+  const retenu = taux.find((t) => t.id === choix) ?? taux[0];
+  const cout = useMemo(() => coutDesFrais(operations, retenu.taux), [operations, retenu.taux]);
   if (cout.frais <= 0) return null;
 
   return (
@@ -29,7 +35,7 @@ export default function CoutDesFrais({ operations = [], rendementAnnuelPct = nul
         </span>
       </p>
       <p className="text-sm text-slate-300 mt-2">
-        Investis à {pctPlain(cout.taux, cout.tauxMesure ? 1 : 0)} par an, ils vaudraient{" "}
+        Investis à {pctPlain(cout.taux, retenu.id === "mesure" ? 1 : 0)} par an, ils vaudraient{" "}
         {cout.projections.map((p, i) => (
           <span key={p.ans}>
             {i > 0 && " et "}
@@ -38,6 +44,7 @@ export default function CoutDesFrais({ operations = [], rendementAnnuelPct = nul
         ))}
         .
       </p>
+      <ChoixTaux taux={taux} choix={retenu.id} onChoisir={setChoix} libelle="Rendement de la projection" />
       <Explication>
         {cout.fraisMoyenParOrdre != null && (
           <p>
@@ -46,13 +53,9 @@ export default function CoutDesFrais({ operations = [], rendementAnnuelPct = nul
           </p>
         )}
         <p>
-          Projection à{" "}
-          {cout.tauxMesure ? (
-            <>ton rendement annualisé mesuré ({pctPlain(cout.taux, 1)} par an)</>
-          ) : (
-            <>{pctPlain(cout.taux, 0)} par an — une hypothèse, faute d&apos;un rendement mesurable sur ton historique</>
-          )}
-          . Pas une perte certaine : elle dit le prix d&apos;un ordre de plus.
+          « Prudent » et « Moyen » sont des hypothèses rondes. « Le tien » prolonge ton rendement annualisé mesuré : après une bonne année,
+          il promet trop.{taux.length < 3 && " Il n'apparaît pas encore : ton historique ne permet pas de le mesurer."} Dans tous les cas, ce
+          n&apos;est pas une perte certaine : le chiffre dit le prix d&apos;un ordre de plus.
         </p>
       </Explication>
     </Card>

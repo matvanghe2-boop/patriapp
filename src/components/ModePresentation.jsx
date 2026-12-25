@@ -3,6 +3,7 @@ import { X, TrendingUp, TrendingDown } from "lucide-react";
 import { createPortal } from "react-dom";
 import { eur, pct, pctPlain, nombre } from "../lib/finance";
 import { useValeurAnimee } from "./ui";
+import "./ModePresentation.css";
 
 /**
  * Mode présentation.

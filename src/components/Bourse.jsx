@@ -21,7 +21,7 @@ import { eur, pctPlain, pct, uid, rebaseTo100, computeDividendSummary, rebaselin
 
 import { usePersistentState } from "../lib/storage";
 import { useToast } from "../lib/ToastContext";
-import { usePatrimoine } from "../lib/PatrimoineContext";
+import { useBourse, useReglages } from "../lib/PatrimoineContext";
 import { useSuiviBourse } from "../lib/useSuiviBourse";
 import Watchlist from "./Watchlist";
 import FinancialCalendar from "./FinancialCalendar";
@@ -62,12 +62,12 @@ export default function Bourse() {
     bourse, setBourse, setBourseAuto, bourseTotal, bourseGainAbs, bourseGainPct,
     alertesWatchlist, setAlertesWatchlist,
     bourseHistory, setBourseHistory, watchlist, setWatchlist, strategyNotes = [], evenementsMarche = [],
-    // Composition de l'écran : quels blocs sont repliés. Persisté, donc
-    // retrouvé tel quel au rechargement et sur les autres appareils.
-    widgetsReplies = {}, basculerWidget,
     // Secteurs choisis à la main, partagés par Analyse et le Screener.
     secteursManuels = {}, setSecteursManuels,
-  } = usePatrimoine();
+  } = useBourse();
+  // Composition de l'écran : quels blocs sont repliés. Persisté, donc
+  // retrouvé tel quel au rechargement et sur les autres appareils.
+  const { widgetsReplies = {}, basculerWidget } = useReglages();
   const { showToast } = useToast();
   const replie = (id) => Boolean(widgetsReplies?.[id]);
   const basculer = (id) => () => basculerWidget?.(id);

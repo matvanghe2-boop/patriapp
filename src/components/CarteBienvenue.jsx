@@ -1,6 +1,6 @@
 import { ArrowRight, Sparkles, Smartphone } from "lucide-react";
 import { Card, CardLabel, CARD_THEMES } from "./ui";
-import { ouvrirPanneau } from "./CentreAFaire";
+import { ouvrirPanneau } from "../lib/panneaux";
 
 /**
  * Accueil d'un patrimoine encore vierge. Sorti de Dashboard.jsx.

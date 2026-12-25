@@ -34,6 +34,24 @@ function decaler(iso, jours) {
 }
 
 /**
+ * Les rendez-vous de marché des titres détenus, tels que l'onglet Calendrier
+ * les a enregistrés sur l'appareil (`calendrierEvenements`). Aucune requête.
+ *
+ * Le nom rejoint le libellé : « Date ex-dividende » seul ne dit pas de qui.
+ * Une fourchette de dates est une estimation, et le dit.
+ */
+export function rendezVousDeMarche(calendrier, positions) {
+  const detenus = new Set((positions || []).filter((p) => (lireNombre(p?.quantity) ?? 0) > 0).map((p) => p.ticker));
+  return (Array.isArray(calendrier) ? calendrier : [])
+    .filter((e) => e?.date && detenus.has(e.ticker))
+    .map((e) => ({
+      ...e,
+      type: /^dividende$/i.test(e.type || "") ? "dividende" : e.type,
+      label: `${e.name || e.ticker} · ${e.fourchette ? "Publication des résultats, date estimée" : e.label || e.type}`,
+    }));
+}
+
+/**
  * Construit la liste des échéances à venir, tous domaines confondus.
  *
  * @param {object} sources

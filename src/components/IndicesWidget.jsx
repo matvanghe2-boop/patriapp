@@ -4,6 +4,7 @@ import { fetchQuotes } from "../lib/api";
 import { INDEX_TABS, INDEX_CONSTITUENTS, COMPOSITION_CAC40_AU } from "../lib/indexConstituents";
 import { pctPlain } from "../lib/finance";
 import AssetLogo from "./AssetLogo";
+import "./IndicesWidget.css";
 
 function pctChange(q) {
   if (!q?.ok || !q.previousClose || !q.price) return null;

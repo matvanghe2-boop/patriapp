@@ -10,8 +10,12 @@ import { useSyncStatus, useRetrySync, useManualRefresh } from "../lib/storage";
  * « ça fait 20 minutes que plus rien ne part ». Pour une app qui sert de
  * référentiel patrimonial, c'est la différence entre une sauvegarde et une
  * illusion de sauvegarde.
+ *
+ * Sur téléphone, la rangée d'en-tête ne le montre que s'il y a un problème
+ * (hors ligne, échec) ; le reste du temps, il est dans la feuille « Plus »,
+ * en toutes lettres (`ligne`).
  */
-export default function SyncIndicator() {
+export default function SyncIndicator({ ligne = false }) {
   const { status, pending, failed, lastSyncedAt, lastError } = useSyncStatus();
   const retry = useRetrySync();
   const manualRefresh = useManualRefresh();
@@ -64,6 +68,21 @@ export default function SyncIndicator() {
   };
 
   const view = VIEWS[status] || VIEWS.idle;
+  const probleme = status === "offline" || status === "error";
+
+  if (ligne) {
+    return (
+      <button
+        type="button"
+        onClick={handleClick}
+        aria-live="polite"
+        className={`btn-flash flex items-center gap-3 rounded-lg px-2 py-3 text-corps text-left hover:bg-slate-800/50 ${probleme ? view.tone : "text-slate-300"}`}
+      >
+        <view.Icon size={16} className={`shrink-0 ${view.spin || refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+        {view.label.replace("cliquer", "toucher").replace("Cliquer", "Toucher")}
+      </button>
+    );
+  }
 
   return (
     <button
@@ -74,7 +93,7 @@ export default function SyncIndicator() {
       // L'état est annoncé aux lecteurs d'écran quand il change, mais sans
       // interrompre : "polite" attend une pause dans la lecture en cours.
       aria-live="polite"
-      className={`flex items-center gap-1.5 text-xs rounded-lg px-2 py-1.5 border border-transparent transition-colors cursor-pointer hover:border-slate-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 ${view.tone}`}
+      className={`${probleme ? "flex" : "hidden md:flex"} items-center gap-1.5 text-xs rounded-lg px-2 py-1.5 border border-transparent transition-colors cursor-pointer hover:border-slate-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 ${view.tone}`}
     >
       <view.Icon size={14} className={view.spin || refreshing ? "animate-spin" : ""} aria-hidden="true" />
       {status === "error" && <span className="hidden sm:inline">Non synchronisé</span>}

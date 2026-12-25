@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Montant from "./Montant";
 import { useApparence } from "../lib/ApparenceContext";
 import { appareilEconome } from "../lib/mouvement";
+import "./RubansFlux.css";
 
 /**
  * Le flux du mois en rubans : à gauche d'où vient l'argent, au centre le

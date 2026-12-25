@@ -13,27 +13,48 @@
  *  - un bloc RETIRÉ laisse un identifiant orphelin : il est ignoré.
  */
 
+/**
+ * Les trois parties du Dashboard, une question chacune : où j'en suis
+ * aujourd'hui, d'où vient ce que j'ai, ce qui arrive. Un bloc vit dans une
+ * seule partie ; la disposition choisie range les blocs à l'intérieur.
+ */
+export const PARTIES_ACCUEIL = [
+  { id: "aujourdhui", libelle: "Aujourd'hui" },
+  { id: "patrimoine", libelle: "Mon patrimoine" },
+  { id: "avenir", libelle: "À venir" },
+];
+
+/** Dans l'ordre d'origine : le chiffre pour lequel on ouvre l'application vient en premier. */
 export const BLOCS_DASHBOARD = [
-  { id: "briefing", libelle: "Briefing du jour" },
-  { id: "actions", libelle: "À faire" },
-  { id: "profil", libelle: "Profil mensuel" },
-  { id: "vedette", libelle: "Patrimoine net" },
-  { id: "kpis", libelle: "Indicateurs : brut, bourse, épargne" },
-  { id: "compte", libelle: "Compte courant" },
-  { id: "sante", libelle: "Santé financière" },
-  { id: "independance", libelle: "Revenus passifs et indépendance" },
-  { id: "allocation", libelle: "Allocation et évolution" },
-  { id: "origine", libelle: "D'où vient ton patrimoine" },
-  { id: "cascade", libelle: "Ce qui a fait bouger le patrimoine" },
-  { id: "remonter", libelle: "Remonter le temps" },
-  { id: "revenus", libelle: "Revenus des 12 prochains mois" },
-  { id: "objectifs", libelle: "Objectifs" },
-  { id: "passifs", libelle: "Passifs" },
-  { id: "echeances", libelle: "Prochaines échéances" },
-  { id: "agenda", libelle: "Agenda de l'année" },
+  { id: "vedette", partie: "aujourdhui", libelle: "Patrimoine net" },
+  { id: "briefing", partie: "aujourdhui", libelle: "Briefing du jour" },
+  { id: "actions", partie: "aujourdhui", libelle: "À faire" },
+  { id: "echeances", partie: "aujourdhui", libelle: "Prochaines échéances" },
+  { id: "kpis", partie: "aujourdhui", libelle: "Indicateurs : brut, bourse, épargne" },
+  { id: "compte", partie: "aujourdhui", libelle: "Compte courant" },
+  { id: "sante", partie: "aujourdhui", libelle: "Santé financière" },
+  { id: "profil", partie: "aujourdhui", libelle: "Profil mensuel" },
+  { id: "allocation", partie: "patrimoine", libelle: "Allocation et évolution" },
+  { id: "origine", partie: "patrimoine", libelle: "D'où vient ton patrimoine" },
+  { id: "cascade", partie: "patrimoine", libelle: "Ce qui a fait bouger le patrimoine" },
+  { id: "remonter", partie: "patrimoine", libelle: "Remonter le temps" },
+  { id: "revenus", partie: "avenir", libelle: "Revenus des 12 prochains mois" },
+  { id: "objectifs", partie: "avenir", libelle: "Objectifs" },
+  { id: "passifs", partie: "avenir", libelle: "Passifs" },
+  { id: "independance", partie: "avenir", libelle: "Revenus passifs et indépendance" },
+  { id: "agenda", partie: "avenir", libelle: "Agenda de l'année" },
 ];
 
 const IDS = BLOCS_DASHBOARD.map((b) => b.id);
+const PARTIE_DE = Object.fromEntries(BLOCS_DASHBOARD.map((b) => [b.id, b.partie]));
+
+/**
+ * L'ordre d'origine d'avant les parties. Il a été enregistré tel quel chez qui
+ * n'a jamais rien déplacé : le lire comme un choix garderait le briefing et
+ * les réglages au-dessus du patrimoine net.
+ */
+const ANCIEN_ORDRE =
+  "briefing actions profil vedette kpis compte sante independance allocation origine cascade remonter revenus objectifs passifs echeances agenda";
 
 export const DISPOSITION_DEFAUT = Object.freeze({ ordre: IDS, masques: [] });
 
@@ -46,7 +67,7 @@ export function ordreEffectif(disposition) {
   const voulu = (Array.isArray(disposition?.ordre) ? disposition.ordre : []).filter(
     (id, i, tous) => IDS.includes(id) && tous.indexOf(id) === i
   );
-  const resultat = [...voulu];
+  const resultat = voulu.join(" ") === ANCIEN_ORDRE ? [...IDS] : voulu;
   for (const id of IDS) {
     if (resultat.includes(id)) continue;
     let position = 0;
@@ -62,22 +83,31 @@ export function ordreEffectif(disposition) {
   return resultat;
 }
 
-/** Blocs à afficher, dans l'ordre. */
-export function blocsVisibles(disposition) {
+/** Les blocs d'une partie, masqués compris, dans l'ordre. */
+export function blocsDeLaPartie(disposition, partie) {
+  return ordreEffectif(disposition).filter((id) => PARTIE_DE[id] === partie);
+}
+
+/** Blocs à afficher, dans l'ordre : ceux d'une partie, ou tous sans partie. */
+export function blocsVisibles(disposition, partie) {
   const masques = new Set(Array.isArray(disposition?.masques) ? disposition.masques : []);
-  return ordreEffectif(disposition).filter((id) => !masques.has(id));
+  return ordreEffectif(disposition).filter((id) => !masques.has(id) && (!partie || PARTIE_DE[id] === partie));
 }
 
 export function estMasque(disposition, id) {
   return Array.isArray(disposition?.masques) && disposition.masques.includes(id);
 }
 
-/** Monte (sens = -1) ou descend (sens = +1) un bloc d'un cran. */
+/** Monte (sens = -1) ou descend (sens = +1) un bloc d'un cran dans sa partie. */
 export function deplacer(disposition, id, sens) {
   const ordre = ordreEffectif(disposition);
   const i = ordre.indexOf(id);
-  const j = i + sens;
-  if (i < 0 || j < 0 || j >= ordre.length) return disposition;
+  if (i < 0) return disposition;
+  // Le voisin à l'ÉCRAN : un bloc d'une autre partie, entre les deux dans un
+  // ordre enregistré avant elles, aurait fait un clic sans effet visible.
+  let j = i + sens;
+  while (j >= 0 && j < ordre.length && PARTIE_DE[ordre[j]] !== PARTIE_DE[id]) j += sens;
+  if (j < 0 || j >= ordre.length) return disposition;
   [ordre[i], ordre[j]] = [ordre[j], ordre[i]];
   return { ...disposition, ordre, masques: disposition?.masques || [] };
 }

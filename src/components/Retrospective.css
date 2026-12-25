@@ -1,0 +1,96 @@
+/* ═══════════════════ RÉTROSPECTIVE ════════════════════════════════════════
+ * Le seul écran de l'application qui a le droit d'être spectaculaire : une
+ * fois par an, sur des chiffres réels. La composition est plus généreuse
+ * qu'ailleurs — un chiffre vedette, puis les faits — sans jamais quitter la
+ * palette du domaine.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.retro { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
+.retro-tete { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.retro-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.6875rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: hsl(var(--teinte));
+}
+.retro-annee {
+  font-size: clamp(2rem, 8vw, 2.75rem);
+  line-height: 1;
+  color: rgb(var(--c-slate-50));
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.retro-label {
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(var(--c-slate-500));
+  margin: 0 0 0.5rem;
+}
+.retro-vedette {
+  padding: 1.25rem;
+  border-radius: 1rem;
+  border: 1px solid hsl(var(--teinte) / 0.3);
+  background-image: linear-gradient(to bottom right, hsl(var(--teinte) / 0.14), transparent 60%);
+}
+.retro-montant {
+  display: block;
+  font-size: clamp(1.75rem, 7vw, 2.5rem);
+  color: rgb(var(--c-slate-50));
+  line-height: 1.1;
+}
+.retro-delta {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  margin: 0.5rem 0 0;
+}
+.retro-bloc { display: flex; flex-direction: column; }
+.retro-note {
+  font-size: 0.6875rem;
+  color: rgb(var(--c-slate-500));
+  margin: 0.6rem 0 0;
+  line-height: 1.5;
+}
+.retro-grille {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.6rem;
+}
+.retro-fait {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.6rem;
+  align-items: center;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(var(--c-slate-800));
+  background: rgb(var(--c-slate-950) / 0.5);
+}
+.retro-fait-icone { grid-row: span 2; color: rgb(var(--c-slate-500)); }
+.retro-fait-hausse .retro-fait-icone { color: rgb(var(--c-emerald-400)); }
+.retro-fait-baisse .retro-fait-icone { color: rgb(var(--c-rose-400)); }
+.retro-fait-label {
+  font-size: 0.625rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(var(--c-slate-500));
+}
+.retro-fait-valeur {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  color: rgb(var(--c-slate-100));
+}
+.retro-pied {
+  font-size: 0.6875rem;
+  color: rgb(var(--c-slate-600));
+  text-align: center;
+  margin: 0;
+}

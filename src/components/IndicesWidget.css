@@ -1,0 +1,58 @@
+/* ═══════════════════ BANDEAU DES INDICES ══════════════════════════════════
+ * Onglet Marché : les valeurs de l'indice choisi défilent sous ses boutons.
+ * Le contenu est doublé et glisse de la moitié de sa largeur : la boucle ne
+ * se voit pas. Survol ou focus : il s'arrête. Mouvement réduit : il ne défile
+ * plus et se parcourt à la main.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.bandeau-indice {
+  position: relative;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+.bandeau-piste {
+  display: flex;
+  width: max-content;
+  animation: bandeau-defile var(--duree-bandeau, 80s) linear infinite;
+}
+.bandeau-indice:hover .bandeau-piste,
+.bandeau-indice:focus-within .bandeau-piste {
+  animation-play-state: paused;
+}
+@keyframes bandeau-defile {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.bandeau-valeur {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-right: 0.5rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--c-slate-800));
+  background: rgb(var(--c-slate-950) / 0.5);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.bandeau-valeur:hover,
+.bandeau-valeur:focus-visible {
+  border-color: rgb(var(--c-violet-400) / 0.6);
+  background: rgb(var(--c-violet-500) / 0.1);
+  outline: none;
+}
+.bandeau-valeur[data-detenue] {
+  border-color: rgb(var(--c-amber-400) / 0.55);
+  box-shadow: 0 0 12px -4px rgb(var(--c-amber-400) / 0.6);
+}
+:root[data-mouvement="reduit"] .bandeau-indice {
+  overflow-x: auto;
+}
+:root[data-mouvement="reduit"] .bandeau-piste {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-mouvement="complet"]) .bandeau-indice { overflow-x: auto; }
+  :root:not([data-mouvement="complet"]) .bandeau-piste { animation: none; }
+}

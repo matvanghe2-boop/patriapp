@@ -91,3 +91,16 @@ export function decouperParPoche(points = [], { bourseHistory = [], livrets = []
 
   return { points: sortie, poches: pochesSuivies(livrets), residuNegatif };
 }
+
+/**
+ * Euros par enveloppe fiscale (PEA, assurance-vie, livrets…), pour la carte
+ * « Allocation » et l'image à partager. Les poches vides n'y sont pas.
+ */
+export function repartitionParEnveloppe({ livrets = [], bourse = {}, bourseTotal = 0, cash = 0 } = {}) {
+  const euros = {};
+  const ajouter = (cle, montant) => (euros[cle] = (euros[cle] || 0) + montant);
+  for (const l of livrets || []) ajouter(l.envelope || guessEnvelope(l.name), l.balance || 0);
+  if (bourseTotal > 0) ajouter(bourse?.envelope || "PEA", bourseTotal);
+  if (cash > 0) ajouter("Cash", cash);
+  return Object.fromEntries(Object.entries(euros).filter(([, v]) => v > 0));
+}

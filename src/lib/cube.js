@@ -5,7 +5,7 @@ import { effetsVivants, appareilEconome } from "./mouvement";
  * sont les deux faces voisines d'un cube qui tourne d'un quart de tour.
  *
  * Le navigateur photographie l'ancien écran, laisse React afficher le nouveau,
- * puis fait pivoter les deux images (View Transitions, voir scenes.css). Rien
+ * puis fait pivoter les deux images (View Transitions, voir cube.css). Rien
  * n'est recalculé pendant la rotation : c'est le compositeur qui travaille.
  *
  * RÉSERVÉ aux effets vivants, et aux navigateurs qui savent le faire. Dans
@@ -15,6 +15,12 @@ import { effetsVivants, appareilEconome } from "./mouvement";
 
 /** Jeton de la rotation en cours : une rotation interrompue ne nettoie pas la suivante. */
 let rotation = 0;
+
+/**
+ * Télécharge le style de la rotation : à appeler dans un temps mort. Un onglet
+ * ouvert avant qu'il arrive change d'écran en fondu, le défaut du navigateur.
+ */
+export const chargerCube = () => import("./cube.css").catch(() => {});
 
 /** Le cube est-il possible ici, maintenant ? */
 export function cubePossible() {

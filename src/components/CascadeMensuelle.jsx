@@ -35,7 +35,6 @@ export default function CascadeMensuelle({
   operations = [],
   bourseHistory = [],
   aDesPositions = true,
-  hauteur = 220,
 }) {
   const mois = useMemo(
     () => cascadeMensuelle({ historique, operations, bourseHistory, aDesPositions, mois: 6 }),
@@ -111,7 +110,7 @@ export default function CascadeMensuelle({
         )}
       </p>
 
-      <div style={{ height: hauteur }} className="mt-2">
+      <div className="mt-2 h-[184px] sm:h-[220px]">
         <Suspense fallback={null}>
           <GrapheCascade barres={barres} couleurs={COULEURS} />
         </Suspense>

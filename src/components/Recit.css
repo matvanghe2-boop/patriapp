@@ -1,0 +1,137 @@
+/* ═══════════════════ RÉCIT PLEIN ÉCRAN ════════════════════════════════════
+ * components/Recit.jsx : la rétrospective et le bilan du mois, diapositive
+ * après diapositive. Chaque diapositive porte sa teinte (`--recit-h`), et ses
+ * éléments entrent l'un après l'autre.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.recit {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  padding: max(1rem, env(safe-area-inset-top)) 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+  color: rgb(var(--c-slate-100));
+  background-color: rgb(var(--c-slate-950));
+  background-image:
+    radial-gradient(90% 60% at 20% 0%, hsl(var(--recit-h) 80% 55% / 0.28), transparent 65%),
+    radial-gradient(80% 60% at 100% 100%, hsl(calc(var(--recit-h) + 40) 80% 55% / 0.18), transparent 60%);
+  transition: background-image 600ms ease;
+  outline: none;
+  user-select: none;
+  touch-action: manipulation;
+  animation: recit-ouverture 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes recit-ouverture {
+  from { opacity: 0; transform: scale(1.03); }
+  to { opacity: 1; transform: none; }
+}
+.recit-barres {
+  display: flex;
+  gap: 4px;
+  max-width: 40rem;
+  width: 100%;
+  margin: 0 auto;
+}
+.recit-barre {
+  flex: 1;
+  height: 3px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18);
+  overflow: hidden;
+}
+.recit-remplissage {
+  display: block;
+  height: 100%;
+  background: rgb(255 255 255 / 0.9);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.recit-vue { transform: scaleX(1); }
+.recit-encours { animation: recit-progression linear both; }
+@keyframes recit-progression {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.recit-commandes {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 40rem;
+  width: 100%;
+  margin: 0.75rem auto 0;
+  color: rgb(var(--c-slate-300));
+}
+.recit-titre {
+  flex: 1;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.recit-commandes button {
+  padding: 0.35rem;
+  border-radius: 999px;
+}
+.recit-commandes button:hover { background: rgb(255 255 255 / 0.08); }
+.recit-diapo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+  max-width: 40rem;
+  width: 100%;
+  margin: 0 auto;
+  padding: 1.5rem 0;
+}
+.recit-diapo > * {
+  animation: recit-element 640ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.recit-diapo > *:nth-child(2) { animation-delay: 140ms; }
+.recit-diapo > *:nth-child(3) { animation-delay: 280ms; }
+.recit-diapo > *:nth-child(4) { animation-delay: 420ms; }
+.recit-diapo > *:nth-child(5) { animation-delay: 560ms; }
+.recit-diapo > *:nth-child(n + 6) { animation-delay: 700ms; }
+@keyframes recit-element {
+  from { opacity: 0; transform: translateY(22px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.recit-etiquette {
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: hsl(var(--recit-h) 85% 75%);
+}
+.recit-grand {
+  font-family: "Fraunces Variable", "Fraunces", serif;
+  font-size: clamp(2.6rem, 11vw, 5rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-weight: 560;
+}
+.recit-grand .font-data { font-family: inherit; }
+.recit-phrase {
+  font-size: clamp(1.05rem, 3.6vw, 1.35rem);
+  line-height: 1.4;
+  color: rgb(var(--c-slate-200));
+}
+.recit-note {
+  font-size: 0.8125rem;
+  color: rgb(var(--c-slate-400));
+}
+.recit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.recit-actions button {
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  font-size: 0.8125rem;
+}
+.recit-actions button:first-child {
+  background: hsl(var(--recit-h) 85% 65%);
+  border-color: transparent;
+  color: rgb(var(--c-slate-950));
+  font-weight: 600;
+}

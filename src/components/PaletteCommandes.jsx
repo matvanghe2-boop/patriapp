@@ -83,7 +83,7 @@ export function construireIndex({
     })
   );
   dettes.forEach((d) =>
-    pousser({ id: `dette-${d.id}`, onglet: "dashboard", categorie: "Passif", libelle: d.name, montant: eur(d.amount) })
+    pousser({ id: `dette-${d.id}`, onglet: "dashboard", sous: "avenir", categorie: "Passif", libelle: d.name, montant: eur(d.amount) })
   );
   watchlist.forEach((w) =>
     pousser({ id: `watch-${w.id}`, onglet: "bourse", sous: "marche", categorie: "Watchlist", libelle: w.name || w.ticker, detail: w.ticker })
@@ -101,7 +101,7 @@ export function construireIndex({
     pousser({ id: `env-${e.id}`, onglet: "livrets", categorie: "Enveloppe", libelle: e.label, montant: eur(e.amount) })
   );
   objectifs.forEach((o) =>
-    pousser({ id: `obj-${o.id}`, onglet: "dashboard", categorie: "Objectif", libelle: o.libelle, detail: o.echeance || "" })
+    pousser({ id: `obj-${o.id}`, onglet: "dashboard", sous: "avenir", categorie: "Objectif", libelle: o.libelle, detail: o.echeance || "" })
   );
   subs.forEach((s) =>
     pousser({

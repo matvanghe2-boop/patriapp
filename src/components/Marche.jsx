@@ -11,6 +11,7 @@ import AnalyseValeur from "./AnalyseValeur";
 import ComparaisonPairs from "./ComparaisonPairs";
 import ThermometreMarche from "./ThermometreMarche";
 import AssetLogo from "./AssetLogo";
+import Anciennete from "./Anciennete";
 import IndicesWidget from "./IndicesWidget";
 import FilGlobal from "./FilGlobal";
 import ChartFocusModal from "./ChartFocusModal";
@@ -98,16 +99,6 @@ function formatFullDateTime(d, isIntraday) {
   return date.toLocaleDateString("fr-FR", { day: "2-digit", month: "long", year: "numeric" });
 }
 
-function timeAgo(ts) {
-  if (!ts) return null;
-  const s = Math.round((Date.now() - ts) / 1000);
-  if (s < 60) return "à l'instant";
-  const m = Math.round(s / 60);
-  if (m < 60) return `il y a ${m} min`;
-  const h = Math.round(m / 60);
-  return `il y a ${h} h`;
-}
-
 function FiftyTwoWeekGauge({ low, high, current, currency }) {
   if (low == null || high == null || current == null || high <= low) return null;
   const posPct = Math.min(100, Math.max(0, ((current - low) / (high - low)) * 100));
@@ -179,7 +170,6 @@ export default function Marche({ watchlist, setWatchlist, openRequest, positions
   const [historyError, setHistoryError] = useState("");
 
   const [lastUpdated, setLastUpdated] = useState(null);
-  const [, forceTick] = useState(0);
 
   const [hoverPoint, setHoverPoint] = useState(null);
   // Style de tracé conservé d'une session à l'autre — un habitué des bougies
@@ -326,11 +316,6 @@ export default function Marche({ watchlist, setWatchlist, openRequest, positions
     const id = setInterval(() => refreshQuote(symbol), AUTO_REFRESH_MS);
     return () => clearInterval(id);
   }, [symbol, refreshQuote]);
-
-  useEffect(() => {
-    const id = setInterval(() => forceTick((t) => t + 1), 30000);
-    return () => clearInterval(id);
-  }, []);
 
   const dayChange = useMemo(() => {
     if (!profile || profile.currentPrice == null || profile.previousClose == null) return null;
@@ -500,7 +485,7 @@ export default function Marche({ watchlist, setWatchlist, openRequest, positions
               <div className="flex items-center gap-3 text-micro text-slate-500">
                 <span className="flex items-center gap-1.5">
                   <Clock size={12} />
-                  Cours différé d'environ 15 min · {lastUpdated ? `dernière actualisation ${timeAgo(lastUpdated)}` : "…"}
+                  Cours différé d'environ 15 min · {lastUpdated ? <>dernière actualisation <Anciennete instant={lastUpdated} /></> : "…"}
                 </span>
                 {profile?.website && (
                   <a href={profile.website} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-violet-300 hover:text-violet-200">

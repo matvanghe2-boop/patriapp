@@ -1,5 +1,6 @@
 import * as T from "three";
 import { appareilEconome, effetsVivants } from "../../lib/mouvement";
+import { defilementEnCours } from "../../lib/decorCalme";
 import { quandLibre } from "../../lib/tempsMort";
 import { compiler } from "./compilation";
 import { PI, TOUR, couleur, vec, vider } from "./formes";
@@ -373,6 +374,11 @@ function toutReveiller() {
 /** Cette vue a-t-elle une image à dessiner maintenant ? `null` : pas encore prête. */
 function doitDessiner(v) {
   if (!v.ecran || !v.scene || !v.w) return false;
+  // Pendant un défilement, l'image suivante appartient au doigt : l'objet se
+  // fige, et surtout la PREMIÈRE image attend. C'est elle qui bloquait la page
+  // plus d'une demi-seconde, le temps que la carte graphique finisse ses ombres.
+  // La boucle tourne à vide et reprend dès que la page s'arrête.
+  if (defilementEnCours() && !v.prise) return null;
   if (!v.prete()) return null;
   if (v.calme) return --v.force >= 0;
   if (!v.o.repos) return true;

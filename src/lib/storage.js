@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react";
 import { supabase, isSupabaseConfigured, supabaseConfig } from "./supabaseClient";
 import { migrer, VERSION_DONNEES } from "./migrations";
+import { FUSIONS } from "./fusions";
 import {
   subscribeSync,
   getSyncState,
@@ -140,6 +141,28 @@ function plusRecent(a, b) {
  * n'avait encore rien enregistré pour cette clé (voir `setAuto`).
  */
 const EPOQUE = new Date(0).toISOString();
+
+/**
+ * Horodatage d'une version née de la réunion de deux autres : maintenant, et
+ * jamais avant celle du cloud. Une horloge en retard ferait sinon refuser
+ * l'écriture à chaque essai.
+ */
+function apresCloud(iso) {
+  return new Date(Math.max(Date.now(), (instant(iso) ?? 0) + 1)).toISOString();
+}
+
+/**
+ * Version à adopter quand le cloud est plus récent : la sienne, sauf pour une
+ * archive (voir fusions.js), où les deux se réunissent. `aRenvoyer` : cet
+ * appareil avait quelque chose que le cloud n'avait pas.
+ */
+function adopter(key, valeurLocale, row) {
+  const recue = migrer(key, row.value);
+  const fusionner = FUSIONS[key];
+  const valeur = fusionner ? fusionner(valeurLocale, recue) : recue;
+  const aRenvoyer = valeur !== recue;
+  return { valeur, aRenvoyer, updatedAt: aRenvoyer ? apresCloud(row.updated_at) : row.updated_at };
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -359,16 +382,30 @@ async function pushToCloud(key, value, userId, updatedAt) {
       markSynced(key);
       return true;
     }
-    const derniere = latestValues.get(key) || { value, updatedAt };
+    let derniere = latestValues.get(key) || { value, updatedAt };
     const horodatage = derniere.updatedAt || new Date().toISOString();
     try {
+      // Une archive se réunit avec celle du cloud AVANT de la remplacer :
+      // l'autre appareil y a peut-être ajouté ce que celui-ci n'a jamais vu.
+      if (FUSIONS[key]) {
+        const enCloud = (await relireLigne(key, userId))?.lisible;
+        // Relu après l'attente : une annonce a pu arriver entre-temps.
+        derniere = latestValues.get(key) || derniere;
+        const reunie = enCloud ? FUSIONS[key](migrer(key, enCloud.value), derniere.value) : derniere.value;
+        if (reunie !== derniere.value) {
+          derniere = { value: reunie, updatedAt: derniere.updatedAt || horodatage };
+          writeLocal(key, reunie, derniere.updatedAt);
+          latestValues.set(key, derniere);
+          diffuser(key, reunie);
+        }
+      }
       const valeurCloud = chiffrement.cle ? await chiffrer(chiffrement.cle, derniere.value) : derniere.value;
       const resultat = await ecrireSiPlusRecente({
         id: `${userId}:${key}`,
         user_id: userId,
         key,
         value: valeurCloud,
-        updated_at: horodatage,
+        updated_at: derniere.updatedAt || horodatage,
       });
       if (resultat === "ecrite") {
         // Une modification arrivée pendant l'aller-retour garde sa marque :
@@ -562,9 +599,16 @@ function applyCloudRow(key, row) {
   const localUpdatedAt = readLocalUpdatedAt(key);
   if (localUpdatedAt && !plusRecent(row.updated_at, localUpdatedAt)) return;
 
-  const valeur = migrer(key, row.value);
-  writeLocal(key, valeur, row.updated_at);
-  latestValues.set(key, { value: valeur, updatedAt: row.updated_at });
+  const { valeur, aRenvoyer, updatedAt } = adopter(key, latestValues.get(key)?.value ?? readLocal(key, undefined), row);
+  writeLocal(key, valeur, updatedAt);
+  latestValues.set(key, { value: valeur, updatedAt });
+  if (aRenvoyer) {
+    // Réunion de deux archives : l'autre appareil doit la recevoir. L'appelant
+    // pousse les clés marquées (`reparerDivergences`, ou la boucle en cours).
+    dirtyKeys.add(key);
+    diffuser(key, valeur);
+    return;
+  }
   // La valeur locale vient d'être remplacée par celle du cloud : il n'y a plus
   // rien à y repousser, et la laisser marquée « à écrire » ferait renvoyer au
   // serveur ce qu'on vient d'en recevoir.
@@ -687,6 +731,9 @@ function flushAllToCloud() {
   for (const key of dirtyKeys) {
     const entry = latestValues.get(key);
     if (!entry || !entry.updatedAt) continue;
+    // Une archive ne s'écrit pas sans avoir relu le cloud, ce que cet instant
+    // ne permet pas : elle est gardée ici et repartira à la prochaine ouverture.
+    if (FUSIONS[key]) continue;
     let value = entry.value;
     if (chiffrement.config) {
       if (!chiffrement.cle || !entry.chiffre || entry.chiffreDe !== entry.updatedAt) continue;
@@ -785,7 +832,8 @@ if (isSupabaseConfigured && typeof window !== "undefined") {
  * erreur ne soit visible. Le comportement est couvert par `storage.test.jsx`.
  *
  * Limite assumée : deux appareils modifiant la MÊME clé hors ligne en
- * parallèle ne fusionnent pas — le dernier à se reconnecter gagne. Un vrai
+ * parallèle ne fusionnent pas — le dernier à se reconnecter gagne, sauf pour
+ * les archives, qui se réunissent (voir fusions.js). Un vrai
  * merge demanderait un modèle de données relationnel plutôt qu'un blob JSON
  * par clé (voir la note « Modèle de données » du README).
  */
@@ -902,16 +950,21 @@ export function usePersistentState(key, initialValue) {
       const cloudIsNewer = data && (!localUpdatedAt || plusRecent(data.updated_at, localUpdatedAt));
 
       if (cloudIsNewer) {
-        const valeur = migrer(key, data.value);
+        const { valeur, aRenvoyer, updatedAt } = adopter(key, latestValues.get(key)?.value ?? state, data);
         skipNextPush.current = true;
         setState(valeur);
-        writeLocal(key, valeur, data.updated_at);
-        latestValues.set(key, { value: valeur, updatedAt: data.updated_at });
-        // Une écriture faite pendant la lecture (une actualisation des cours
-        // sur la copie périmée, typiquement) est remplacée par la version du
-        // cloud : elle n'a plus rien à envoyer.
-        dirtyKeys.delete(key);
-        markSynced(key);
+        writeLocal(key, valeur, updatedAt);
+        latestValues.set(key, { value: valeur, updatedAt });
+        if (aRenvoyer) {
+          dirtyKeys.add(key);
+          pushToCloud(key, valeur, userId, updatedAt);
+        } else {
+          // Une écriture faite pendant la lecture (une actualisation des cours
+          // sur la copie périmée, typiquement) est remplacée par la version du
+          // cloud : elle n'a plus rien à envoyer.
+          dirtyKeys.delete(key);
+          markSynced(key);
+        }
       } else {
         // Rien en cloud (premier appareil), ou version locale plus récente :
         // c'est le local qui fait foi et qu'on pousse. La clé est marquée en

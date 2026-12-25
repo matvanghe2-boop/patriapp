@@ -78,8 +78,22 @@ export default function NotionDuJour() {
     setDecalage(0);
   };
 
+  // Sur téléphone, le bouton est dans la feuille « Plus », qui demande
+  // l'ouverture par le même message que les autres panneaux.
+  const basculerRef = useRef(null);
+  useEffect(() => {
+    basculerRef.current = basculer;
+  });
+  useEffect(() => {
+    const ouvrir = (e) => {
+      if (e.detail === "notion") basculerRef.current();
+    };
+    window.addEventListener("patrium:ouvrir", ouvrir);
+    return () => window.removeEventListener("patrium:ouvrir", ouvrir);
+  }, []);
+
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="md:relative">
       <button
         ref={bouton}
         type="button"
@@ -88,7 +102,7 @@ export default function NotionDuJour() {
         aria-expanded={ouvert}
         aria-controls="notion-du-jour"
         title="Notion du jour"
-        className="btn-flash shrink-0 flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-slate-800/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/40"
+        className="btn-flash shrink-0 hidden md:flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-slate-800/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/40"
       >
         <GraduationCap size={16} aria-hidden="true" />
       </button>
@@ -98,7 +112,7 @@ export default function NotionDuJour() {
           id="notion-du-jour"
           role="dialog"
           aria-label="Notion du jour"
-          className="absolute right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] max-h-[26rem] overflow-y-auto rounded-lg border border-slate-800 bg-slate-950 shadow-xl p-3"
+          className="absolute right-4 md:right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] max-h-[26rem] overflow-y-auto rounded-lg border border-slate-800 bg-slate-950 shadow-xl p-3"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-300 uppercase tracking-wide">

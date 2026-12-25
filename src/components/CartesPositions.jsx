@@ -4,6 +4,7 @@ import AssetLogo from "./AssetLogo";
 import { Sparkline } from "./graphiques";
 import { eur, pct, pctPlain, valeurPosition, coutPosition, tauxPosition, todayIso } from "../lib/finance";
 import { styleMarque } from "../lib/couleursMarques";
+import "./CartesPositions.css";
 
 /**
  * Les positions en cartes à retourner — la vue « Cartes » du bloc Positions.

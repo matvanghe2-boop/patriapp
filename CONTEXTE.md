@@ -25,7 +25,7 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
   `npm run structure` (régénère `structure.txt`), `npm run univers`.
 - Vérification imposée en fin de tour (hook global, `.claude/verify.json`) : `structure.txt` à jour, lint avec cache, seulement les tests liés aux
   fichiers non commités (`vitest run --changed`), puis build ; 20 à 40 s au lieu de ~5 min pour `npm run verify`
-  (1929 tests). La suite complète tourne dans la CI GitHub (`ci.yml`) à chaque push sur `main` et chaque PR.
+  (plus de 2 100 tests). La suite complète tourne dans la CI GitHub (`ci.yml`) à chaque push sur `main` et chaque PR.
 
 ## Architecture (repères)
 - `src/` : écrans (`App.jsx`, `Dashboard.jsx`, `Bourse.jsx`, `Screener.jsx`, `FicheLigne.jsx`, `FinancialCalendar.jsx`,
@@ -65,39 +65,42 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - **Fluidité** (2026-12-23), à ne pas défaire. `<main>` n'a pas de clé par onglet (elle remontait tout et renvoyait les notifications). Écrans et
   fenêtres passent par `differe` + `garder` : affichés du premier coup si leur code est déjà là, « Réessayer » sinon. Écrans longs par tranches (`ParTranches.jsx`),
   tout d'un coup dès que l'on descend. recharts seulement dans `components/graphes/` (`decoupage.test.js`). Dates triées par `ordre`, pas
-  `localeCompare` (lent) ; un nom garde `localeCompare`. Réglages sur `<html>` en `useInsertionEffect`. Service worker (v10) : `/assets/` depuis
+  `localeCompare` (lent) ; un nom garde `localeCompare`. Réglages sur `<html>` en `useInsertionEffect`. Service worker (v11) : `/assets/` depuis
   le cache, 2,5 s d'attente réseau au plus, et une page n'est gardée qu'avec ses fragments (`serviceWorker.test.js`). Écarté : `<Activity>` pour garder les onglets en vie, qui rejoue `usePersistentState` (perte de données).
+  Depuis l'audit : décor suspendu pendant le défilement (`decorCalme.js`) ; fond de page collant, jamais `background-attachment: fixed` ;
+  opérations du compte enrichies au temps mort, l'accueil lit d'abord le résumé local `__resumeCompte` ; fragments groupés (`socle`, `accueil`), et le build
+  échoue au-delà de 12 fichiers avant le premier écran ; le style d'un écran différé vit à côté de son composant (`feuilleDeStyle.test.js`).
+- **Accueil en trois parties** (« Aujourd'hui », « Mon patrimoine », « À venir ») : chacune tient en quatre écrans de téléphone, la disposition choisie
+  range les blocs à l'intérieur. **En-tête du téléphone : recherche, alertes, œil** ; tout le reste dans « Plus » (`enTete.test.jsx`).
+- **Contexte en trois parts** : `useComptes`, `useBourse`, `useReglages` ; `usePatrimoine` reste la façade, mêmes valeurs. Un onglet reçoit ses données par
+  `brancher` : un cours qui change ne redessine plus les autres. L'instantané de `contextes.test.jsx` date d'avant la coupe : ne jamais le régénérer.
+- **Projections : « Prudent » par défaut** (frais 3 %, dividendes 2 %), « Moyen » et le taux mesuré au choix (`tauxProjection.js`).
+- **Image à partager** : `preparerPartage` ne garde que des pourcentages et un indice base 100, `dessinerPartage` ne voit rien d'autre.
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
+- **Audit PA1 à PA16** (2026-12-25) : **en ligne**. Fluidité du téléphone, accueil en
+  trois parties, en-tête sur une rangée, fond à la teinte de l'onglet, fraîcheur des données de marché, réunion des archives de deux appareils
+  (`fusions.js`), point du dimanche (`semaine.js`, le dimanche et le lundi), image sans montant, taux prudent, visite de la démo.
 - 2026-12-24, **en ligne** : modules Orbit 2.1.0 (l'écran de chargement part dès que la page est prête, 0,8 s au moins), cache `patrium-v11`. Patrium garde `manual` : il décide lui-même du départ.
 - **Démo publique `/?demo`** (en ligne le 2026-12-24) : `src/lib/modeDemo.js` remplace le stockage du navigateur par une
   mémoire jetable avant tout le reste, coupe Supabase, les sauvegardes automatiques, les notifications et le dépôt des alertes de cours
   (ce cache est celui de la vraie appli) ; le jeu d'exemple est chargé avant le premier affichage.
   `modeDemo` doit rester le **premier import de `main.jsx`**. Modules Orbit 2.0.0 en même temps.
-- **Ouverture et onglets accélérés** (2026-12-23, en ligne). `node scripts/banc-fluidite.mjs <build> charge|onglets`, données
-  inventées. Téléphone lent simulé : première ouverture 16,4 → 9 à 10 s, réouverture 13,4 → 5 à 6 s. Onglets sur ce PC : première visite
-  0,8 → 0,12 à 0,16 s. L'écran de démarrage part dès que la page est prête, au lieu de 3 s fixes.
-- **Douze objets 3D dans l'appli** (2026-12-22, en ligne) : balance, lingot, tirelire (Accueil), trieuse (Compte courant › Analyse),
-  coffre (Livrets), montagne (« Courbe | Relief » de Performance), globe (« Exposition par zone »), sablier (Projection), maison
-  (Immobilier), boussole (Stratégie), planètes (Abonnements), médailles (Badges et célébration). Tests : `lib/volume.test.js`, `volume/ecrans.test.jsx`.
-  Relus une fois : cinq défauts corrigés. Dans `serieRelief`, `valeur` et `capital` se lisent, `crete` et `roche` se dessinent : ne pas les mélanger.
-- **Performance découpée et allégée** (2026-12-22, `src/components/performance/`, en ligne) : de 9,9 écrans de téléphone à 2,8 au plus par
-  partie, mêmes données. Toutes les cartes d'avant sont là ; `decoupage.test.jsx` le vérifie, avec le mode discret partie par partie.
-- **Sept améliorations en ligne** (2026-12-22) : « Résultat net par ligne » par année, après impôt, en version courte ; aperçu à
-  valider avant l'import d'un relevé (`ApercuImport.jsx`) ; « Anciens ordres à recalculer » (`reconstruction.js`) ; frais et impôt
-  du rééquilibrage (impôt sur un CTO seulement : l'annoncer dans un PEA était faux) ; investissement programmé, avec pauses
-  (`investissementProgramme.js`) ; fil de toutes les lignes dans Marché (`FilGlobal.jsx`) ; alertes appli fermée
-  (`alertesFermees.js` + `public/sw.js`). Relues une fois : dix défauts corrigés, chacun avec son test.
-- **Recalcul de l'historique corrigé** (2026-12-22) : il oubliait les lignes soldées depuis et défaisait une correction de cash
-  sur tout le passé. Il demande maintenant leurs cours, saute un jour incomplet (ou une ligne soldée hors euro) et ne touche pas aux jours d'avant le dernier
-  `AJUSTEMENT`. `RetablirHistorique.jsx` rend leur valeur d'origine aux relevés qui diffèrent d'une sauvegarde, et refuse celle
-  d'un autre portefeuille. L'export hebdomadaire est coupé en développement : un fichier d'essai avait été restauré.
+- **Ouverture et onglets accélérés** (2026-12-23, en ligne), mesurés par `node scripts/banc-fluidite.mjs <build> charge|onglets` : téléphone lent simulé,
+  première ouverture 16,4 → 9 à 10 s, réouverture 13,4 → 5 à 6 s ; première visite d'un onglet 0,8 → 0,12 à 0,16 s.
+- **Douze objets 3D** (2026-12-22, en ligne), de l'Accueil aux Badges. Tests : `lib/volume.test.js`, `volume/ecrans.test.jsx`.
+  Dans `serieRelief`, `valeur` et `capital` se lisent, `crete` et `roche` se dessinent : ne pas les mélanger.
+- **Performance découpée** (2026-12-22, `src/components/performance/`, en ligne) : 9,9 → 2,8 écrans de téléphone au plus ; `decoupage.test.jsx` retrouve chaque carte.
+- **En ligne depuis le 2026-12-22** : résultat net par année, aperçu avant import (`ApercuImport.jsx`), « Anciens ordres à recalculer »
+  (`reconstruction.js`), frais et impôt du rééquilibrage (impôt sur un CTO seulement), investissement programmé (`investissementProgramme.js`),
+  fil de toutes les lignes (`FilGlobal.jsx`), alertes appli fermée (`alertesFermees.js` + `public/sw.js`).
+- **Recalcul de l'historique** : il demande les cours des lignes soldées, saute un jour incomplet (ou une ligne soldée hors euro) et ne touche pas aux jours
+  d'avant le dernier `AJUSTEMENT`. `RetablirHistorique.jsx` rend leur valeur d'origine aux relevés, et refuse la sauvegarde d'un autre portefeuille.
 - **Sauvegarde hebdomadaire sans geste** (2026-12-22, `sauvegardeAuto.js`) : dossier choisi, sinon téléchargement (ordinateur).
   En plus, 10 copies internes (IndexedDB) : une par semaine, une avant chaque geste qui réécrit en masse.
-- **Audit du 2026-12-22 corrigé et mis en ligne** : journal rejoué en entier (plus-values, suppression, ordres antidatés
-  refusés s'ils prennent les titres d'une vente), taux 2026, devises étrangères, en-tête mobile (loupe sous 1280 px),
-  import PDF réservé au compte connecté, mode discret complété, avertissement si l'enregistrement local est refusé.
+- **Audit du 2026-12-22 en ligne** : un ordre antidaté qui prendrait les titres d'une vente est refusé, l'import PDF est réservé au compte connecté,
+  un avertissement s'affiche si l'enregistrement local est refusé.
 - **Résultat net par ligne** (2026-12-22) : réalisé + latent + dividendes, une seule fonction pour Performance, le Bilan et la carte TRI
   (`src/lib/resultatLignes.js`). Le pourcentage se rapporte à tout le capital engagé, titres vendus compris.
 - **Fil d'actualité par action** dans Marché (2026-12-17) : mémoire `filActualite` (ajout seulement), alimentée par la fiche et par chaque
@@ -107,20 +110,24 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
   ni dans `STORAGE_KEYS` ni dans `CLES_HORS_SAUVEGARDE` (avec sa raison).
 
 ## Tâche en cours
-
 Aucune.
 
 ## Prochaines étapes / idées en attente
-- À vérifier par l'utilisateur : la fluidité sur son téléphone et ses vraies données ; l'écran de démarrage écourté.
+- À vérifier par l'utilisateur, audit PA1 à PA16 : la fluidité sur son téléphone et ses vraies données ; le fond de chaque onglet ; la découpe et l'ordre de
+  l'accueil ; l'en-tête à trois boutons ; l'image à partager envoyée depuis son téléphone ; le point du dimanche, un dimanche ; les taux 3 % et 2 %.
+- À vérifier par l'utilisateur : l'écran de démarrage écourté.
+- PA2 : la réouverture ne lit plus toutes les opérations du compte ; la première ouverture, et la première après une mise à jour, les lisent encore avant d'afficher.
+- `Bourse.jsx` passe aux cartes de positions un `evenementsMarche` que rien ne remplit : le brancher sur `rendezVousDeMarche` (`echeances.js`), comme l'accueil.
+- Défauts d'écran d'avant l'audit, vus en le relisant, non corrigés : dans « Ce qui a fait bouger le patrimoine », l'axe part de 0 et écrase les variations, et un
+  marché en baisse est tracé en vert ; la courbe du patrimoine net passe derrière « Taux d'épargne » ; mois et montants se touchent sur les petits graphiques
+  du téléphone ; « Taux d'épargne mensuel » affiche des euros ; la légende de l'objectif dit « Zone colorée » pour une ligne jaune ; dans la
+  rétrospective, le choix de l'année touche la croix.
 - Fluidité, cibles manquées : 6 s à la première ouverture et 3 s à la réouverture. Il reste surtout le calcul du premier rendu (`enrichir`,
   mise en page) et la sortie animée de l'écran de démarrage (0,7 s).
 - `public/orbit-header.js` et `orbit-splash.js` se fabriquent dans Orbit (`npm run modules`), corrections de Patrium comprises : ne pas les modifier ici.
 - À vérifier par l'utilisateur : la fluidité des objets 3D sur son téléphone, et s'ils lui plaisent sur ses propres chiffres. À lui de dire aussi si
   les planètes doivent avancer seules (« Prélevé au N » change sans geste) et si les proportions visibles en mode discret lui conviennent.
-- **CI rouge depuis le 2026-12-22 sans rapport avec le code** (2115 tests passent) : `npm audit` signale `es-toolkit` 1.51, tiré par
-  recharts. La fonction visée (`template`) n'est utilisée ni par l'appli ni par recharts. Correctif : passer à 1.53.1 ou plus.
-- Idée notée en découpant Performance : « Le vrai coût de tes frais » et la projection des dividendes prolongent le rythme **mesuré**,
-  énorme après une bonne année. Le taux est maintenant écrit dans la phrase ; un taux prudent par défaut reste à décider.
+- La CI était rouge depuis le 2026-12-22 (`es-toolkit`, tiré par recharts) : corrigé dans `package-lock.json`, à confirmer au prochain push.
 - À vérifier par l'utilisateur : si le découpage de Performance lui convient, sur ses vraies données et son téléphone.
 - À vérifier par l'utilisateur : « Rétablir depuis une sauvegarde » (Bourse → Performance → Corriger l'historique) sur son compte. Les relevés recalculés
   postérieurs à sa sauvegarde gardent leur valeur de clôture : l'original n'existe plus.
@@ -147,8 +154,8 @@ Aucune.
 - La suite de tests a besoin d'un délai Testing Library de 5 s.
 - **Ne pas lancer deux suites de tests en même temps**, ni finir un tour pendant qu'une suite tourne en arrière-plan (la
   vérification de fin de tour en lance une autre ; arrivé deux fois le 2026-12-22) : les
-  écrans chargés en `lazy` dépassent leur délai (`App.test.jsx`, `PortefeuilleRepli.test.jsx`) sans qu'aucun code
-  soit en cause. Relancés seuls, ils passent.
+  écrans chargés en `lazy` dépassent leur délai (`App.test.jsx`, `PortefeuilleRepli.test.jsx`, `FicheFinanciere.test.jsx`) sans qu'aucun code
+  soit en cause. Relancés seuls, ils passent. Un PC occupé par une autre session suffit (trois échecs le 2026-12-25, puis 693 tests sur 693 au repos).
 - Le dossier `Desktop\Projet App\Patrimoine sauvegarde` est une sauvegarde, pas ce projet.
 - **Un essai dans un vrai Chrome dépose de fausses sauvegardes dans Téléchargements** (sauvegarde hebdomadaire ; 23 fichiers le 2026-12-23, mis à
   la corbeille). Tout script qui pilote Chrome doit refuser les téléchargements, comme `scripts/banc-fluidite.mjs`.
@@ -159,6 +166,6 @@ Aucune.
 - **En local, `/api` n'est pas servi** : Vite renvoie le SOURCE de `api/market.js` (« Unexpected token '/' … is not
   valid JSON »). La prod refuse les origines étrangères ; relayer la prod sans en-tête Origin a été bloqué par le mode
   auto (2026-12-17). Pour voir une carte de marché en local : données de test dans le `localStorage`.
-- **Mémoire synchronisée = dernier écrivain gagne.** `filActualite` s'accumule par appareil ; deux appareils ne
-  fusionnent pas leurs archives, celui qui écrit en dernier l'emporte. Ne pas l'écrire avec `setAuto` : il garde un
-  horodatage ancien et perd toujours face au cloud, l'archive n'y grandirait jamais.
+- **Mémoire synchronisée = dernier écrivain gagne**, sauf pour les clés de `src/lib/fusions.js`, qui réunissent les deux appareils.
+  Ne pas écrire `filActualite` avec `setAuto` : il garde un horodatage ancien et perd toujours face au cloud.
+- Chrome piloté sans fenêtre : `Input.synthesizeScrollGesture` ne défile qu'avec `gestureSourceType: "mouse"`.

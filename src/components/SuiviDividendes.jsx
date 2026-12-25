@@ -7,7 +7,9 @@ import { Card, CardLabel, EmptyState, CARD_THEMES } from "./ui";
 import AssetLogo from "./AssetLogo";
 import ChiffresCles from "./performance/ChiffresCles";
 import { Depliant, VoirPlus } from "./performance/Explication";
-import { eur, pctPlain, compact, lireNombre, pct, nombre } from "../lib/finance";
+import ChoixTaux from "./ChoixTaux";
+import { REPERES_TAUX, TAUX_PAR_DEFAUT, tauxAuChoix } from "../lib/tauxProjection";
+import { eur, pctPlain, compact, lireNombre, pct } from "../lib/finance";
 import {
   totalAttendu, comparerAttenduPercu, rendementSurPrixDeRevient,
   percusParActif, serieAvecProjection, totalRetenueSource,
@@ -46,7 +48,7 @@ function Avancement({ bilan }) {
   );
 }
 
-function ParAnnee({ projection, horizon, setHorizon, tauxManuel, setTauxManuel }) {
+function ParAnnee({ projection, horizon, setHorizon, taux, choix, setChoix, tauxManuel, setTauxManuel }) {
   const { serie, croissance, dernierProjete, cumulProjete, tauxRetenu } = projection;
   return (
     <div className="mt-5 pt-4 border-t border-slate-800">
@@ -82,10 +84,21 @@ function ParAnnee({ projection, horizon, setHorizon, tauxManuel, setTauxManuel }
       )}
 
       {dernierProjete != null && (
-        <p className="text-sm text-slate-300 mt-3">
-          Si tes dividendes changeaient de {pct(tauxRetenu)} par an : dans {horizon} ans, environ <span className="font-data tabular-nums text-violet-300 ghost-blur">{eur(dernierProjete)}</span> par
-          an, et <span className="font-data tabular-nums ghost-blur">{eur(cumulProjete)}</span> cumulés d&apos;ici là.
-        </p>
+        <>
+          <p className="text-sm text-slate-300 mt-3">
+            Si tes dividendes changeaient de {pct(tauxRetenu)} par an : dans {horizon} ans, environ <span className="font-data tabular-nums text-violet-300 ghost-blur">{eur(dernierProjete)}</span> par
+            an, et <span className="font-data tabular-nums ghost-blur">{eur(cumulProjete)}</span> cumulés d&apos;ici là.
+          </p>
+          <ChoixTaux
+            taux={taux}
+            choix={tauxManuel === "" ? choix : null}
+            onChoisir={(id) => {
+              setChoix(id);
+              setTauxManuel("");
+            }}
+            libelle="Hausse des dividendes par an"
+          />
+        </>
       )}
       <Depliant titre={dernierProjete != null ? "Régler la projection" : "Projeter mes dividendes"}>
         <div className="flex flex-wrap items-end gap-4">
@@ -103,20 +116,20 @@ function ParAnnee({ projection, horizon, setHorizon, tauxManuel, setTauxManuel }
             ))}
           </div>
           <label className="flex items-center gap-2">
-            Croissance par an (%)
+            Autre hausse par an (%)
             <input
               type="number"
               step="0.5"
               value={tauxManuel}
               onChange={(e) => setTauxManuel(e.target.value)}
-              placeholder={croissance.tauxPct != null ? nombre(croissance.tauxPct, 1) : "—"}
+              placeholder="—"
               className="w-20 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-sm font-data tabular-nums focus:outline-none focus:border-emerald-400/60"
             />
           </label>
         </div>
         <p className="mt-2 max-w-prose">
-          {croissance.tauxPct == null && "Il faut deux années pleines d'encaissements pour mesurer ta croissance : saisis une hypothèse pour voir une projection. "}
-          Croissance constante à partir du dividende attendu sur douze mois, en gardant les mêmes lignes : une hypothèse, pas une promesse.
+          {croissance.tauxPct == null && "« Le tien » apparaîtra après deux années pleines d'encaissements. "}
+          Hausse constante à partir du dividende attendu sur douze mois, en gardant les mêmes lignes : une hypothèse, pas une promesse.
         </p>
       </Depliant>
     </div>
@@ -168,8 +181,9 @@ export default function SuiviDividendes({ bourse }) {
   const operations = useMemo(() => bourse?.operations || [], [bourse]);
 
   const [horizon, setHorizon] = useState(10);
-  // Taux imposé par l'utilisateur, quand il veut tester une autre hypothèse
-  // que celle mesurée sur son propre historique.
+  // Prudent, moyen, ou la hausse mesurée sur l'historique ; un taux saisi passe
+  // devant les trois.
+  const [choix, setChoix] = useState(TAUX_PAR_DEFAUT);
   const [tauxManuel, setTauxManuel] = useState("");
 
   const attendu = useMemo(() => totalAttendu(positions), [positions]);
@@ -177,9 +191,10 @@ export default function SuiviDividendes({ bourse }) {
     () =>
       serieAvecProjection(operations, positions, {
         anneesProjection: horizon,
-        tauxForce: tauxManuel === "" ? null : lireNombre(tauxManuel),
+        // Sans taux forcé, le calcul retient la hausse mesurée : « Le tien ».
+        tauxForce: tauxManuel !== "" ? lireNombre(tauxManuel) : (REPERES_TAUX.dividendes[choix] ?? null),
       }),
-    [operations, positions, horizon, tauxManuel]
+    [operations, positions, horizon, choix, tauxManuel]
   );
   const bilan = useMemo(() => comparerAttenduPercu(operations, positions), [operations, positions]);
   const yoc = useMemo(() => rendementSurPrixDeRevient(positions), [positions]);
@@ -239,7 +254,11 @@ export default function SuiviDividendes({ bourse }) {
         </p>
         <Avancement bilan={bilan} />
         <div className="mt-4"><ChiffresCles chiffres={chiffres} /></div>
-        <ParAnnee projection={projection} horizon={horizon} setHorizon={setHorizon} tauxManuel={tauxManuel} setTauxManuel={setTauxManuel} />
+        <ParAnnee
+          projection={projection} horizon={horizon} setHorizon={setHorizon}
+          taux={tauxAuChoix(REPERES_TAUX.dividendes, croissance.tauxPct)} choix={choix} setChoix={setChoix}
+          tauxManuel={tauxManuel} setTauxManuel={setTauxManuel}
+        />
       </Card>
       <ParAction parActif={parActif} noms={noms} />
     </>

@@ -1,0 +1,53 @@
+/* ═══════════════════ FLUX DU MOIS EN RUBANS ═══════════════════════════════
+ * components/RubansFlux.jsx. Les rubans se révèlent de gauche à droite avec
+ * leur carte (lib/revelation.js, `data-trace="courbe"`) ; les particules sont
+ * animées en SMIL et n'existent qu'en effets vivants.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.rubans-flux {
+  width: 100%;
+  overflow: hidden;
+}
+.rubans-flux svg {
+  display: block;
+  /* Le schéma est dessiné à la largeur mesurée de la carte. Si celle-ci
+     rétrécit avant la mesure suivante, il se réduit au lieu d'être rogné. */
+  max-width: 100%;
+  height: auto;
+}
+.ruban {
+  cursor: pointer;
+  transition: opacity 180ms ease;
+}
+.ruban[data-efface] {
+  opacity: 0.3;
+}
+.ruban-aire {
+  transition: filter 180ms ease;
+}
+.ruban[data-actif] .ruban-aire {
+  filter: brightness(1.35) saturate(1.2);
+}
+.ruban-etiquette {
+  font-size: 11px;
+  fill: rgb(var(--c-slate-400));
+}
+.ruban[data-actif] .ruban-etiquette {
+  fill: rgb(var(--c-slate-100));
+}
+.ruban-centre {
+  fill: hsl(var(--teinte));
+}
+.ruban-particule {
+  pointer-events: none;
+}
+.rubans-detail {
+  min-height: 1.25rem;
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  color: rgb(var(--c-slate-300));
+  text-align: center;
+}
+@media print {
+  .ruban-particule { display: none; }
+  .rubans-detail { display: none; }
+}

@@ -138,17 +138,7 @@ export function PastilleEtat({ etat = "neutre", children, className = "" }) {
  * propre à chaque onglet sans dupliquer le layout.
  */
 export function PageGlow({ color = "emerald" }) {
-  const c = themeDe(color);
-  // Conteneur clippant : la seconde lueur déborde volontairement à droite
-  // (`-right-24`) pour être coupée par le bord de l'écran. Sans ce wrapper en
-  // `overflow-hidden`, ce débordement purement décoratif ajoutait une barre de
-  // défilement horizontale à toute l'application.
-  return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
-      <div className={`absolute -top-24 left-1/4 -translate-x-1/2 w-[40rem] h-[40rem] rounded-full ${c.glowA} blur-[130px]`} />
-      <div className={`absolute top-1/3 -right-24 w-[28rem] h-[28rem] rounded-full ${c.glowB} blur-[120px]`} />
-    </div>
-  );
+  return <div aria-hidden="true" className={`pointer-events-none fixed inset-0 -z-10 ${themeDe(color).glow}`} />;
 }
 
 /**

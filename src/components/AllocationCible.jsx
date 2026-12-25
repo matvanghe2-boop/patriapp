@@ -74,7 +74,7 @@ export default function AllocationTarget({ target, setTarget, livretsTotal, bour
   };
 
   return (
-    <div className="mt-4 pt-4 border-t border-slate-800">
+    <div className="mt-3 pt-3 sm:mt-4 sm:pt-4 border-t border-slate-800">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2 text-xs text-slate-500 uppercase tracking-wider">
           <Target size={11} />

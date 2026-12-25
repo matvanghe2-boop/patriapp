@@ -1,0 +1,39 @@
+/* ═══════════════════ FRISE UNIFIÉE ════════════════════════════════════════
+ * Les achats et ventes vivaient dans le journal, les dividendes dans le suivi,
+ * les jalons dans la Timeline, les objectifs atteints nulle part. La frise les
+ * remet dans l'ordre et rend lisible ce qu'aucun de ces écrans ne montrait :
+ * la succession.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.frise-unifiee {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+/* Le trait s'arrête au dernier point plutôt que de courir jusqu'au bas du
+   bloc : une ligne qui dépasse suggère une suite qui n'existe pas. */
+.frise-unifiee::before {
+  content: "";
+  position: absolute;
+  left: 3.5px;
+  top: 0.55rem;
+  bottom: 0.55rem;
+  width: 1px;
+  background: rgb(var(--c-slate-800));
+}
+.frise-ev { position: relative; }
+.frise-point {
+  position: absolute;
+  left: -1.25rem;
+  top: 0.4rem;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  /* La bordure de la couleur du fond détache le point du trait, sans quoi les
+     deux se confondent en un simple épaississement. */
+  border: 2px solid rgb(var(--c-slate-900));
+  box-sizing: content-box;
+}

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { todayIso } from "./finance";
-import { bilanEstDu, construireBilan } from "../components/BilanMensuel";
+import { bilanEstDu, construireBilan } from "./bilanMensuel";
 
 /**
  * Remonte le bilan mensuel dans le panneau de notifications.

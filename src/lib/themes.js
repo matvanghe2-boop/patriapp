@@ -52,14 +52,13 @@ const RECETTES = {
   card: "carte-domaine",
   /** Bouton fantôme (bordure + fond léger). */
   ghost: "btn-fantome",
-  /** Fond de page teinté. */
-  pageBg: "fond-domaine",
-  /** Lueurs ambiantes (deux halos). */
-  glowA: "halo-a",
-  glowB: "halo-b",
+  /** Fond de page teinté (calque de App, derrière le contenu). */
+  pageBg: "fond-page",
+  /** Lueurs ambiantes (deux halos sur un seul calque). */
+  glow: "halos",
 };
 
-/** Construit les huit entrées d'un thème à partir de sa classe de teinte. */
+/** Construit les sept entrées d'un thème à partir de sa classe de teinte. */
 function palette(id) {
   const teinte = `teinte-${id}`;
   return Object.fromEntries(

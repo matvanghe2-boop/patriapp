@@ -1,0 +1,115 @@
+/* ═══════════════════ JAUGE D'EAU DU MATELAS ═══════════════════════════════
+ * components/JaugeMatelas.jsx. Le niveau est fixe (il informe) ; la houle, les
+ * bulles et les gouttes ne tournent qu'en effets vivants. La houle est une
+ * translation d'une longueur d'onde exactement : la boucle ne se voit pas.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.jauge-matelas {
+  --eau: 205 92% 62%;
+  width: 3.5rem;
+  height: auto;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.jauge-matelas[data-deborde] {
+  --eau: 152 68% 50%;
+}
+.jauge-verre {
+  fill: rgb(255 255 255 / 0.035);
+  stroke: rgb(var(--c-slate-400));
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.jauge-reflet {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.28);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.jauge-graduations path {
+  stroke: rgb(var(--c-slate-500));
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+.jauge-graduations text {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 7.5px;
+  fill: rgb(var(--c-slate-500));
+}
+.jauge-vague-a { fill: hsl(var(--eau) / 0.78); }
+.jauge-vague-b { fill: hsl(var(--eau) / 0.42); }
+.jauge-bulle {
+  fill: rgb(255 255 255 / 0.55);
+  opacity: 0;
+}
+.jauge-flaque { fill: hsl(var(--eau) / 0.28); }
+.jauge-goutte {
+  fill: hsl(var(--eau));
+  opacity: 0;
+}
+/* Verre immobile : les gouttes restent posées sur le bord, pour que le
+   débordement se lise sans mouvement. */
+.jauge-matelas[data-deborde] .jauge-goutte {
+  opacity: 0.9;
+  transform: translateY(6px);
+}
+
+/* L'eau monte à l'arrivée de la carte. */
+.jauge-eau {
+  animation: eau-monte 1500ms cubic-bezier(0.2, 0.8, 0.2, 1) 200ms backwards;
+}
+@keyframes eau-monte {
+  from { transform: translateY(var(--course, 40px)); }
+  to { transform: none; }
+}
+:root[data-revele-pret] [data-revele="attente"] .jauge-eau {
+  animation: none;
+  transform: translateY(var(--course, 40px));
+}
+
+:root[data-effets="vivant"]:not([data-mouvement="reduit"]) .jauge-vague-a {
+  animation: houle 3.6s linear infinite;
+}
+:root[data-effets="vivant"]:not([data-mouvement="reduit"]) .jauge-vague-b {
+  animation: houle 5.2s linear infinite reverse;
+}
+@keyframes houle {
+  from { transform: translateX(0); }
+  to { transform: translateX(32px); }
+}
+:root[data-effets="vivant"]:not([data-mouvement="reduit"]) .jauge-bulle {
+  animation: bulle-verre 3.4s ease-in infinite 1.2s;
+}
+:root[data-effets="vivant"]:not([data-mouvement="reduit"]) .jauge-bulle-2 {
+  animation-duration: 4.6s;
+  animation-delay: 2.4s;
+}
+@keyframes bulle-verre {
+  0% { opacity: 0; transform: translateY(18px); }
+  20% { opacity: 0.7; }
+  100% { opacity: 0; transform: translateY(-20px); }
+}
+:root[data-effets="vivant"]:not([data-mouvement="reduit"]) .jauge-matelas[data-deborde] .jauge-goutte {
+  animation: goutte-deborde 2.6s cubic-bezier(0.5, 0, 0.9, 0.6) infinite;
+}
+:root[data-effets="vivant"]:not([data-mouvement="reduit"]) .jauge-matelas[data-deborde] .jauge-goutte-d {
+  animation-delay: 1.3s;
+}
+@keyframes goutte-deborde {
+  0% { opacity: 0; transform: translate(0, 0); }
+  12% { opacity: 0.95; }
+  82% { opacity: 0.95; transform: translate(var(--pente, 4px), 58px); }
+  100% { opacity: 0; transform: translate(var(--pente, 4px), 62px); }
+}
+.jauge-goutte-d { --pente: -4px; }
+
+:root[data-mouvement="reduit"] .jauge-eau { animation: none !important; transform: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-mouvement="complet"]) .jauge-eau { animation: none !important; transform: none !important; }
+  :root:not([data-mouvement="complet"]) .jauge-vague,
+  :root:not([data-mouvement="complet"]) .jauge-bulle,
+  :root:not([data-mouvement="complet"]) .jauge-goutte { animation: none !important; }
+}
+@media print {
+  .jauge-eau { animation: none !important; transform: none !important; }
+}

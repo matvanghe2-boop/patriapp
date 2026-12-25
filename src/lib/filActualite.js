@@ -1,5 +1,8 @@
 import { todayIso } from "./finance";
 import { publicationsDe, clePublication } from "./publications";
+import { cleEvenement, enCapitales, plusRecentDabord } from "./fusions";
+
+export { cleEvenement };
 
 /**
  * Fil d'actualité d'une société : ce qu'elle a annoncé, dans l'ordre.
@@ -26,16 +29,6 @@ import { publicationsDe, clePublication } from "./publications";
  */
 
 const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/;
-
-const enCapitales = (ticker) => String(ticker || "").trim().toUpperCase();
-
-/**
- * Clé d'une annonce : même titre, même type, même jour. C'est l'identité que
- * le serveur utilise déjà pour fusionner ses sources (`fusion.js`).
- */
-export function cleEvenement(e) {
-  return `${enCapitales(e?.ticker)}|${e?.type || ""}|${e?.date || ""}`;
-}
 
 /** Ce qu'on garde d'un événement du calendrier : de quoi le relire, rien de plus. */
 function entreeDe(e) {
@@ -70,8 +63,6 @@ const memesEntrees = (a, b) =>
   a.name === b.name &&
   a.fournisseur === b.fournisseur &&
   a.lien === b.lien;
-
-const plusRecentDabord = (a, b) => (a.date === b.date ? 0 : a.date > b.date ? -1 : 1);
 
 /**
  * Verse dans la mémoire les événements passés d'une lecture du calendrier.

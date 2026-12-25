@@ -5,7 +5,8 @@ import { useParTranches } from "./ParTranches";
 import {
   BLOCS_DASHBOARD,
   DISPOSITION_DEFAUT,
-  ordreEffectif,
+  PARTIES_ACCUEIL,
+  blocsDeLaPartie,
   blocsVisibles,
   estMasque,
   deplacer,
@@ -22,7 +23,8 @@ export function Bloc({ children }) {
 }
 
 /**
- * Remet les blocs dans l'ordre choisi et retire les blocs masqués.
+ * Remet les blocs dans l'ordre choisi et retire les blocs masqués, ainsi que
+ * ceux des autres parties quand `partie` est donnée.
  *
  * Le DOM est réellement réordonné — pas seulement l'affichage, comme le
  * ferait la propriété CSS `order`. Avec `order`, la touche Tab et les
@@ -36,12 +38,12 @@ export function Bloc({ children }) {
  * Les premiers blocs s'affichent tout de suite, les autres dans les instants
  * qui suivent (voir ParTranches).
  */
-export function Disposition({ disposition, children }) {
+export function Disposition({ disposition, partie, children }) {
   const parId = new Map();
   for (const enfant of Children.toArray(children)) {
     if (isValidElement(enfant) && enfant.props.id) parId.set(enfant.props.id, enfant);
   }
-  const blocs = blocsVisibles(disposition)
+  const blocs = blocsVisibles(disposition, partie)
     .map((id) => parId.get(id))
     .filter(Boolean);
   return blocs.slice(0, useParTranches(blocs.length, PREMIERS_BLOCS));
@@ -52,7 +54,6 @@ const PREMIERS_BLOCS = 5;
 
 /** Fenêtre de personnalisation : monter, descendre, masquer. */
 export function PersonnaliserDashboard({ open, onClose, disposition, setDisposition }) {
-  const ordre = ordreEffectif(disposition);
   const libelles = Object.fromEntries(BLOCS_DASHBOARD.map((b) => [b.id, b.libelle]));
   const changer = (fn) => setDisposition((d) => fn(d || DISPOSITION_DEFAUT));
 
@@ -65,8 +66,13 @@ export function PersonnaliserDashboard({ open, onClose, disposition, setDisposit
           réaffiche d&apos;un clic ; rien n&apos;est supprimé.
         </p>
 
-        <ol className="mt-4 divide-y divide-slate-800 rounded-xl border border-slate-800">
-          {ordre.map((id, i) => {
+        {PARTIES_ACCUEIL.map(({ id: partie, libelle }) => (
+        <section key={partie} aria-labelledby={`disposition-${partie}`}>
+        <h3 id={`disposition-${partie}`} className="mt-4 mb-1.5 text-micro uppercase tracking-wider text-slate-500">
+          {libelle}
+        </h3>
+        <ol className="divide-y divide-slate-800 rounded-xl border border-slate-800">
+          {blocsDeLaPartie(disposition, partie).map((id, i, ordre) => {
             const masque = estMasque(disposition, id);
             return (
               <li key={id} className="flex items-center gap-2 px-3 py-2">
@@ -103,6 +109,8 @@ export function PersonnaliserDashboard({ open, onClose, disposition, setDisposit
             );
           })}
         </ol>
+        </section>
+        ))}
 
         <div className="flex items-center justify-between mt-4">
           {/* Une COPIE, pas la constante : `usePersistentState` n'écrit pas

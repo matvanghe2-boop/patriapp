@@ -1,0 +1,208 @@
+/* ═══════════════════ CARTES DE POSITIONS ══════════════════════════════════
+ * components/CartesPositions.jsx. Distribuées en cascade à l'affichage,
+ * retournées en 3D au clic.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.carte-position {
+  position: relative;
+  height: 13.5rem;
+  perspective: 1100px;
+  animation: carte-distribuee 560ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+@keyframes carte-distribuee {
+  from { opacity: 0; transform: translateY(26px) rotate(-3deg) scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+.carte-position-interieur {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 620ms cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+.carte-position[data-retournee] .carte-position-interieur {
+  transform: rotateY(180deg);
+}
+.carte-position-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 1px solid hsl(var(--marque) / 0.35);
+  background-color: rgb(var(--c-slate-900));
+  background-image: radial-gradient(120% 90% at 0% 0%, hsl(var(--marque) / 0.16), transparent 60%);
+  box-shadow: 0 14px 30px -24px hsl(var(--marque) / 0.9);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  text-align: left;
+}
+.carte-position-recto {
+  cursor: pointer;
+  transition: border-color 160ms ease;
+}
+.carte-position-recto:hover { border-color: hsl(var(--marque) / 0.6); }
+.carte-position-recto:focus-visible {
+  outline: 2px solid hsl(var(--marque));
+  outline-offset: 2px;
+}
+.carte-position-verso {
+  transform: rotateY(180deg);
+  background-image: radial-gradient(120% 90% at 100% 0%, hsl(var(--marque) / 0.14), transparent 60%);
+}
+.carte-position-indice {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.85rem;
+  color: rgb(var(--c-slate-600));
+  transition: transform 300ms ease, color 160ms ease;
+}
+/* Variation du jour, à côté de la plus-value : une pastille teintée par le
+   sens de la séance. Le signe et le pourcentage restent écrits ; la couleur
+   n'ajoute qu'un coup d'œil. */
+.variation-jour-carte {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  border: 1px solid rgb(var(--c-slate-700));
+  color: rgb(var(--c-slate-400));
+  white-space: nowrap;
+}
+.variation-jour-carte[data-sens="hausse"] {
+  color: rgb(var(--c-emerald-300));
+  border-color: rgb(var(--c-emerald-400) / 0.35);
+  background: rgb(var(--c-emerald-400) / 0.08);
+}
+.variation-jour-carte[data-sens="baisse"] {
+  color: rgb(var(--c-rose-300));
+  border-color: rgb(var(--c-rose-400) / 0.35);
+  background: rgb(var(--c-rose-400) / 0.08);
+}
+.carte-position-recto:hover .carte-position-indice {
+  color: hsl(var(--marque));
+  transform: rotate(-120deg);
+}
+
+/* ═══════════════════ CARTE HOLOGRAPHIQUE ══════════════════════════════════
+ * components/CartesPositions.jsx : la ligne la plus performante, façon carte
+ * de collection. Trois couches sous le contenu du recto — un liseré irisé,
+ * des bandes arc-en-ciel qui glissent avec le curseur, et un éclat blanc là
+ * où il se trouve. La position du curseur vient de lib/reflet.js
+ * (`--reflet-x` / `--reflet-y`), déjà posée sur toute carte `data-relief`.
+ *
+ * Sans souris (téléphone), les bandes balaient lentement la carte d'elles-
+ * mêmes. Effets sobres : il ne reste que l'étiquette « Meilleure ligne ».
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.carte-holo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  margin-left: auto;
+  margin-right: 1.4rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.625rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: rgb(var(--c-amber-200));
+  border: 1px solid rgb(var(--c-amber-400) / 0.45);
+  background: rgb(var(--c-amber-400) / 0.1);
+}
+
+:root[data-effets="vivant"] .carte-position[data-holo] .carte-position-recto {
+  border-color: transparent;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 0% 0%, hsl(var(--marque) / 0.16), transparent 60%) padding-box,
+    linear-gradient(rgb(var(--c-slate-900)), rgb(var(--c-slate-900))) padding-box,
+    linear-gradient(125deg, hsl(322 92% 68%), hsl(42 96% 62%), hsl(158 82% 54%), hsl(198 95% 62%), hsl(272 90% 72%), hsl(322 92% 68%)) border-box;
+  box-shadow:
+    0 14px 30px -22px hsl(var(--marque) / 0.9),
+    0 0 26px -12px hsl(280 90% 70% / 0.55);
+}
+:root[data-effets="vivant"] .carte-position[data-holo] .carte-position-recto > :not(.carte-position-indice) {
+  position: relative;
+  z-index: 1;
+}
+:root[data-effets="vivant"] .carte-position[data-holo] .carte-position-recto::before,
+:root[data-effets="vivant"] .carte-position[data-holo] .carte-position-recto::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* Les bandes irisées. Quatre fois plus grandes que la carte : le curseur n'en
+   montre jamais qu'un morceau, et c'est ce glissement qui fait l'hologramme. */
+:root[data-effets="vivant"] .carte-position[data-holo] .carte-position-recto::before {
+  background-image:
+    repeating-linear-gradient(
+      112deg,
+      hsl(2 100% 72% / 0) 0%,
+      hsl(2 100% 72%) 4%,
+      hsl(48 100% 66%) 9%,
+      hsl(96 90% 62%) 14%,
+      hsl(172 95% 62%) 19%,
+      hsl(222 100% 72%) 24%,
+      hsl(282 95% 72%) 29%,
+      hsl(330 100% 72% / 0) 34%
+    ),
+    repeating-linear-gradient(
+      68deg,
+      rgb(255 255 255 / 0) 0 7%,
+      rgb(255 255 255 / 0.55) 8%,
+      rgb(255 255 255 / 0) 9% 16%
+    );
+  background-size: 400% 400%, 260% 260%;
+  background-position:
+    var(--reflet-x, 30%) var(--reflet-y, 40%),
+    calc(100% - var(--reflet-x, 30%)) calc(100% - var(--reflet-y, 40%));
+  opacity: 0.1;
+  transition: opacity 260ms ease, background-position 140ms linear;
+}
+:root[data-effets="vivant"] .carte-position[data-holo][data-reflet] .carte-position-recto::before {
+  opacity: 0.3;
+}
+/* L'éclat : une tache de lumière sous le curseur. */
+:root[data-effets="vivant"] .carte-position[data-holo] .carte-position-recto::after {
+  background: radial-gradient(
+    38% 46% at var(--reflet-x, 50%) var(--reflet-y, 0%),
+    rgb(255 255 255 / 0.22),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+:root[data-effets="vivant"] .carte-position[data-holo][data-reflet] .carte-position-recto::after {
+  opacity: 1;
+}
+/* En clair, des bandes aussi vives délaveraient le texte. */
+:root[data-theme="clair"][data-effets="vivant"] .carte-position[data-holo][data-reflet] .carte-position-recto::before {
+  opacity: 0.2;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="sombre"])[data-effets="vivant"] .carte-position[data-holo][data-reflet] .carte-position-recto::before {
+    opacity: 0.2;
+  }
+}
+/* Sans survol possible : un balayage lent, de lui-même. */
+@media (hover: none) {
+  :root[data-effets="vivant"]:not([data-mouvement="reduit"]) .carte-position[data-holo] .carte-position-recto::before {
+    opacity: 0.2;
+    animation: holo-balayage 7s ease-in-out infinite alternate;
+  }
+}
+@keyframes holo-balayage {
+  from { background-position: 12% 20%, 88% 80%; }
+  to { background-position: 82% 70%, 18% 30%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-mouvement="complet"]) .carte-position[data-holo] .carte-position-recto::before {
+    animation: none;
+  }
+}

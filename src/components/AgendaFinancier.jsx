@@ -11,7 +11,8 @@ import { evenementsAgenda, zoneDeclaration } from "../lib/agendaFinancier";
  * telles (voir agendaFinancier.js).
  */
 const ICONES = { impots: Landmark, epargne: PiggyBank, bourse: TrendingUp, contrats: FileText, objectifs: Target };
-const VISIBLES = 6;
+// Les prochaines : le reste de l'année est au clic.
+const VISIBLES = 4;
 const DEPARTEMENTS = [
   ...Array.from({ length: 95 }, (_, i) => String(i + 1).padStart(2, "0")).filter((d) => d !== "20"),
   "2A", "2B", "971", "972", "973", "974", "976",

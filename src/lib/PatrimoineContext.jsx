@@ -1,12 +1,11 @@
 import { createContext, useContext, useMemo, useCallback, useEffect, useState } from "react";
 import { enDemo } from "./modeDemo";
-import { ordre } from "./ordre";
 import { usePersistentState } from "./storage";
 import { weightedAverageRate, upsertByDate, todayIso, valeurPosition, coutPosition, rebaselineLedger } from "./finance";
-import { enrichir } from "./compteCourant";
 import { mouvementsAutresComptes, estimerSolde } from "./liensComptes";
 import { budgetMoyen } from "./analyseCompte";
 import { moisDeReference } from "./santeFinanciere";
+import { useCompteEnrichi } from "./useCompteEnrichi";
 import { historiqueExemple, portefeuilleExemple, operationsExemple, objectifExemple } from "./jeuExemple";
 
 /**
@@ -189,6 +188,20 @@ const INITIAL_IMMO = {
 
 const INITIAL_ENVELOPPES = [];
 
+/*
+ * Trois Contextes, plus la façade.
+ *
+ * Tout tenait dans un seul objet : un cours reçu, un widget replié ou un
+ * curseur de simulation redessinait tous les lecteurs, écran ouvert compris.
+ * Chaque part garde maintenant son identité tant que SES données n'ont pas
+ * bougé. Un écran qui ne lit que ses comptes prend `useComptes` ; celui qui
+ * croise tout garde `usePatrimoine`, qui rend les mêmes valeurs qu'avant
+ * (`contextes.test.jsx`). Ce qui mélange comptes et bourse (patrimoine net,
+ * historique) n'est que dans la façade.
+ */
+const ComptesContext = createContext(null);
+const BourseContext = createContext(null);
+const ReglagesContext = createContext(null);
 const PatrimoineContext = createContext(null);
 
 export function PatrimoineProvider({ children }) {
@@ -300,13 +313,26 @@ export function PatrimoineProvider({ children }) {
   // du dernier relevé, et le profil mensuel la moyenne des trois derniers mois
   // réels. Les deux valeurs saisies à la main (`cash`, `profile`) restent
   // stockées : elles reprennent la main si tous les relevés sont retirés.
-  const compteEnrichies = useMemo(() => {
-    const dernierReleve = [...compteReleves].sort((a, b) => ordre(String(a.fin), String(b.fin))).pop();
-    return enrichir(compteOperations, { regles: compteRegles, titulaire: dernierReleve?.titulaire || null });
-  }, [compteOperations, compteRegles, compteReleves]);
+  //
+  // À l'ouverture sur l'accueil, `compteEnrichies` est absent un instant : les
+  // calculs ci-dessous partent alors du résumé de la dernière lecture (voir
+  // useCompteEnrichi.js), et `compteEnLecture` prévient ceux qui ont besoin de
+  // la liste elle-même de ne rien conclure encore.
+  const { enrichies: compteEnrichies, pourCalculs: comptePourCalculs } = useCompteEnrichi({
+    operations: compteOperations,
+    regles: compteRegles,
+    releves: compteReleves,
+  });
+  const compteEnLecture = compteEnrichies === undefined;
   // Versements PEA et mouvements de livrets : ils passent par le compte
   // courant, et ceux postérieurs au dernier relevé corrigent son solde.
-  const compteMouvements = useMemo(() => mouvementsAutresComptes({ bourse, livrets }), [bourse, livrets]);
+  // Seuls l'enveloppe et le journal comptent, pas les cours : sans cela, chaque
+  // actualisation refaisait le solde estimé, et avec lui toute la part « comptes ».
+  const { envelope: bourseEnveloppe, operations: bourseOperations } = bourse;
+  const compteMouvements = useMemo(
+    () => mouvementsAutresComptes({ bourse: { envelope: bourseEnveloppe, operations: bourseOperations }, livrets }),
+    [bourseEnveloppe, bourseOperations, livrets]
+  );
   // Solde ESTIMÉ : le dernier relevé, corrigé de tout ce qui s'est passé
   // depuis, sans jamais compter deux fois le même virement.
   const compteSolde = useMemo(
@@ -315,14 +341,14 @@ export function PatrimoineProvider({ children }) {
         releves: compteReleves,
         provisoires: compteProvisoires,
         mouvements: compteMouvements,
-        operations: compteEnrichies,
+        operations: comptePourCalculs,
       }),
-    [compteReleves, compteProvisoires, compteMouvements, compteEnrichies]
+    [compteReleves, compteProvisoires, compteMouvements, comptePourCalculs]
   );
-  const budgetReel = useMemo(() => budgetMoyen(compteEnrichies), [compteEnrichies]);
+  const budgetReel = useMemo(() => budgetMoyen(comptePourCalculs), [comptePourCalculs]);
   // Le mois qui sert d'unité au matelas « prudent » : la moyenne des mois les
   // plus chers, plutôt qu'un mois moyen (voir moisDeReference).
-  const moisReference = useMemo(() => moisDeReference(compteEnrichies), [compteEnrichies]);
+  const moisReference = useMemo(() => moisDeReference(comptePourCalculs), [comptePourCalculs]);
   const cashEffectif = compteSolde ? compteSolde.solde / 100 : (cash ?? 0);
   const profilEffectif = useMemo(
     () =>
@@ -338,10 +364,7 @@ export function PatrimoineProvider({ children }) {
     [profile, budgetReel]
   );
 
-  const derived = useMemo(() => {
-    const bourseTotal = bourse.cash_pocket + bourseValuePositions;
-    const bourseGainAbs = bourseValuePositions - bourseInvested;
-    const patrimoineBrut = livretsTotal + bourseTotal + cashEffectif;
+  const epargne = useMemo(() => {
     const profile = profilEffectif;
     const epargneMensuelle = profile.monthly_income - profile.monthly_expenses;
     // Matelas de sécurité : les livrets, plus ce qui dépasse un mois de
@@ -352,11 +375,6 @@ export function PatrimoineProvider({ children }) {
     const matelasCompteCourant =
       compteSolde && profile.monthly_expenses > 0 ? Math.max(0, cashEffectif - profile.monthly_expenses) : 0;
     return {
-      bourseTotal,
-      bourseGainAbs,
-      bourseGainPct: bourseInvested > 0 ? (bourseGainAbs / bourseInvested) * 100 : 0,
-      patrimoineBrut,
-      patrimoineNet: patrimoineBrut - dettesTotal,
       epargneMensuelle,
       tauxEpargne: profile.monthly_income > 0 ? (epargneMensuelle / profile.monthly_income) * 100 : 0,
       // `null` — et non 0 — quand les dépenses ne sont pas renseignées : le
@@ -373,10 +391,13 @@ export function PatrimoineProvider({ children }) {
         ? (livretsTotal + matelasCompteCourant) / (moisReference.centimes / 100)
         : null,
     };
-  }, [
-    bourse.cash_pocket, bourseValuePositions, bourseInvested, livretsTotal, cashEffectif, dettesTotal, profilEffectif,
-    compteSolde, moisReference,
-  ]);
+  }, [livretsTotal, cashEffectif, profilEffectif, compteSolde, moisReference]);
+
+  const bourseTotal = bourse.cash_pocket + bourseValuePositions;
+  const bourseGainAbs = bourseValuePositions - bourseInvested;
+  const bourseGainPct = bourseInvested > 0 ? (bourseGainAbs / bourseInvested) * 100 : 0;
+  const patrimoineBrut = livretsTotal + bourseTotal + cashEffectif;
+  const patrimoineNet = patrimoineBrut - dettesTotal;
 
   // Patrimoine encore vierge : aucun support d'épargne, aucune position, aucun
   // cash. Sert à proposer un accueil explicite plutôt qu'un tableau de bord à
@@ -427,62 +448,76 @@ export function PatrimoineProvider({ children }) {
     setObjectifs((o) => (Array.isArray(o) && o.length ? o : [objectifExemple(aujourdhui)]));
   }, [setProfile, setLivrets, setBourse, setEnveloppes, setHistoryPast, setBourseHistory, setObjectifs]);
 
-  /**
-   * L'objet de contexte doit garder son identité tant qu'aucune donnée n'a
-   * bougé. Sans cette mémoïsation, il était reconstruit à chaque rendu du
-   * provider : tous les consommateurs de `usePatrimoine()` se re-rendaient donc
-   * systématiquement, et `App` déversant ce même objet dans la page active
-   * (`<activeTab.Page {...patrimoine} />`), c'est l'onglet entier qui était
-   * re-rendu à chaque frappe dans n'importe quel champ.
-   *
-   * Les setters issus de `useState` ont une identité stable ; ils figurent
-   * quand même dans les dépendances, parce qu'une liste exhaustive est
-   * vérifiable par l'outillage là où une liste choisie à la main ne l'est pas.
+  /*
+   * Une part ne change d'identité que si l'une de SES données a bougé. Les
+   * setters ont une identité stable ; ils figurent quand même dans les
+   * dépendances, parce qu'une liste exhaustive est vérifiable par l'outillage
+   * là où une liste choisie à la main ne l'est pas.
    */
-  const value = useMemo(
+  const comptesValeur = useMemo(
     () => ({
-      isEmpty, loadDemoData, profileHistory,
-      profile: profilEffectif, profileSaisi: profile, setProfile, livrets, setLivrets, dettes, setDettes, bourse, setBourse, setBourseAuto,
-      historyPast, setHistoryPast, sim, setSim, immo, setImmo,
-      bourseHistory, setBourseHistory, watchlist, setWatchlist,
-      cash: cashEffectif, setCash, compteSolde, budgetReel, compteEnrichies, compteMouvements, enveloppes, setEnveloppes,
-      strategyNotes, setStrategyNotes,
-      simScenarios, setSimScenarios, immoTravaux, setImmoTravaux,
-      reminders, setReminders,
+      profile: profilEffectif, profileSaisi: profile, cash: cashEffectif,
+      profileHistory, setProfile, livrets, setLivrets, dettes, setDettes, setCash, enveloppes, setEnveloppes,
       contracts, setContracts, subs, setSubs,
-      lastSnapshotDate, setLastSnapshotDate,
-      objectifs, setObjectifs, alertesWatchlist, setAlertesWatchlist,
-      widgetsReplies, setWidgetsReplies, basculerWidget,
-      secteursManuels, setSecteursManuels,
       compteOperations, setCompteOperations, compteReleves, setCompteReleves,
       compteRegles, setCompteRegles, compteProvisoires, setCompteProvisoires,
-      horizonScenarios, setHorizonScenarios,
-      horizonReglages, setHorizonReglages,
-      horizonDernierBilan, setHorizonDernierBilan,
-      livretsTotal, livretsAvgRate, dettesTotal, bourseInvested, bourseValuePositions,
-      ...derived,
+      compteSolde, budgetReel, compteEnrichies, compteEnLecture, compteMouvements,
+      livretsTotal, livretsAvgRate, dettesTotal,
+      ...epargne,
     }),
     [
-      isEmpty, loadDemoData, profileHistory,
-      profilEffectif, profile, setProfile, livrets, setLivrets, dettes, setDettes, bourse, setBourse, setBourseAuto,
-      historyPast, setHistoryPast, sim, setSim, immo, setImmo,
-      bourseHistory, setBourseHistory, watchlist, setWatchlist,
-      cashEffectif, setCash, compteSolde, budgetReel, compteEnrichies, compteMouvements, enveloppes, setEnveloppes,
-      strategyNotes, setStrategyNotes,
-      simScenarios, setSimScenarios, immoTravaux, setImmoTravaux,
-      reminders, setReminders,
+      profilEffectif, profile, cashEffectif,
+      profileHistory, setProfile, livrets, setLivrets, dettes, setDettes, setCash, enveloppes, setEnveloppes,
       contracts, setContracts, subs, setSubs,
-      lastSnapshotDate, setLastSnapshotDate,
-      objectifs, setObjectifs, alertesWatchlist, setAlertesWatchlist,
-      widgetsReplies, setWidgetsReplies, basculerWidget,
-      secteursManuels, setSecteursManuels,
       compteOperations, setCompteOperations, compteReleves, setCompteReleves,
       compteRegles, setCompteRegles, compteProvisoires, setCompteProvisoires,
-      horizonScenarios, setHorizonScenarios,
-      horizonReglages, setHorizonReglages,
+      compteSolde, budgetReel, compteEnrichies, compteEnLecture, compteMouvements,
+      livretsTotal, livretsAvgRate, dettesTotal,
+      epargne,
+    ]
+  );
+
+  const bourseValeur = useMemo(
+    () => ({
+      bourse, setBourse, setBourseAuto, bourseHistory, setBourseHistory,
+      watchlist, setWatchlist, alertesWatchlist, setAlertesWatchlist,
+      secteursManuels, setSecteursManuels, strategyNotes, setStrategyNotes,
+      bourseInvested, bourseValuePositions, bourseTotal, bourseGainAbs, bourseGainPct,
+    }),
+    [
+      bourse, setBourse, setBourseAuto, bourseHistory, setBourseHistory,
+      watchlist, setWatchlist, alertesWatchlist, setAlertesWatchlist,
+      secteursManuels, setSecteursManuels, strategyNotes, setStrategyNotes,
+      bourseInvested, bourseValuePositions, bourseTotal, bourseGainAbs, bourseGainPct,
+    ]
+  );
+
+  const reglagesValeur = useMemo(
+    () => ({
+      sim, setSim, immo, setImmo, simScenarios, setSimScenarios, immoTravaux, setImmoTravaux,
+      reminders, setReminders, widgetsReplies, setWidgetsReplies, basculerWidget,
+      horizonScenarios, setHorizonScenarios, horizonReglages, setHorizonReglages,
       horizonDernierBilan, setHorizonDernierBilan,
-      livretsTotal, livretsAvgRate, dettesTotal, bourseInvested, bourseValuePositions,
-      derived,
+    }),
+    [
+      sim, setSim, immo, setImmo, simScenarios, setSimScenarios, immoTravaux, setImmoTravaux,
+      reminders, setReminders, widgetsReplies, setWidgetsReplies, basculerWidget,
+      horizonScenarios, setHorizonScenarios, horizonReglages, setHorizonReglages,
+      horizonDernierBilan, setHorizonDernierBilan,
+    ]
+  );
+
+  /** La façade : tout, dans un seul objet, plus ce qui croise les parts. */
+  const value = useMemo(
+    () => ({
+      ...comptesValeur, ...bourseValeur, ...reglagesValeur,
+      isEmpty, loadDemoData, historyPast, setHistoryPast, lastSnapshotDate, setLastSnapshotDate,
+      objectifs, setObjectifs, patrimoineBrut, patrimoineNet,
+    }),
+    [
+      comptesValeur, bourseValeur, reglagesValeur,
+      isEmpty, loadDemoData, historyPast, setHistoryPast, lastSnapshotDate, setLastSnapshotDate,
+      objectifs, setObjectifs, patrimoineBrut, patrimoineNet,
     ]
   );
 
@@ -494,11 +529,28 @@ export function PatrimoineProvider({ children }) {
     if (!pret) loadDemoData();
   }, [pret, loadDemoData]);
 
-  return <PatrimoineContext.Provider value={value}>{pret && children}</PatrimoineContext.Provider>;
+  return (
+    <ComptesContext.Provider value={comptesValeur}>
+      <BourseContext.Provider value={bourseValeur}>
+        <ReglagesContext.Provider value={reglagesValeur}>
+          <PatrimoineContext.Provider value={value}>{pret && children}</PatrimoineContext.Provider>
+        </ReglagesContext.Provider>
+      </BourseContext.Provider>
+    </ComptesContext.Provider>
+  );
 }
 
-export function usePatrimoine() {
-  const ctx = useContext(PatrimoineContext);
-  if (!ctx) throw new Error("usePatrimoine doit être utilisé à l'intérieur de <PatrimoineProvider>");
+function useLecture(contexte, nom) {
+  const ctx = useContext(contexte);
+  if (!ctx) throw new Error(`${nom} doit être utilisé à l'intérieur de <PatrimoineProvider>`);
   return ctx;
 }
+
+/** Livrets, dettes, profil, compte courant, abonnements, contrats : tout ce qui ne bouge pas avec un cours. */
+export const useComptes = () => useLecture(ComptesContext, "useComptes");
+/** Portefeuille, cours, suivi, thèses. */
+export const useBourse = () => useLecture(BourseContext, "useBourse");
+/** Hypothèses de simulation, rappels, widgets repliés, assistant. */
+export const useReglages = () => useLecture(ReglagesContext, "useReglages");
+/** Tout, comme avant la coupe. Redessine l'appelant à chaque changement, d'où qu'il vienne. */
+export const usePatrimoine = () => useLecture(PatrimoineContext, "usePatrimoine");

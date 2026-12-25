@@ -3,13 +3,13 @@ import { flushSync } from "react-dom";
 import {
   LayoutDashboard, PiggyBank, TrendingUp, Calculator, NotebookPen,
   Repeat, CreditCard, Download, Upload, RotateCcw, Eye, EyeOff, LogOut, Palette, Sparkles, Presentation, LockKeyhole,
-  MessageCircleQuestion, Search, Bug, Stethoscope, FlaskConical, FolderSync, Smartphone, Medal,
+  MessageCircleQuestion, Search, Bug, Stethoscope, FlaskConical, FolderSync, Smartphone, Medal, GraduationCap,
 } from "lucide-react";
 import {
   exportAllData, importAllData, clearAllData, clearCloudData, markBackupDone,
   entrerBacASable, estBacASable, abonnerBacASable, usePersistentState,
 } from "./lib/storage";
-import { usePatrimoine, STORAGE_KEYS } from "./lib/PatrimoineContext";
+import { usePatrimoine, useComptes, useReglages, STORAGE_KEYS } from "./lib/PatrimoineContext";
 import { enDemo, quitterDemo } from "./lib/modeDemo";
 import { todayIso, netWorthDelta, variationDuJour } from "./lib/finance";
 import { useDailySnapshot } from "./lib/useDailySnapshot";
@@ -34,12 +34,14 @@ import EtatSourceMarche from "./components/EtatSourceMarche";
 import BottomNav from "./components/BottomNav";
 import StickySummaryHeader from "./components/StickySummaryHeader";
 import { useAuth } from "./lib/AuthContext";
+import { ouvrirPanneau } from "./lib/panneaux";
 import { useApparence } from "./lib/ApparenceContext";
 import { vibrer } from "./lib/haptique";
 import PaletteCommandes, { construireIndex, useRaccourciPalette } from "./components/PaletteCommandes";
 import BandeauChiffrement from "./components/BandeauChiffrement";
 import { CHARGEURS, CHARGEURS_FENETRES, prechargerObjets3D } from "./lib/onglets";
 import { differe } from "./components/differe";
+import { brancher } from "./components/brancher";
 import { FenetreIndisponible } from "./components/Indisponible";
 import { fermerEcranDemarrage } from "./lib/ecranDemarrage";
 import { effacerCopies, garderCopie, sauvegardeDeLaSemaine } from "./lib/sauvegardeAuto";
@@ -48,6 +50,7 @@ import AideRaccourcis from "./components/AideRaccourcis";
 import { surveillerRevelations } from "./lib/revelation";
 import { surveillerReflets } from "./lib/reflet";
 import { surveillerGlisse } from "./lib/glisse";
+import { surveillerDecor } from "./lib/decorCalme";
 import FondVivant from "./components/FondVivant";
 import IndicateurGlissant from "./components/IndicateurGlissant";
 import ApercuTicker from "./components/ApercuTicker";
@@ -59,7 +62,8 @@ import { estAuPlusHaut, humeurPingouin } from "./lib/humeur";
 import { ecouterVoyages } from "./lib/voyage";
 import { effetsVivants } from "./lib/mouvement";
 import { jouerSon } from "./lib/sons";
-import { tournerEnCube } from "./lib/cube";
+import { chargerCube, tournerEnCube } from "./lib/cube";
+import { quandLibre } from "./lib/tempsMort";
 import { useSuiviBadges } from "./lib/useBadges";
 import { usePastilles } from "./lib/usePastilles";
 import CelebrationBadges from "./components/badges/CelebrationBadges";
@@ -86,6 +90,8 @@ const SanteDonnees = differe(CHARGEURS_FENETRES.sante, FenetreIndisponible);
 const SauvegardeAuto = differe(CHARGEURS_FENETRES.sauvegarde, FenetreIndisponible);
 const Retrospective = differe(CHARGEURS_FENETRES.retrospective, FenetreIndisponible);
 const ModePresentation = differe(CHARGEURS_FENETRES.presentation, FenetreIndisponible);
+// Seulement dans la démo : jamais téléchargée ailleurs.
+const VisiteDemo = lazy(() => import("./components/VisiteDemo"));
 const TransfertAppareil = lazy(() => import("./components/TransfertAppareil"));
 // La scène d'un versement n'est téléchargée qu'au premier versement.
 const ArgentQuiVoyage = lazy(() => import("./components/ArgentQuiVoyage"));
@@ -113,10 +119,13 @@ function prechargerOnglets(ongletCourant) {
       .catch(() => {})
       .finally(() => attendre(suivant));
   };
-  // Laisse d'abord l'onglet affiché finir de se charger.
-  minuterie = setTimeout(() => attendre(suivant), 2500);
+  // Laisse d'abord l'onglet affiché finir de se charger : le compte part de son
+  // apparition (`quandLibre` attend le départ de l'écran de chargement). Sur un
+  // téléphone lent, les graphiques des autres onglets passaient avant lui.
+  const oublier = quandLibre(() => (minuterie = setTimeout(() => attendre(suivant), 2500)));
   return () => {
     annule = true;
+    oublier();
     clearTimeout(minuterie);
   };
 }
@@ -134,18 +143,26 @@ function prechargerOnglets(ongletCourant) {
 // depuis la fusion d'Immobilier dans Simulation.
 // Compte courant vient juste après le Dashboard : c'est l'écran qu'on ouvre le
 // plus souvent, et il garde ainsi sa place dans la barre basse du mobile.
+//
+// Chaque onglet dit ce qu'il lit du patrimoine (voir brancher.jsx) : Livrets et
+// Abonnements ne se redessinent plus quand un cours arrive.
+const useAbonnements = () => {
+  const comptes = useComptes();
+  const { sim } = useReglages();
+  return { ...comptes, sim };
+};
 const TABS = [
-  { id: "dashboard", label: "Dashboard", shortLabel: "Accueil", icon: LayoutDashboard, theme: "emerald", Page: Dashboard },
-  { id: "compte", label: "Compte courant", shortLabel: "Compte", icon: CreditCard, theme: "lime", Page: CompteCourant },
-  { id: "livrets", label: "Livrets & Épargne", shortLabel: "Épargne", icon: PiggyBank, theme: "indigo", Page: Livrets },
-  { id: "bourse", label: "PEA & Bourse", shortLabel: "Bourse", icon: TrendingUp, theme: "violet", Page: Bourse },
-  { id: "simulation", label: "Simulation", shortLabel: "Simuler", icon: Calculator, theme: "amber", Page: Simulation },
-  { id: "strategie", label: "Stratégie & Logs", shortLabel: "Stratégie", icon: NotebookPen, theme: "rose", Page: StrategieLogs },
-  { id: "abonnements", label: "Abonnements", shortLabel: "Abos", icon: Repeat, theme: "cyan", Page: Abonnements },
+  { id: "dashboard", label: "Dashboard", shortLabel: "Accueil", icon: LayoutDashboard, theme: "emerald", Page: brancher(Dashboard) },
+  { id: "compte", label: "Compte courant", shortLabel: "Compte", icon: CreditCard, theme: "lime", Page: brancher(CompteCourant, usePatrimoine) },
+  { id: "livrets", label: "Livrets & Épargne", shortLabel: "Épargne", icon: PiggyBank, theme: "indigo", Page: brancher(Livrets, useComptes) },
+  { id: "bourse", label: "PEA & Bourse", shortLabel: "Bourse", icon: TrendingUp, theme: "violet", Page: brancher(Bourse) },
+  { id: "simulation", label: "Simulation", shortLabel: "Simuler", icon: Calculator, theme: "amber", Page: brancher(Simulation, usePatrimoine) },
+  { id: "strategie", label: "Stratégie & Logs", shortLabel: "Stratégie", icon: NotebookPen, theme: "rose", Page: brancher(StrategieLogs, usePatrimoine) },
+  { id: "abonnements", label: "Abonnements", shortLabel: "Abos", icon: Repeat, theme: "cyan", Page: brancher(Abonnements, useAbonnements) },
   // Badges ferme la marche : une vitrine qu'on visite de temps en temps, qui
   // vit donc dans la feuille « Plus » du mobile. Une pastille y signale un
   // nouveau badge (voir usePastilles).
-  { id: "badges", label: "Badges", shortLabel: "Badges", icon: Medal, theme: "fuchsia", Page: Badges },
+  { id: "badges", label: "Badges", shortLabel: "Badges", icon: Medal, theme: "fuchsia", Page: brancher(Badges) },
 ];
 
 const TAB_IDS = TABS.map((t) => t.id);
@@ -169,12 +186,15 @@ const TAB_ALIASES = { immobilier: "simulation" };
 // synchrone à la main était exactement ce qui avait laissé Stratégie et
 // Abonnements partager la même couleur.
 const TAB_BG = Object.fromEntries(TABS.map((t) => [t.id, theme(t.theme).pageBg]));
+/** La teinte de l'onglet, héritée par tout le contenu (fond vivant, bulles…). */
+const TAB_TEINTE = Object.fromEntries(TABS.map((t) => [t.id, `teinte-${t.theme}`]));
 
 export default function App() {
   const [tab, setTab] = useHashRoute(TAB_IDS, "dashboard", TAB_ALIASES);
   // Préchargement des autres onglets, une fois, à partir de celui d'arrivée.
   const ongletInitial = React.useRef(tab);
   useEffect(() => prechargerOnglets(ongletInitial.current), []);
+  useEffect(() => quandLibre(chargerCube, { dAbord: true }), []);
   const [ghostMode, setGhostMode] = React.useState(false);
   const [paletteOuverte, setPaletteOuverte] = React.useState(false);
   const [reglagesOuverts, setReglagesOuverts] = React.useState(false);
@@ -203,7 +223,10 @@ export default function App() {
     return () => window.removeEventListener("patrium:ouvrir", ouvrir);
   }, []);
   const [presentation, setPresentation] = React.useState(false);
+  const [visite, setVisite] = React.useState(enDemo);
   const [plusOuvert, setPlusOuvert] = React.useState(false);
+  // Un seul champ de fichier, dans la barre latérale : « Plus » l'actionne.
+  const fichierImport = React.useRef(null);
   const { haptique, effets, mouvementReduit } = useApparence();
   // Les effets d'ambiance sont-ils permis ? (réglage « Vivants », mouvement non réduit)
   const effetsVivantsActifs = effets === "vivant" && !mouvementReduit;
@@ -396,7 +419,7 @@ export default function App() {
   // Révélation des cartes et tracé des graphiques : une seule installation
   // pour toute la visite, qui voit arriver d'elle-même chaque nouvel écran.
   useEffect(() => {
-    const arrets = [surveillerRevelations(), surveillerReflets(), surveillerGlisse()];
+    const arrets = [surveillerRevelations(), surveillerReflets(), surveillerGlisse(), surveillerDecor()];
     return () => arrets.forEach((arreter) => arreter());
   }, []);
 
@@ -559,7 +582,7 @@ export default function App() {
   React.useInsertionEffect(() => {
     const teintes = {
       dashboard: "156 72%", compte: "84 81%", livrets: "230 94%", bourse: "252 95%",
-      simulation: "46 97%", strategie: "353 96%", abonnements: "187 92%",
+      simulation: "46 97%", strategie: "353 96%", abonnements: "187 92%", badges: "300 80%",
     };
     const [h, s] = (teintes[tab] || teintes.simulation).split(" ");
     document.documentElement.style.setProperty("--teinte-page", `${h} ${s} 60%`);
@@ -731,15 +754,16 @@ export default function App() {
         Aller au contenu principal
       </a>
 
-      <aside className="rail-teinte md:w-60 md:h-screen md:sticky md:top-0 border-b md:border-b-0 md:border-r border-slate-800 bg-slate-950 flex md:flex-col items-center md:items-stretch px-4 md:px-0 py-2 md:py-0">
-        <div className="md:px-5 md:pt-6 md:pb-4 flex-1 md:flex-none">
+      {/* Absente du téléphone : elle y faisait une première rangée de huit
+          icônes, au-dessus d'une seconde de cinq. Ses commandes sont dans la
+          feuille « Plus » (voir enTete.test.jsx). */}
+      <aside className="rail-teinte hidden md:flex md:w-60 md:h-screen md:sticky md:top-0 md:border-r border-slate-800 bg-slate-950 md:flex-col md:items-stretch">
+        <div className="md:px-5 md:pt-6 md:pb-4 md:flex-none">
           <div className="flex items-center justify-between">
             <div className="font-display text-lg text-slate-50">Patrium</div>
-            <span className="hidden md:block">
-              <GhostToggle ghostMode={ghostMode} setGhostMode={setGhostMode} />
-            </span>
+            <GhostToggle ghostMode={ghostMode} setGhostMode={setGhostMode} />
           </div>
-          <div className="hidden md:block text-xs text-slate-500 mt-0.5">Vision consolidée &amp; simulation</div>
+          <div className="text-xs text-slate-500 mt-0.5">Vision consolidée &amp; simulation</div>
         </div>
 
         {/* Sur mobile, la navigation passe par la barre basse (BottomNav) :
@@ -782,7 +806,7 @@ export default function App() {
             <Upload size={15} aria-hidden="true" />
             <span className="hidden md:inline">Importer une sauvegarde</span>
             <span className="sr-only md:hidden">Importer une sauvegarde</span>
-            <input type="file" accept="application/json" onChange={handleImport} className="sr-only" />
+            <input ref={fichierImport} type="file" accept="application/json" onChange={handleImport} className="sr-only" />
           </label>
           <button
             onClick={() => setReglagesOuverts(true)}
@@ -829,9 +853,6 @@ export default function App() {
             <RotateCcw size={15} aria-hidden="true" />
             <span className="hidden md:inline">Réinitialiser</span>
           </button>
-          <span className="md:hidden">
-            <GhostToggle ghostMode={ghostMode} setGhostMode={setGhostMode} />
-          </span>
           {/* Ne promettre la synchronisation que si elle a lieu : en mode
               local (Supabase absent, ou « Continuer sans compte »), rien ne
               quitte ce navigateur, et le dire autrement laisserait croire à
@@ -850,8 +871,9 @@ export default function App() {
           change (voir plus bas). */}
       <main
         id="contenu-principal"
-        className={`coquille-zone zone-vivante entree-onglet flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 transition-colors duration-500 ${TAB_BG[tab] || ""}`}
+        className={`coquille-zone zone-vivante entree-onglet flex-1 min-w-0 p-4 sm:p-6 lg:p-8 pb-24 md:pb-8 ${TAB_TEINTE[tab] || ""}`}
       >
+        <div className={TAB_BG[tab]} aria-hidden="true" />
         {/* La teinte de l'onglet dérive derrière le contenu, et prend
             l'humeur de la séance (voir FondVivant). */}
         <FondVivant
@@ -877,8 +899,9 @@ export default function App() {
           variationJour={variationJour}
           ghostMode={ghostMode}
           onToggleGhost={() => setGhostMode((g) => !g)}
+          repos={<SignalMarche etat={seance} detaille />}
         >
-          <SignalMarche etat={seance} />
+          <span className="hidden md:block"><SignalMarche etat={seance} /></span>
           {/* En dessous de 1280 px, le champ de recherche (253 px qui ne
               rétrécissent pas) sortait la cloche de l'écran ou cachait le total.
               Une loupe y ouvre la palette, qui cherche dans le même index. */}
@@ -898,7 +921,7 @@ export default function App() {
             onClick={() => setQuestionOuverte(true)}
             aria-label="Poser une question à mes données"
             title="Poser une question à mes données"
-            className="btn-flash shrink-0 flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-slate-800/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/40"
+            className="btn-flash shrink-0 hidden md:flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-emerald-300 hover:bg-slate-800/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/40"
           >
             <MessageCircleQuestion size={16} aria-hidden="true" />
           </button>
@@ -914,13 +937,16 @@ export default function App() {
             onAcquitterAgenda={acquitterAgenda}
             onAcquitterBilan={acquitterBilan}
           />
+          <span className="md:hidden">
+            <GhostToggle ghostMode={ghostMode} setGhostMode={setGhostMode} className="w-8 h-8 flex items-center justify-center" />
+          </span>
           {/* En mode local (sans compte), il n'y a rien à déconnecter. */}
           {user && (
             <button
               onClick={() => signOut()}
               aria-label={`Se déconnecter (${user.email})`}
               title={`Déconnecter ${user.email}`}
-              className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-rose-300 border border-transparent hover:border-rose-500/30 rounded-lg px-2 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/40"
+              className="hidden md:flex items-center gap-1.5 text-xs text-slate-500 hover:text-rose-300 border border-transparent hover:border-rose-500/30 rounded-lg px-2 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/40"
             >
               <LogOut size={14} aria-hidden="true" />
             </button>
@@ -941,6 +967,11 @@ export default function App() {
             <span className="flex-1 min-w-[14rem]">
               Démo : des chiffres inventés, à manipuler librement. Rien n'est enregistré, recharger remet tout en place.
             </span>
+            {!visite && (
+              <button type="button" onClick={() => setVisite(true)} className="rounded-lg border border-sky-300/50 px-3 py-1 text-xs font-semibold hover:bg-sky-400/15">
+                Visite guidée
+              </button>
+            )}
             <button
               type="button"
               onClick={quitterDemo}
@@ -993,7 +1024,7 @@ export default function App() {
               même nom en haut de l'écran, là où la place compte le plus sur
               un téléphone. */}
           <Suspense fallback={<TabSkeleton />}>
-            <activeTab.Page {...patrimoine} />
+            <activeTab.Page />
             <PremierEcran />
           </Suspense>
         </div>
@@ -1027,21 +1058,33 @@ export default function App() {
         actif={tab}
         onNaviguer={allerA}
         actions={[
-          { id: "f-apparence", libelle: "Apparence", icone: Palette, executer: () => setReglagesOuverts(true) },
-          { id: "f-chiffrement", libelle: "Chiffrement", icone: LockKeyhole, executer: () => setChiffrementOuvert(true) },
-          { id: "f-retro", libelle: "Rétrospective annuelle", icone: Sparkles, executer: () => setRetroOuverte(true) },
-          { id: "f-question", libelle: "Poser une question à mes données", icone: MessageCircleQuestion, executer: () => setQuestionOuverte(true) },
-          { id: "f-sante", libelle: "Santé des données", icone: Stethoscope, executer: () => setSanteOuverte(true) },
-          { id: "f-bac", libelle: "Bac à sable « et si »", icone: FlaskConical, executer: () => entrerEnBacASable() },
-          { id: "f-transfert", libelle: "Transférer vers un autre appareil", icone: Smartphone, executer: () => setTransfertOuvert("envoyer") },
-          { id: "f-sauvegarde-auto", libelle: "Sauvegarde automatique", icone: FolderSync, executer: () => setSauvegardeAutoOuverte(true) },
-          { id: "f-journal", libelle: "Journal d'erreurs", icone: Bug, executer: () => setJournalOuvert(true) },
-          { id: "f-presentation", libelle: "Mode présentation", icone: Presentation, executer: () => setPresentation(true) },
-          { id: "f-export", libelle: "Exporter une sauvegarde", icone: Download, executer: handleExport },
+          { id: "f-question", groupe: "Explorer", libelle: "Poser une question à mes données", icone: MessageCircleQuestion, executer: () => setQuestionOuverte(true) },
+          { id: "f-notion", groupe: "Explorer", libelle: "Notion du jour", icone: GraduationCap, executer: () => ouvrirPanneau("notion") },
+          { id: "f-retro", groupe: "Explorer", libelle: "Rétrospective annuelle", icone: Sparkles, executer: () => setRetroOuverte(true) },
+          { id: "f-presentation", groupe: "Explorer", libelle: "Mode présentation", icone: Presentation, executer: () => setPresentation(true) },
+          { id: "f-bac", groupe: "Explorer", libelle: "Bac à sable « et si »", icone: FlaskConical, executer: () => entrerEnBacASable() },
+          { id: "f-export", groupe: "Mes données", libelle: "Exporter une sauvegarde", icone: Download, executer: handleExport },
+          { id: "f-import", groupe: "Mes données", libelle: "Importer une sauvegarde", icone: Upload, executer: () => fichierImport.current?.click() },
+          { id: "f-sauvegarde-auto", groupe: "Mes données", libelle: "Sauvegarde automatique", icone: FolderSync, executer: () => setSauvegardeAutoOuverte(true) },
+          { id: "f-transfert", groupe: "Mes données", libelle: "Transférer vers un autre appareil", icone: Smartphone, executer: () => setTransfertOuvert("envoyer") },
+          { id: "f-sante", groupe: "Mes données", libelle: "Santé des données", icone: Stethoscope, executer: () => setSanteOuverte(true) },
+          { id: "f-apparence", groupe: "Réglages", libelle: "Apparence", icone: Palette, executer: () => setReglagesOuverts(true) },
+          { id: "f-chiffrement", groupe: "Réglages", libelle: "Chiffrement", icone: LockKeyhole, executer: () => setChiffrementOuvert(true) },
+          { id: "f-journal", groupe: "Réglages", libelle: "Journal d'erreurs", icone: Bug, executer: () => setJournalOuvert(true) },
+          ...(user ? [{ id: "f-deconnexion", groupe: "Réglages", libelle: `Se déconnecter (${user.email})`, icone: LogOut, executer: () => signOut() }] : []),
+          { id: "f-reset", groupe: "Réglages", libelle: "Réinitialiser toutes les données", icone: RotateCcw, danger: true, executer: handleReset },
         ]}
-      />
+      >
+        <SyncIndicator ligne />
+      </FeuillePlus>
 
       <AideRaccourcis />
+
+      {enDemo && visite && (
+        <Suspense fallback={null}>
+          <VisiteDemo onFermer={() => setVisite(false)} />
+        </Suspense>
+      )}
 
       <ALaDemande
         fenetre={ModePresentation}
@@ -1137,14 +1180,14 @@ function PremierEcran() {
   return null;
 }
 
-function GhostToggle({ ghostMode, setGhostMode }) {
+function GhostToggle({ ghostMode, setGhostMode, className = "p-1" }) {
   return (
     <button
       onClick={() => setGhostMode((g) => !g)}
       aria-pressed={ghostMode}
       aria-label={ghostMode ? "Afficher les montants" : "Masquer les montants (mode ghost)"}
       title="Mode Ghost (flouter les montants)"
-      className="text-slate-500 hover:text-slate-200 p-1 md:p-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40"
+      className={`text-slate-500 hover:text-slate-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/40 ${className}`}
     >
       {ghostMode ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
     </button>

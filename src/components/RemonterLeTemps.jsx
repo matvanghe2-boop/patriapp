@@ -159,7 +159,7 @@ export default function RemonterLeTemps({ historyPast = [], bourseHistory = [], 
 
       {/* La courbe s'étire sur toute la largeur de la carte (`none`) ; le
           repère est posé en HTML par-dessus, pour rester rond. */}
-      <div className="relative mt-3 h-28 w-full ghost-blur">
+      <div className="relative mt-3 h-24 w-full ghost-blur sm:h-28">
         <svg
           viewBox={`0 0 ${LARGEUR} ${HAUTEUR}`}
           preserveAspectRatio="none"

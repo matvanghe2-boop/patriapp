@@ -14,8 +14,11 @@ const SCROLL_THRESHOLD = 48; // px de défilement avant de basculer en mode cond
  * `condensedContent` (ex: la barre de recherche + notifications existantes)
  * reste affiché en permanence à droite ; seule la partie "résumé chiffré"
  * change de taille/format.
+ *
+ * `repos` tient la place du résumé tant que la page n'a pas défilé, sur
+ * téléphone seulement : la rangée y est la seule de l'en-tête.
  */
-export default function StickySummaryHeader({ patrimoineNet, deltaPct, variationJour, ghostMode, onToggleGhost, children }) {
+export default function StickySummaryHeader({ patrimoineNet, deltaPct, variationJour, ghostMode, onToggleGhost, repos = null, children }) {
   const [scrolled, setScrolled] = useState(false);
   const tickingRef = useRef(false);
 
@@ -63,6 +66,8 @@ export default function StickySummaryHeader({ patrimoineNet, deltaPct, variation
           >
             Patrium
           </span>
+
+          {repos && !scrolled && <div className="md:hidden">{repos}</div>}
 
           {/*
             `inert` plutôt que `pointer-events-none`.
@@ -138,7 +143,8 @@ export default function StickySummaryHeader({ patrimoineNet, deltaPct, variation
 
             <button
               onClick={onToggleGhost}
-              className="btn-flash text-slate-500 hover:text-slate-200 p-0.5"
+              // Sur téléphone, l'œil est déjà au bout de la rangée.
+              className="btn-flash hidden md:block text-slate-500 hover:text-slate-200 p-0.5"
               title="Mode Ghost (flouter les montants)"
             >
               {ghostMode ? <EyeOff size={13} /> : <Eye size={13} />}

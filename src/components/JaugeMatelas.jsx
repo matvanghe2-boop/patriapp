@@ -1,4 +1,5 @@
 import { useId } from "react";
+import "./JaugeMatelas.css";
 
 /**
  * Le matelas de sécurité en verre d'eau.

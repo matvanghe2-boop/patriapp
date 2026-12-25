@@ -1,0 +1,62 @@
+/* ═══════════════════ MODE PRÉSENTATION ════════════════════════════════════
+ * Le mode Ghost sert à montrer son écran SANS les chiffres. Le besoin inverse
+ * existe : les montrer, en grand, à quelqu'un assis à côté ou sur un écran
+ * externe. C'est aussi ce qui rend l'application lisible posée sur un bureau,
+ * à un mètre.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.presentation {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgb(var(--c-slate-950));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  padding: 2rem;
+  text-align: center;
+}
+.presentation-valeur {
+  font-family: "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-size: clamp(3rem, 13vw, 8rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: rgb(var(--c-slate-50));
+}
+.presentation-label {
+  font-size: 0.875rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgb(var(--c-slate-500));
+}
+.presentation-reperes {
+  display: flex;
+  gap: clamp(1.5rem, 6vw, 4rem);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.presentation-repere {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.presentation-repere b {
+  font-family: "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-size: clamp(1.25rem, 4vw, 2rem);
+  font-weight: 500;
+  color: rgb(var(--c-slate-100));
+}
+.presentation-repere span {
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgb(var(--c-slate-500));
+}
+.presentation-sortie {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+}

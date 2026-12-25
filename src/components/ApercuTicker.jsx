@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import AssetLogo from "./AssetLogo";
 import { Sparkline } from "./graphiques";
-import { usePatrimoine } from "../lib/PatrimoineContext";
+import { useBourse } from "../lib/PatrimoineContext";
 import { fetchHistory, fetchQuotes } from "../lib/api";
 import { eur, pctPlain, valeurPosition } from "../lib/finance";
 import { styleMarque } from "../lib/couleursMarques";
@@ -38,7 +38,7 @@ function enCache(cache, cle, duree, charger) {
 }
 
 export default function ApercuTicker() {
-  const { bourse, watchlist = [] } = usePatrimoine();
+  const { bourse, watchlist = [] } = useBourse();
   const [ouvert, setOuvert] = useState(null); // { ticker, rect }
   const [cours, setCours] = useState(null);
   const [courbe, setCourbe] = useState(null);

@@ -33,9 +33,12 @@ export function usePastilles({ onglet, badges }) {
   );
 
   useEffect(() => {
+    // Relevés pas encore relus : la liste du compte est vide faute de lecture,
+    // et la marquer vue oublierait ce qui l'a déjà été.
+    if (onglet === "compte" && p.compteEnLecture) return;
     const ids = nouveautes[onglet];
     if (ids) setVues((v) => marquerVues(v, onglet, ids));
-  }, [onglet, nouveautes, setVues]);
+  }, [onglet, nouveautes, setVues, p.compteEnLecture]);
 
   return useMemo(() => {
     const avec = ongletsAvecPastille(nouveautes, vues);
