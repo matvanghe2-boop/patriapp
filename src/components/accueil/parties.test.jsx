@@ -5,7 +5,7 @@
  * perdre un bloc en route, ou de casser la disposition que l'utilisateur
  * s'était faite : c'est ce que ces tests surveillent.
  */
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 vi.mock("../../lib/supabaseClient", () => ({ isSupabaseConfigured: false, supabase: null }));
@@ -67,6 +67,7 @@ beforeEach(() => {
   localStorage.clear();
   window.history.replaceState(null, "", "#/dashboard");
 });
+afterEach(() => vi.useRealTimers());
 
 describe("Dashboard en parties", () => {
   it("range chaque bloc d'avant dans une partie, et n'en montre qu'une à la fois", () => {
@@ -88,6 +89,8 @@ describe("Dashboard en parties", () => {
   });
 
   it("annonce les dividendes attendus que l'onglet Calendrier a déjà reçus", () => {
+    // Un mercredi : le dimanche et le lundi, le « Point du dimanche » annonce aussi l'événement, une seconde fois.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T10:00:00") });
     const { ticker } = DEMO_DATASET.bourse.positions[0];
     const dans = new Date(Date.now() + 5 * 86_400_000).toLocaleDateString("sv-SE");
     localStorage.setItem("patrimoine:calendrierEvenements", JSON.stringify([
