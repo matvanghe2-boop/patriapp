@@ -1,6 +1,7 @@
 import { eur } from "../lib/finance";
 import { decrireOperation, NATURES_MARQUEUR } from "../lib/marqueursCourbe";
 import { formatDateFr } from "./ProfilMensuelOutils";
+import { useValeurDevancee } from "./ui";
 
 /**
  * Briques de la courbe du patrimoine du Dashboard : filtre de période, point
@@ -22,17 +23,9 @@ export function getMonthsAgo(months) {
 }
 
 
-/**
- * Marqueur du dernier point mesuré d'une série recharts.
- *
- * recharts appelle ce composant pour CHAQUE point ; on ne rend quelque chose
- * que sur le dernier qui porte une valeur. Retourner `null` ailleurs est la
- * façon prévue de ne rien dessiner — un `dot={false}` global empêcherait de
- * distinguer ce point-là.
- */
-export function PointFinal({ cx, cy, index, serie }) {
-  const dernier = serie ? serie.map((d) => d.value).lastIndexOf(serie.filter((d) => d.value != null).slice(-1)[0]?.value) : -1;
-  if (index !== dernier || cx == null || cy == null) return null;
+/** Marqueur du dernier point mesuré de la courbe. */
+export function PointFinal({ cx, cy }) {
+  if (cx == null || cy == null) return null;
   return (
     <g>
       <circle cx={cx} cy={cy} r={8} fill="#10b981" opacity={0.18} />
@@ -42,13 +35,39 @@ export function PointFinal({ cx, cy, index, serie }) {
 }
 
 // ─── Time filter buttons ──────────────────────────────────────────────────────
-export function TimeFilterBar({ active, onChange }) {
+/** « Total » ou « Par poche ». Le bouton s'allume dès l'appui, la courbe suit. */
+export function ChoixDeVue({ vue, onChange }) {
+  const [choisie, choisir] = useValeurDevancee(vue, onChange);
+  return (
+    <div className="flex rounded-lg border border-slate-800 overflow-hidden" role="group" aria-label="Affichage de la courbe">
+      {[
+        ["total", "Total"],
+        ["poches", "Par poche"],
+      ].map(([cle, libelle]) => (
+        <button
+          key={cle}
+          onClick={() => choisir(cle)}
+          aria-pressed={choisie === cle}
+          className={`text-micro px-2 py-1 transition-colors ${
+            choisie === cle ? "bg-emerald-500/15 text-emerald-300" : "text-slate-500 hover:text-slate-300"
+          }`}
+        >
+          {libelle}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** La période. Même règle : allumée dès l'appui. */
+export function TimeFilterBar({ active: retenue, onChange }) {
+  const [active, choisir] = useValeurDevancee(retenue, onChange);
   return (
     <div className="flex items-center gap-1">
       {TIME_FILTERS.map((f) => (
         <button
           key={f.key}
-          onClick={() => onChange(f.key)}
+          onClick={() => choisir(f.key)}
           className={`text-micro font-medium px-2.5 py-1 rounded-lg transition-colors ${
             active === f.key
               ? "bg-amber-400/20 text-amber-300 border border-amber-400/40"

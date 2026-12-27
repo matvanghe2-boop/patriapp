@@ -803,7 +803,7 @@ export default function Bourse() {
         rien des livrets ni de l'immobilier.
       */}
       {subTab === "analyse" && (
-      <>
+      <ParTranches premiere={1}>
       <SantePortefeuille positions={bourse.positions} secteursManuels={secteursManuels} />
 
       {/* Remplace le simulateur d'ordre : celui-ci ne traitait qu'une ligne à
@@ -877,8 +877,7 @@ export default function Bourse() {
         replie={replie("correlations")}
         onBasculer={basculer("correlations")}
       />
-
-      </>
+      </ParTranches>
       )}
 
       {subTab === "performance" && (

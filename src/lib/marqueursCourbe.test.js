@@ -1,7 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  serieSparkline, marqueursOperations, decrireOperation, montantOperation, POINTS_MIN_SPARKLINE,
-} from "./marqueursCourbe";
+import { serieSparkline, marqueursOperations, decrireOperation, montantOperation, POINTS_MIN_SPARKLINE, periodesDeBaisse } from "./marqueursCourbe";
 
 describe("serieSparkline", () => {
   it("ne renvoie rien sous trois points : un segment suggère une tendance qui n'existe pas", () => {
@@ -132,5 +130,24 @@ describe("description des opérations", () => {
     );
     expect(decrireOperation({ type: "VERSEMENT", amount: 500 })).toMatch(/^Versement — 500,00\s€$/);
     expect(decrireOperation({ type: "AJUSTEMENT", amount: 500 })).toBe("");
+  });
+});
+
+describe("périodes de baisse", () => {
+  it("couvrent exactement les jours qu'un repère par jour couvrait", () => {
+    // Des chutes de toutes les longueurs, dont une d'un jour et une jusqu'au dernier relevé.
+    const ddPct = [0, -4, 0, -3, -3.1, -2.9, -8, -9, -10, 0, 0, -5, -5];
+    const baisses = ddPct.map((d, i) => ({ date: `2026-01-${String(i + 1).padStart(2, "0")}`, ddPct: d }));
+    const unParJour = baisses.flatMap((b, i) => (b.ddPct <= -3 && baisses[i + 1] ? [b.date] : []));
+    const periodes = periodesDeBaisse(baisses, 3);
+    const couverts = baisses.map((b) => b.date).filter((d) => periodes.some((p) => d >= p.de && d < p.a));
+    expect(couverts).toEqual(unParJour);
+    expect(periodes).toEqual([
+      { de: "2026-01-02", a: "2026-01-03" },
+      { de: "2026-01-04", a: "2026-01-06" },
+      { de: "2026-01-07", a: "2026-01-10" },
+      { de: "2026-01-12", a: "2026-01-13" },
+    ]);
+    expect(periodesDeBaisse([], 3)).toEqual([]);
   });
 });

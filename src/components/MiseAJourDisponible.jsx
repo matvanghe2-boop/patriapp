@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { chercherNouvelleVersion } from "../lib/nouvelleVersion";
 
 /**
  * Bandeau « nouvelle version disponible ».
@@ -10,14 +11,16 @@ import { RefreshCw } from "lucide-react";
  * fermeture complète de tous les onglets — une PWA installée peut rester
  * ouverte des semaines, et l'utilisateur ne verrait jamais la mise à jour.
  *
- * Le composant ne s'affiche que lorsqu'un worker est réellement en attente, et
- * ne propose qu'une action : recharger. C'est le clic qui envoie
- * `SKIP_WAITING` ; le rechargement, lui, attend `controllerchange`, c'est-à-dire
- * la relève effective. Recharger avant celle-ci reservirait l'ancienne coquille
- * depuis le cache du worker sortant, et le bandeau réapparaîtrait aussitôt.
+ * Il ne propose qu'une action : recharger. Un worker attend ? Le clic lui
+ * envoie `SKIP_WAITING`, et le rechargement attend `controllerchange`,
+ * c'est-à-dire la relève effective. Recharger avant celle-ci reservirait
+ * l'ancienne coquille depuis le cache du worker sortant, et le bandeau
+ * réapparaîtrait aussitôt. Sinon, seule la page a changé : la nouvelle est déjà
+ * gardée (voir nouvelleVersion.js), il suffit de recharger.
  */
 export default function MiseAJourDisponible() {
   const [enAttente, setEnAttente] = useState(null);
+  const [pageNouvelle, setPageNouvelle] = useState(false);
   // Le rechargement n'est déclenché que si c'est NOUS qui l'avons demandé :
   // `controllerchange` se déclenche aussi à la toute première prise de
   // contrôle, où il n'y a rien à recharger.
@@ -36,6 +39,8 @@ export default function MiseAJourDisponible() {
         // `controller` absent = toute première installation, pas une mise à
         // jour : proposer un rechargement n'aurait aucun sens.
         const estUneMiseAJour = () => Boolean(navigator.serviceWorker.controller);
+
+        chercherNouvelleVersion().then((oui) => oui && setPageNouvelle(true));
 
         // Un worker peut déjà attendre au démarrage : la mise à jour a été
         // téléchargée pendant la visite précédente.
@@ -57,9 +62,10 @@ export default function MiseAJourDisponible() {
     return () => navigator.serviceWorker.removeEventListener("controllerchange", surReleve);
   }, []);
 
-  if (!enAttente) return null;
+  if (!enAttente && !pageNouvelle) return null;
 
   const recharger = () => {
+    if (!enAttente) return void window.location.reload();
     rechargementDemande.current = true;
     enAttente.postMessage({ type: "SKIP_WAITING" });
   };

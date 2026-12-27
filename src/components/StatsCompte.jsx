@@ -8,6 +8,7 @@ import { Card, CardLabel, CARD_THEMES } from "./ui";
 import Montant from "./Montant";
 import { PastilleCategorie } from "./OperationsCompte";
 import { compact, pctPlain } from "../lib/finance";
+import { dateFr } from "../lib/formats";
 import { COULEURS, GRILLE, AXE, MARGES, TRAITS } from "../lib/styleGraphique";
 
 /**
@@ -22,7 +23,7 @@ import { COULEURS, GRILLE, AXE, MARGES, TRAITS } from "../lib/styleGraphique";
 
 const nomMois = (cle) => {
   const [a, m] = cle.split("-").map(Number);
-  return new Date(a, m - 1, 1).toLocaleDateString("fr-FR", { month: "short" }).replace(".", "");
+  return dateFr(new Date(a, m - 1, 1), { month: "short" }).replace(".", "");
 };
 
 export function DepensesParCategorie({ depenses, filtreCategorie, onFiltrer }) {
@@ -100,7 +101,7 @@ function InfobulleSolde({ active, payload }) {
   const { date, solde } = payload[0].payload;
   return (
     <div className="rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-2 text-xs shadow-lg">
-      <div className="text-slate-400">{new Date(`${date}T00:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</div>
+      <div className="text-slate-400">{dateFr(new Date(`${date}T00:00:00`), { day: "numeric", month: "long", year: "numeric" })}</div>
       <div className="text-slate-100 mt-0.5">
         Solde <Montant valeur={solde / 100} decimales={2} />
       </div>
@@ -146,7 +147,7 @@ export function CourbeSolde({ serie, periode = [] }) {
               type="number"
               scale="time"
               domain={["dataMin", "dataMax"]}
-              tickFormatter={(t) => new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}
+              tickFormatter={(t) => dateFr(new Date(t), { day: "numeric", month: "short" })}
               {...AXE}
               minTickGap={24}
             />
@@ -175,7 +176,7 @@ function InfobulleMois({ active, payload }) {
   return (
     <div className="rounded-lg border border-slate-700 bg-slate-900/95 px-3 py-2 text-xs shadow-lg space-y-0.5">
       <div className="text-slate-400">
-        {new Date(a, m - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}
+        {dateFr(new Date(a, m - 1, 1), { month: "long", year: "numeric" })}
       </div>
       <div className="text-slate-200">Entrées <Montant valeur={l.entrees / 100} decimales={2} /></div>
       <div className="text-slate-200">Sorties <Montant valeur={l.sorties / 100} decimales={2} /></div>

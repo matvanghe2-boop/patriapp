@@ -2,11 +2,12 @@ import { Trash2, Pencil } from "lucide-react";
 import { eur } from "../lib/finance";
 import { EmptyState } from "./ui";
 import AssetLogo from "./AssetLogo";
+import { useAuDefilement, LaSuite } from "./AuDefilement";
+import { dateFr } from "../lib/formats";
 
 function formatDateShortFr(iso) {
   if (!iso) return "";
-  const d = new Date(`${iso}T00:00:00`);
-  return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return dateFr(new Date(`${iso}T00:00:00`), { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 /**
@@ -16,6 +17,7 @@ function formatDateShortFr(iso) {
  */
 export default function OperationList({ operations = [], onRowClick, onDelete, onEdit }) {
   const sorted = [...operations].sort((a, b) => (a.date < b.date ? 1 : -1));
+  const [montres, suite] = useAuDefilement(sorted.length, 30);
 
   if (sorted.length === 0) {
     return (
@@ -42,7 +44,7 @@ export default function OperationList({ operations = [], onRowClick, onDelete, o
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-800/60">
-          {sorted.map((op) => (
+          {sorted.slice(0, montres).map((op) => (
             <tr
               key={op.id}
               onClick={() => onRowClick?.(op)}
@@ -127,6 +129,7 @@ export default function OperationList({ operations = [], onRowClick, onDelete, o
           ))}
         </tbody>
       </table>
+      <LaSuite suite={suite} libelle={(n) => `Voir les ${n} opérations plus anciennes`} className="mt-3 px-1" />
     </div>
   );
 }

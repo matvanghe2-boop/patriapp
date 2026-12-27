@@ -1,9 +1,10 @@
 import { useMemo, useState, useId } from "react";
 import { Landmark, AlertTriangle, Shield, Wallet, Gauge, HardHat } from "lucide-react";
-import { Card, CardLabel, SliderField, PageGlow, CARD_THEMES, AddPanel, IconTrash, EmptyState, GhostButton } from "./ui";
+import { Card, CardLabel, SaisieNombre, SliderField, PageGlow, CARD_THEMES, AddPanel, IconTrash, EmptyState, GhostButton } from "./ui";
 import { monthlyPayment, eur, pctPlain, uid, lireNombre } from "../lib/finance";
 import { useToast } from "../lib/ToastContext";
 import { partPayee } from "../lib/volume";
+import ParTranches from "./ParTranches";
 import Volume from "./volume/Volume";
 import Chiffre from "./volume/Chiffre";
 
@@ -278,6 +279,7 @@ export default function Immobilier({ immo, setImmo, livretsTotal, bourseTotal, p
     <div className="relative space-y-6">
       {/* Immobilier est un sous-onglet de Simulation : il porte donc la teinte
           de son onglet parent, et laisse le rose à Stratégie & Logs. */}
+      <ParTranches premiere={3}>
       <PageGlow color="amber" />
       <div className="relative">
         <h1 className="font-display text-2xl text-slate-50">
@@ -336,11 +338,10 @@ export default function Immobilier({ immo, setImmo, livretsTotal, bourseTotal, p
           <div className="flex flex-col gap-3 mt-2">
             <div>
               <label htmlFor={`${idsChamps}-taux-d-assurance`} className="text-micro text-slate-500">Taux d'assurance emprunteur (annuel)</label>
-              <input id={`${idsChamps}-taux-d-assurance`}
-                type="number"
+              <SaisieNombre id={`${idsChamps}-taux-d-assurance`}
                 step="0.01"
                 value={immo.assurance_rate ?? 0.20}
-                onChange={(e) => set("assurance_rate")(lireNombre(e.target.value) ?? 0)}
+                onChange={set("assurance_rate")}
                 className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-sm font-data tabular-nums mt-1 focus:outline-none focus:border-amber-400/60"
               />
               <p className="text-micro text-slate-500 mt-0.5">Taux moyen : 0.20 % du capital emprunté par an</p>
@@ -356,10 +357,9 @@ export default function Immobilier({ immo, setImmo, livretsTotal, bourseTotal, p
             </label>
             <div>
               <label htmlFor={`${idsChamps}-apport-retenu-ajustable`} className="text-micro text-slate-500">Apport retenu (€) — ajustable</label>
-              <input id={`${idsChamps}-apport-retenu-ajustable`}
-                type="number"
+              <SaisieNombre id={`${idsChamps}-apport-retenu-ajustable`}
                 value={Math.round(apport)}
-                onChange={(e) => set("apport_manuel")(lireNombre(e.target.value) ?? 0)}
+                onChange={set("apport_manuel")}
                 className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-sm font-data tabular-nums mt-1 ghost-blur focus:outline-none focus:border-amber-400/60"
               />
               {immo.apport_manuel != null && (
@@ -501,6 +501,7 @@ export default function Immobilier({ immo, setImmo, livretsTotal, bourseTotal, p
 
       {/* Suivi travaux / charges réels vs prévisionnels */}
       <TravauxTracker items={immoTravaux} setItems={setImmoTravaux} />
+      </ParTranches>
     </div>
   );
 }

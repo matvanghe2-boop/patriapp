@@ -46,11 +46,11 @@ export function Disposition({ disposition, partie, children }) {
   const blocs = blocsVisibles(disposition, partie)
     .map((id) => parId.get(id))
     .filter(Boolean);
-  return blocs.slice(0, useParTranches(blocs.length, PREMIERS_BLOCS));
+  return blocs.slice(0, useParTranches(blocs.length, PREMIERS_BLOCS[partie] ?? 5));
 }
 
-/** De quoi remplir le premier écran, même grand. */
-const PREMIERS_BLOCS = 5;
+/** De quoi remplir le premier écran, même grand : cinq petits blocs, ou un seul quand il porte la grande courbe. */
+const PREMIERS_BLOCS = { patrimoine: 1, avenir: 2 };
 
 /** Fenêtre de personnalisation : monter, descendre, masquer. */
 export function PersonnaliserDashboard({ open, onClose, disposition, setDisposition }) {

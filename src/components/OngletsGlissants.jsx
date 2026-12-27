@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApparence } from "../lib/ApparenceContext";
+import { useValeurDevancee } from "./ui";
 import { vibrer } from "../lib/haptique";
 
 /**
@@ -14,10 +15,14 @@ import { vibrer } from "../lib/haptique";
  * des largeurs différentes, et cette largeur dépend de la police effectivement
  * chargée. D'où `useLayoutEffect` (avant la peinture, pour éviter un curseur
  * qui saute au montage) et une remesure quand les polices web arrivent.
+ *
+ * L'onglet touché s'allume tout de suite, l'ancien contenu restant là jusqu'à
+ * ce que le nouveau soit prêt : un sous-onglet lourd laissait plus d'une seconde
+ * sans la moindre réaction sur un téléphone, et l'on touchait une seconde fois.
  */
 export default function OngletsGlissants({
   onglets = [],
-  actif,
+  actif: actifDeLaPage,
   onChange,
   className = "",
   ariaLabel = "Sous-navigation",
@@ -31,6 +36,7 @@ export default function OngletsGlissants({
   avecPanneaux = false,
 }) {
   const { haptique } = useApparence();
+  const [actif, changer] = useValeurDevancee(actifDeLaPage, onChange);
   const barreRef = useRef(null);
   const [curseur, setCurseur] = useState(null);
 
@@ -72,7 +78,7 @@ export default function OngletsGlissants({
       : null;
     if (suivant == null) return;
     e.preventDefault();
-    onChange?.(onglets[suivant].id);
+    changer(onglets[suivant].id);
   };
 
   return (
@@ -95,7 +101,7 @@ export default function OngletsGlissants({
           tabIndex={actif === o.id ? 0 : -1}
           onClick={() => {
             vibrer("navigation", haptique);
-            onChange?.(o.id);
+            changer(o.id);
           }}
           onKeyDown={(e) => auClavier(e, i)}
           className="onglet-glissant"

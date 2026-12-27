@@ -176,6 +176,7 @@ src/components/AssetLogo.jsx
 src/components/AssetStats.jsx
 src/components/AssistantHorizon.jsx
 src/components/AssistantHorizon.test.jsx
+src/components/AuDefilement.jsx
 src/components/Avances.jsx
 src/components/AvertissementsPortefeuille.jsx
 src/components/BackupReminder.jsx
@@ -264,6 +265,7 @@ src/components/MemeArgentEtf.jsx
 src/components/MenuActions.jsx
 src/components/MesDecisions.jsx
 src/components/MiseAJourDisponible.jsx
+src/components/MiseAJourDisponible.test.jsx
 src/components/Modal.jsx
 src/components/Modal.test.jsx
 src/components/ModePresentation.css
@@ -346,6 +348,7 @@ src/components/SectorHeatmap.jsx
 src/components/SectorHeatmap.test.jsx
 src/components/SignalMarche.jsx
 src/components/Simulation.jsx
+src/components/Simulation.tranches.test.jsx
 src/components/StatsCompte.jsx
 src/components/StickySummaryHeader.jsx
 src/components/StrategieLogs.jsx
@@ -371,13 +374,17 @@ src/components/differe.jsx
 src/components/differe.test.jsx
 src/components/gestes.jsx
 src/components/gestesEnMasse.test.jsx
+src/components/gestesFluides.test.jsx
 src/components/graphes/GrapheCascade.jsx
 src/components/graphes/GraphePatrimoine.jsx
+src/components/graphes/GraphePatrimoine.test.jsx
 src/components/graphes/GrapheRevenus.jsx
 src/components/graphes/GrapheTrajectoire.jsx
+src/components/graphes/PastillesSurCourbe.jsx
 src/components/graphes/index.js
 src/components/graphiques.jsx
 src/components/graphiques.test.jsx
+src/components/longuesListes.test.jsx
 src/components/modeDiscret.test.jsx
 src/components/nouveauxWidgets.test.jsx
 src/components/ongletsRefondus.test.jsx
@@ -385,6 +392,7 @@ src/components/performance/ChiffresCles.jsx
 src/components/performance/ChoixPeriode.jsx
 src/components/performance/Comparer.jsx
 src/components/performance/CourbeValeur.jsx
+src/components/performance/CourbeValeur.test.jsx
 src/components/performance/Essentiel.jsx
 src/components/performance/Explication.jsx
 src/components/performance/OutilsHistorique.jsx
@@ -419,6 +427,7 @@ src/feuilleDeStyle.test.js
 src/index.css
 src/lib/ApparenceContext.jsx
 src/lib/AuthContext.jsx
+src/lib/AuthContext.test.jsx
 src/lib/ConfirmContext.jsx
 src/lib/PatrimoineContext.jsx
 src/lib/ToastContext.jsx
@@ -442,6 +451,8 @@ src/lib/apparence.test.jsx
 src/lib/authErrors.js
 src/lib/authErrors.test.js
 src/lib/avances.js
+src/lib/axeDeDates.js
+src/lib/axeDeDates.test.jsx
 src/lib/badges.js
 src/lib/badges.test.js
 src/lib/benchmarks.js
@@ -492,6 +503,7 @@ src/lib/doublonsAbonnements.test.js
 src/lib/echeances.js
 src/lib/echeances.test.js
 src/lib/ecranDemarrage.js
+src/lib/ecranDemarrage.test.js
 src/lib/epargne.js
 src/lib/epargne.test.js
 src/lib/exportOperations.js
@@ -546,6 +558,7 @@ src/lib/modeDemo.test.js
 src/lib/modeLocal.js
 src/lib/moments.js
 src/lib/moments.test.js
+src/lib/montantsMasques.js
 src/lib/morph.js
 src/lib/mouvement.js
 src/lib/mouvement.test.jsx
@@ -553,6 +566,7 @@ src/lib/netWorth.test.js
 src/lib/notionDuJour.js
 src/lib/notionDuJour.test.js
 src/lib/notionsCatalogue.js
+src/lib/nouvelleVersion.js
 src/lib/objectifs.js
 src/lib/objectifs.test.js
 src/lib/onglets.js
@@ -608,6 +622,7 @@ src/lib/sectors.test.js
 src/lib/semaine.js
 src/lib/semaine.test.js
 src/lib/serviceWorker.test.js
+src/lib/sessionLocale.js
 src/lib/sons.js
 src/lib/sons.test.js
 src/lib/splits.test.js
@@ -615,6 +630,7 @@ src/lib/storage.bacASable.test.jsx
 src/lib/storage.chiffrement.test.jsx
 src/lib/storage.fusion.test.jsx
 src/lib/storage.js
+src/lib/storage.selective.test.jsx
 src/lib/storage.test.jsx
 src/lib/styleGraphique.js
 src/lib/supabaseClient.js
@@ -651,6 +667,7 @@ src/lib/volume.test.js
 src/lib/voyage.js
 src/lib/voyage.test.js
 src/main.jsx
+src/oeilSansRendu.test.jsx
 src/scenes.css
 src/test/releveFactice.js
 src/test/setup.js

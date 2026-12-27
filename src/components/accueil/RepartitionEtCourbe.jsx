@@ -7,7 +7,7 @@ import AllocationTarget from "../AllocationCible";
 import PilesAllocation from "../PilesAllocation";
 import { AnneauRepartition, CalendrierAnnuel } from "../graphiques";
 import { GraphePatrimoine } from "../graphes";
-import { TIME_FILTERS, getMonthsAgo, TimeFilterBar } from "../CourbePatrimoineOutils";
+import { TIME_FILTERS, getMonthsAgo, ChoixDeVue, TimeFilterBar } from "../CourbePatrimoineOutils";
 import Explication, { Depliant } from "../performance/Explication";
 import { eur, pctPlain, compact, uid, ENVELOPE_META, todayIso, projectMonthly, lireNombre } from "../../lib/finance";
 import { ordre } from "../../lib/ordre";
@@ -448,23 +448,7 @@ export default function RepartitionEtCourbe({ allocationData, diversification, t
         <div className="mb-1 sm:flex sm:items-center sm:justify-between">
           <CardLabel>Évolution du patrimoine net</CardLabel>
           <div className="flex items-center gap-2 flex-wrap sm:justify-end">
-            <div className="flex rounded-lg border border-slate-800 overflow-hidden" role="group" aria-label="Affichage de la courbe">
-              {[
-                ["total", "Total"],
-                ["poches", "Par poche"],
-              ].map(([cle, libelle]) => (
-                <button
-                  key={cle}
-                  onClick={() => setVueCourbe(cle)}
-                  aria-pressed={vueCourbe === cle}
-                  className={`text-micro px-2 py-1 transition-colors ${
-                    vueCourbe === cle ? "bg-emerald-500/15 text-emerald-300" : "text-slate-500 hover:text-slate-300"
-                  }`}
-                >
-                  {libelle}
-                </button>
-              ))}
-            </div>
+            <ChoixDeVue vue={vueCourbe} onChange={setVueCourbe} />
             {vueCourbe === "total" && (
               <button
                 type="button"

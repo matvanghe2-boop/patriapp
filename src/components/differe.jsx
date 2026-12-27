@@ -1,4 +1,5 @@
 import { createContext, lazy, memo, useContext, useEffect, useState } from "react";
+import { chercherNouvelleVersion } from "../lib/nouvelleVersion";
 
 /** De quoi redemander un code qui n'est pas arrivé, pour l'écran de secours. */
 const Redemander = createContext(null);
@@ -19,7 +20,8 @@ const Redemander = createContext(null);
  *
  * @param {(() => Promise) & { module: object|null }} charger  Voir `garder`, lib/chargeurs.js.
  * @param {React.ComponentType} [Secours]  Affiché à sa place si le code n'arrive pas (réseau
- *   coupé), avec `reessayer` en plus. Sans lui, l'échec remonte et emporte toute la page.
+ *   coupé, fichier retiré par une mise en ligne), avec `reessayer` en plus. Sans lui, l'échec
+ *   remonte et emporte toute la page.
  */
 export function differe(charger, Secours) {
   function Echec(props) {
@@ -31,7 +33,14 @@ export function differe(charger, Secours) {
     }, []);
     return <Secours {...props} reessayer={reessayer} />;
   }
-  const essayer = () => lazy(Secours ? () => charger().catch(() => ({ default: Echec })) : charger);
+  const essayer = (demander = charger) => lazy(Secours ? () => demander().catch(() => ({ default: Echec })) : demander);
+  // Une mise en ligne a pu retirer ce fichier du serveur : le redemander
+  // échouerait toujours. La nouvelle page, elle, a tout son code.
+  const rechargerOuCharger = async () => {
+    if (!(await chercherNouvelleVersion({ relire: true }))) return charger();
+    window.location.reload();
+    return new Promise(() => {});
+  };
   const essai = { enCours: essayer() };
 
   return memo(function Differe(props) {
@@ -39,7 +48,7 @@ export function differe(charger, Secours) {
     const redemander = () => {
       // Créé ici, pas dans `setContenu` : React rejoue la fonction qu'on lui
       // passe tant que le code n'est pas là, et relancerait un essai à chaque fois.
-      const neuf = essayer();
+      const neuf = essayer(rechargerOuCharger);
       setContenu(() => neuf);
     };
     return (

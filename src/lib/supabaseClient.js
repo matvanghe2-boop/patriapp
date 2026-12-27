@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { enDemo } from "./modeDemo";
+import { CLE_SESSION } from "./sessionLocale";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -31,6 +32,9 @@ if (!isSupabaseConfigured && !enDemo) {
 export const supabase = isSupabaseConfigured
   ? createClient(url, anonKey, {
       auth: {
+        // Le nom que le SDK choisit de lui-même, dit ici pour que l'ouverture
+        // lise la session au même endroit (voir sessionLocale.js).
+        storageKey: CLE_SESSION,
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,

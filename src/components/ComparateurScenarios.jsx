@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { GitCompare, Trophy } from "lucide-react";
 import { Card, CardLabel } from "./ui";
 import EtatVide from "./EtatVide";
@@ -41,7 +41,7 @@ function versementTotal(sc) {
   return ["livrets", "bourse"].reduce((s, poche) => s + (lireNombre(sc?.[poche]?.monthly) ?? 0), 0);
 }
 
-export default function ComparateurScenarios({ scenarios = [] }) {
+export default memo(function ComparateurScenarios({ scenarios = [] }) {
   const compares = useMemo(() => {
     const evalues = scenarios
       .map((sc) => ({
@@ -144,4 +144,4 @@ export default function ComparateurScenarios({ scenarios = [] }) {
       )}
     </Card>
   );
-}
+});

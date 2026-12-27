@@ -1,9 +1,10 @@
-import { useMemo, useState, lazy, Suspense } from "react";
+import { memo, useMemo, useState, lazy, Suspense } from "react";
 import { useSousOnglet } from "../lib/useHashRoute";
 import OngletsGlissants from "./OngletsGlissants";
+import ParTranches from "./ParTranches";
 import { Calculator, RotateCcw, TrendingDown, Target, Zap, ChevronDown, ChevronUp, Save, GitCompare, Trash2, Landmark, Rocket, Scale } from "lucide-react";
 import { ResponsiveContainer, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceArea } from "recharts";
-import { Card, CardLabel, SliderField, CustomTooltip, PageGlow, CARD_THEMES, SkeletonCard, SkeletonChart } from "./ui";
+import { Card, CardLabel, SliderField, CustomTooltip, PageGlow, CARD_THEMES, SkeletonCard, SkeletonChart, useValeurPosee } from "./ui";
 import { projectCompound, eur, compact, solveMonthlyForTarget, generateVolatileReturns, uid, todayIso, pctPlain } from "../lib/finance";
 import Immobilier from "./Immobilier";
 import ComparateurScenarios from "./ComparateurScenarios";
@@ -250,8 +251,10 @@ export default function Simulation({
         />
       )}
 
+      {/* D'abord les réglages et le résultat, de quoi remplir l'écran ; le
+          graphique et la suite arrivent juste après, sous le pli. */}
       {subTab === "projection" && (
-      <>
+      <ParTranches premiere={4}>
       <div className="flex items-start justify-between flex-wrap gap-2 relative">
         <div>
           <h1 className="font-display text-2xl text-slate-50">
@@ -443,47 +446,7 @@ export default function Simulation({
           )}
         </div>
         <div className="h-72 mt-2">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={combined} margin={{ left: -10, right: 10, top: 10 }}>
-              <defs>
-                <linearGradient id="livretsFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#2dd4bf" stopOpacity={0.45} />
-                  <stop offset="100%" stopColor="#2dd4bf" stopOpacity={0} />
-                </linearGradient>
-                <linearGradient id="bourseFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#fbbf24" stopOpacity={0.4} />
-                  <stop offset="100%" stopColor="#fbbf24" stopOpacity={0} />
-                </linearGradient>
-                {showInflation && (
-                  <linearGradient id="realFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#a78bfa" stopOpacity={0.2} />
-                    <stop offset="100%" stopColor="#a78bfa" stopOpacity={0} />
-                  </linearGradient>
-                )}
-              </defs>
-              <CartesianGrid stroke="rgb(var(--c-slate-800))" vertical={false} />
-              <XAxis dataKey="year" tickFormatter={(y) => `An ${y}`} tick={{ fill: "rgb(var(--c-slate-500))", fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tickFormatter={compact} tick={{ fill: "rgb(var(--c-slate-500))", fontSize: 11 }} axisLine={false} tickLine={false} width={48} />
-              <Tooltip content={<CustomTooltip />} />
-              {showBand && <ReferenceArea x1={6} x2={7} strokeOpacity={0} fill="#f8fafc" fillOpacity={0.05} />}
-
-              <Area type="monotone" dataKey="livrets" name="Poche Livrets" stackId="p" stroke="#2dd4bf" strokeWidth={1.5} fill="url(#livretsFill)" />
-              <Area type="monotone" dataKey="bourse" name="Poche Bourse" stackId="p" stroke="#fbbf24" strokeWidth={1.5} fill="url(#bourseFill)" />
-              <Line type="monotone" dataKey="versed" name="Capital versé" stroke="#94a3b8" strokeWidth={2} strokeDasharray="4 3" dot={false} />
-
-              {showInflation && (
-                <Line
-                  type="monotone"
-                  dataKey="totalReal"
-                  name="Valeur réelle (hors inflation)"
-                  stroke="#a78bfa"
-                  strokeWidth={2}
-                  strokeDasharray="6 4"
-                  dot={false}
-                />
-              )}
-            </ComposedChart>
-          </ResponsiveContainer>
+          <Trajectoire serie={combined} showInflation={showInflation} showBand={showBand} />
         </div>
         <div className="flex flex-wrap gap-4 mt-2">
           <LegendItem color="#2dd4bf" label="Poche Livrets" />
@@ -578,11 +541,63 @@ export default function Simulation({
           mouvement. Les mettre dans le même onglet le rend visible ; ailleurs,
           la seconde passerait pour un outil sans rapport. */}
       <Decumulation patrimoineNet={patrimoineNet} livretsAvgRate={livretsAvgRate} />
-      </>
+      </ParTranches>
       )}
     </div>
   );
 }
+
+/**
+ * La courbe de la projection. Elle se redessine quand le curseur marque une
+ * pause : la redessiner à chaque pas arrêtait le doigt un quart de seconde sur
+ * un téléphone. Les chiffres et le sablier, eux, suivent en direct.
+ */
+const Trajectoire = memo(function Trajectoire({ serie, showInflation, showBand }) {
+  const courbe = useValeurPosee(serie);
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <ComposedChart data={courbe} margin={{ left: -10, right: 10, top: 10 }}>
+        <defs>
+          <linearGradient id="livretsFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#2dd4bf" stopOpacity={0.45} />
+            <stop offset="100%" stopColor="#2dd4bf" stopOpacity={0} />
+          </linearGradient>
+          <linearGradient id="bourseFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#fbbf24" stopOpacity={0.4} />
+            <stop offset="100%" stopColor="#fbbf24" stopOpacity={0} />
+          </linearGradient>
+          {showInflation && (
+            <linearGradient id="realFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#a78bfa" stopOpacity={0.2} />
+              <stop offset="100%" stopColor="#a78bfa" stopOpacity={0} />
+            </linearGradient>
+          )}
+        </defs>
+        <CartesianGrid stroke="rgb(var(--c-slate-800))" vertical={false} />
+        <XAxis dataKey="year" tickFormatter={(y) => `An ${y}`} tick={{ fill: "rgb(var(--c-slate-500))", fontSize: 11 }} axisLine={false} tickLine={false} />
+        <YAxis tickFormatter={compact} tick={{ fill: "rgb(var(--c-slate-500))", fontSize: 11 }} axisLine={false} tickLine={false} width={48} />
+        <Tooltip content={<CustomTooltip />} />
+        {showBand && <ReferenceArea x1={6} x2={7} strokeOpacity={0} fill="#f8fafc" fillOpacity={0.05} />}
+
+        <Area type="monotone" dataKey="livrets" name="Poche Livrets" stackId="p" stroke="#2dd4bf" strokeWidth={1.5} fill="url(#livretsFill)" />
+        <Area type="monotone" dataKey="bourse" name="Poche Bourse" stackId="p" stroke="#fbbf24" strokeWidth={1.5} fill="url(#bourseFill)" />
+        <Line type="monotone" dataKey="versed" name="Capital versé" stroke="#94a3b8" strokeWidth={2} strokeDasharray="4 3" dot={false} />
+
+        {showInflation && (
+          <Line
+            type="monotone"
+            dataKey="totalReal"
+            name="Valeur réelle (hors inflation)"
+            stroke="#a78bfa"
+            strokeWidth={2}
+            strokeDasharray="6 4"
+            dot={false}
+          />
+        )}
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+});
 
 function LegendItem({ color, label, dashed }) {
   return (

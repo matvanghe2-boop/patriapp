@@ -22,7 +22,7 @@ import { sauvegardeTropRecente } from "./lib/migrations";
 import { useHashRoute, useSousOngletActuel, allerVersMaintenant } from "./lib/useHashRoute";
 import { useToast } from "./lib/ToastContext";
 import { useConfirm } from "./lib/ConfirmContext";
-import { NavButton, SkeletonCard } from "./components/ui";
+import { NavButton, SkeletonCard, useValeurDevancee } from "./components/ui";
 import { theme } from "./lib/themes";
 import GlobalSearch from "./components/GlobalSearch";
 import Notifications from "./components/Notifications";
@@ -42,7 +42,7 @@ import BandeauChiffrement from "./components/BandeauChiffrement";
 import { CHARGEURS, CHARGEURS_FENETRES, prechargerObjets3D } from "./lib/onglets";
 import { differe } from "./components/differe";
 import { brancher } from "./components/brancher";
-import { FenetreIndisponible } from "./components/Indisponible";
+import { FenetreIndisponible, OngletIndisponible } from "./components/Indisponible";
 import { fermerEcranDemarrage } from "./lib/ecranDemarrage";
 import { effacerCopies, garderCopie, sauvegardeDeLaSemaine } from "./lib/sauvegardeAuto";
 import FeuillePlus from "./components/FeuillePlus";
@@ -51,6 +51,7 @@ import { surveillerRevelations } from "./lib/revelation";
 import { surveillerReflets } from "./lib/reflet";
 import { surveillerGlisse } from "./lib/glisse";
 import { surveillerDecor } from "./lib/decorCalme";
+import { useMontantsMasques } from "./lib/montantsMasques";
 import FondVivant from "./components/FondVivant";
 import IndicateurGlissant from "./components/IndicateurGlissant";
 import ApercuTicker from "./components/ApercuTicker";
@@ -72,14 +73,14 @@ import CelebrationBadges from "./components/badges/CelebrationBadges";
 // rien d'autre à faire (voir prechargerOnglets) : sans cela, chaque premier
 // passage sur un onglet affichait son squelette le temps du téléchargement.
 // La table des onglets et des fenêtres est dans lib/onglets.js.
-const Dashboard = differe(CHARGEURS.dashboard);
-const CompteCourant = differe(CHARGEURS.compte);
-const Livrets = differe(CHARGEURS.livrets);
-const Bourse = differe(CHARGEURS.bourse);
-const Simulation = differe(CHARGEURS.simulation);
-const StrategieLogs = differe(CHARGEURS.strategie);
-const Abonnements = differe(CHARGEURS.abonnements);
-const Badges = differe(CHARGEURS.badges);
+const Dashboard = differe(CHARGEURS.dashboard, OngletIndisponible);
+const CompteCourant = differe(CHARGEURS.compte, OngletIndisponible);
+const Livrets = differe(CHARGEURS.livrets, OngletIndisponible);
+const Bourse = differe(CHARGEURS.bourse, OngletIndisponible);
+const Simulation = differe(CHARGEURS.simulation, OngletIndisponible);
+const StrategieLogs = differe(CHARGEURS.strategie, OngletIndisponible);
+const Abonnements = differe(CHARGEURS.abonnements, OngletIndisponible);
+const Badges = differe(CHARGEURS.badges, OngletIndisponible);
 // Les fenêtres du menu ne servent pas à l'ouverture : leur code pesait près du
 // quart du paquet de démarrage, et chacune se calculait fermée.
 const ReglagesApparence = differe(CHARGEURS_FENETRES.apparence, FenetreIndisponible);
@@ -91,10 +92,10 @@ const SauvegardeAuto = differe(CHARGEURS_FENETRES.sauvegarde, FenetreIndisponibl
 const Retrospective = differe(CHARGEURS_FENETRES.retrospective, FenetreIndisponible);
 const ModePresentation = differe(CHARGEURS_FENETRES.presentation, FenetreIndisponible);
 // Seulement dans la démo : jamais téléchargée ailleurs.
-const VisiteDemo = lazy(() => import("./components/VisiteDemo"));
+const VisiteDemo = differe(() => import("./components/VisiteDemo"), () => null);
 const TransfertAppareil = lazy(() => import("./components/TransfertAppareil"));
 // La scène d'un versement n'est téléchargée qu'au premier versement.
-const ArgentQuiVoyage = lazy(() => import("./components/ArgentQuiVoyage"));
+const ArgentQuiVoyage = differe(() => import("./components/ArgentQuiVoyage"), () => null);
 
 /**
  * Précharge les autres onglets un par un, puis les fenêtres du menu et les
@@ -195,7 +196,7 @@ export default function App() {
   const ongletInitial = React.useRef(tab);
   useEffect(() => prechargerOnglets(ongletInitial.current), []);
   useEffect(() => quandLibre(chargerCube, { dAbord: true }), []);
-  const [ghostMode, setGhostMode] = React.useState(false);
+  const [ghostMode, basculerMontants] = useMontantsMasques();
   const [paletteOuverte, setPaletteOuverte] = React.useState(false);
   const [reglagesOuverts, setReglagesOuverts] = React.useState(false);
   const [chiffrementOuvert, setChiffrementOuvert] = React.useState(false);
@@ -403,18 +404,6 @@ export default function App() {
   );
 
   useRaccourciPalette(React.useCallback(() => setPaletteOuverte(true), []));
-
-  /*
-   * Le mode Ghost doit aussi caviarder ce qui s'affiche dans une fenêtre :
-   * les modales (fiche d'une ligne, rétrospective) et le récit plein écran
-   * sont rendus dans un portail vers <body>, HORS de la coquille qui porte la
-   * classe `ghost-mode`. Leurs montants s'affichaient donc en clair. La classe
-   * est désormais posée aussi sur <body>.
-   */
-  useEffect(() => {
-    document.body.classList.toggle("ghost-mode", ghostMode);
-    return () => document.body.classList.remove("ghost-mode");
-  }, [ghostMode]);
 
   // Révélation des cartes et tracé des graphiques : une seule installation
   // pour toute la visite, qui voit arriver d'elle-même chaque nouvel écran.
@@ -732,7 +721,7 @@ export default function App() {
       { id: "act-sante", libelle: "Santé des données : incohérences à corriger", motsCles: "verifier coherence erreur donnees controle", icone: Stethoscope, executer: () => setSanteOuverte(true) },
       { id: "act-journal", libelle: "Journal d'erreurs de l'appareil", motsCles: "erreur bug plantage rapport journal", icone: Bug, executer: () => setJournalOuvert(true) },
       { id: "act-question", libelle: "Poser une question à mes données", motsCles: "question demander assistant ia combien depense", icone: MessageCircleQuestion, executer: () => setQuestionOuverte(true) },
-      { id: "act-ghost", libelle: ghostMode ? "Afficher les montants" : "Masquer les montants (mode Ghost)", motsCles: "ghost masquer flouter confidentialite", icone: ghostMode ? Eye : EyeOff, executer: () => setGhostMode((g) => !g) },
+      { id: "act-ghost", libelle: ghostMode ? "Afficher les montants" : "Masquer les montants (mode Ghost)", motsCles: "ghost masquer flouter confidentialite", icone: ghostMode ? Eye : EyeOff, executer: basculerMontants },
       { id: "act-export", libelle: "Exporter une sauvegarde", motsCles: "export sauvegarde json backup", icone: Download, executer: handleExport },
       ...TABS.map((t) => ({
         id: `act-onglet-${t.id}`,
@@ -742,11 +731,11 @@ export default function App() {
         executer: () => allerA(t.id),
       })),
     ],
-    [ghostMode, handleExport, allerA, entrerEnBacASable]
+    [ghostMode, basculerMontants, handleExport, allerA, entrerEnBacASable]
   );
 
   return (
-    <div className={`coquille-fond texture-grain flex flex-col md:flex-row min-h-screen bg-slate-950 text-slate-100 ${ghostMode ? "ghost-mode" : ""}`}>
+    <div className="coquille-fond texture-grain flex flex-col md:flex-row min-h-screen bg-slate-950 text-slate-100">
       <a
         href="#contenu-principal"
         className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:top-2 focus:left-2 focus:bg-amber-400 focus:text-slate-950 focus:px-3 focus:py-2 focus:rounded-lg focus:text-sm focus:font-semibold"
@@ -761,7 +750,7 @@ export default function App() {
         <div className="md:px-5 md:pt-6 md:pb-4 md:flex-none">
           <div className="flex items-center justify-between">
             <div className="font-display text-lg text-slate-50">Patrium</div>
-            <GhostToggle ghostMode={ghostMode} setGhostMode={setGhostMode} />
+            <GhostToggle ghostMode={ghostMode} onBasculer={basculerMontants} />
           </div>
           <div className="text-xs text-slate-500 mt-0.5">Vision consolidée &amp; simulation</div>
         </div>
@@ -898,7 +887,7 @@ export default function App() {
           deltaPct={delta30j.hasReference ? delta30j.pct : null}
           variationJour={variationJour}
           ghostMode={ghostMode}
-          onToggleGhost={() => setGhostMode((g) => !g)}
+          onToggleGhost={basculerMontants}
           repos={<SignalMarche etat={seance} detaille />}
         >
           <span className="hidden md:block"><SignalMarche etat={seance} /></span>
@@ -938,7 +927,7 @@ export default function App() {
             onAcquitterBilan={acquitterBilan}
           />
           <span className="md:hidden">
-            <GhostToggle ghostMode={ghostMode} setGhostMode={setGhostMode} className="w-8 h-8 flex items-center justify-center" />
+            <GhostToggle ghostMode={ghostMode} onBasculer={basculerMontants} className="w-8 h-8 flex items-center justify-center" />
           </span>
           {/* En mode local (sans compte), il n'y a rien à déconnecter. */}
           {user && (
@@ -1180,10 +1169,11 @@ function PremierEcran() {
   return null;
 }
 
-function GhostToggle({ ghostMode, setGhostMode, className = "p-1" }) {
+function GhostToggle({ ghostMode: masques, onBasculer, className = "p-1" }) {
+  const [ghostMode, basculer] = useValeurDevancee(masques, onBasculer);
   return (
     <button
-      onClick={() => setGhostMode((g) => !g)}
+      onClick={() => basculer(!ghostMode)}
       aria-pressed={ghostMode}
       aria-label={ghostMode ? "Afficher les montants" : "Masquer les montants (mode ghost)"}
       title="Mode Ghost (flouter les montants)"

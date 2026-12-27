@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { TrendingDown, Infinity as InfinityIcon, AlertTriangle } from "lucide-react";
 import { Card, CardLabel, SliderField } from "./ui";
 import Montant from "./Montant";
@@ -25,7 +25,7 @@ import { projeterDecumulation, retraitPerpetuel, formaterDuree } from "../lib/de
  *    cachée. Retirer 1 400 € par mois pendant vingt ans ne veut rien dire sans
  *    préciser si ce montant suit l'inflation.
  */
-export default function Decumulation({ patrimoineNet = 0, livretsAvgRate = 0 }) {
+export default memo(function Decumulation({ patrimoineNet = 0, livretsAvgRate = 0 }) {
   const [retrait, setRetrait] = useState(() => Math.max(200, Math.round((patrimoineNet * 0.04) / 12 / 50) * 50));
   const [taux, setTaux] = useState(() => Math.max(2, Math.round(livretsAvgRate || 4)));
   const [inflation, setInflation] = useState(2);
@@ -125,4 +125,4 @@ export default function Decumulation({ patrimoineNet = 0, livretsAvgRate = 0 }) 
       </p>
     </Card>
   );
-}
+});

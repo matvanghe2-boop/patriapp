@@ -115,6 +115,26 @@ describe("en-tête du téléphone", () => {
     await waitFor(() => expect(screen.getByRole("dialog", { name: "Notion du jour" })).toBeInTheDocument(), { timeout: 20_000 });
   });
 
+  it("l'œil masque dès l'appui, fenêtres comprises, d'une seule classe", () => {
+    const { container } = monter();
+    const oeil = () => screen.getAllByRole("button", { name: /^(Masquer|Afficher) les montants/ })[0];
+    // Le masquage n'attend aucun rendu : on regarde avant que React ait repris la main.
+    const pendantLAppui = [];
+    const noter = () => pendantLAppui.push(document.body.classList.contains("ghost-mode"));
+    window.addEventListener("click", noter);
+    fireEvent.click(oeil());
+    expect(pendantLAppui).toEqual([true]);
+    // Sur <body>, il couvre aussi les fenêtres ; en double, tout le style se recalculait deux fois.
+    expect(container.querySelector(".ghost-mode")).toBeNull();
+    expect(oeil()).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(oeil());
+    window.removeEventListener("click", noter);
+    expect(pendantLAppui).toEqual([true, false]);
+    expect(oeil()).toHaveAttribute("aria-pressed", "false");
+    // Le total de l'en-tête se floute avec le reste, pas un rendu plus tard.
+    expect(document.querySelector("main .sticky .ghost-blur")).not.toBeNull();
+  });
+
   it("un échec de synchronisation reste visible dans la rangée", () => {
     temoin.sync = { ...temoin.sync, status: "error", failed: 2 };
     monter();

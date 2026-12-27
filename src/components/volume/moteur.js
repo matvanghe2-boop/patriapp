@@ -451,6 +451,7 @@ function dessiner(v, dt) {
   rendu.render(v.scene, v.camera);
   v.pinceau.clearRect(0, 0, v.pw, v.ph);
   v.pinceau.drawImage(rendu.domElement, 0, 0, v.pw, v.ph, 0, 0, v.pw, v.ph);
+  v.toile.toggleAttribute("data-montant", !!v.montantVisible);
 
   const posees = [];
   for (const l of v.etiquettes) {

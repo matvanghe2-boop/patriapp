@@ -74,12 +74,16 @@ export function texteGrave(montant, discret) {
 const JOUR = 86_400_000;
 const jourMs = (iso) => Date.parse(`${iso}T00:00:00Z`);
 
-/** Valeur et capital à l'instant `t`, en ligne droite entre les deux relevés qui l'entourent. */
-function releveA(suite, t) {
+/**
+ * Valeur et capital à l'instant `t`, en ligne droite entre les deux relevés qui
+ * l'entourent. `jours` : les dates de `suite` en millisecondes, lues une seule
+ * fois (relues à chaque point, c'était 85 000 lectures pour deux ans).
+ */
+function releveA(suite, jours, t) {
   let k = 0;
-  while (k < suite.length - 2 && jourMs(suite[k + 1].date) <= t) k++;
+  while (k < suite.length - 2 && jours[k + 1] <= t) k++;
   const [a, b] = [suite[k], suite[k + 1]];
-  const f = borner((t - jourMs(a.date)) / (jourMs(b.date) - jourMs(a.date)));
+  const f = borner((t - jours[k]) / (jours[k + 1] - jours[k]));
   return {
     valeur: a.valeur + (b.valeur - a.valeur) * f,
     capital: a.capital + (b.capital - a.capital) * f,
@@ -103,17 +107,18 @@ export function serieRelief(releves = [], n = 121) {
   const suite = [...parDate.values()].sort((a, b) => a.date.localeCompare(b.date));
   if (suite.length < 2) return null;
 
-  const debut = jourMs(suite[0].date);
-  const duree = jourMs(suite[suite.length - 1].date) - debut;
+  const jours = suite.map((r) => jourMs(r.date));
+  const debut = jours[0];
+  const duree = jours.at(-1) - debut;
   const points = Array.from({ length: n }, (_, i) => {
     const u = i / (n - 1);
     const t = debut + u * duree;
     const jour = Math.round(t / JOUR) * JOUR;
-    const trace = releveA(suite, t);
+    const trace = releveA(suite, jours, t);
     return {
       u,
       date: new Date(jour).toISOString().slice(0, 10),
-      ...releveA(suite, jour),
+      ...releveA(suite, jours, jour),
       crete: trace.valeur,
       roche: trace.capital,
     };

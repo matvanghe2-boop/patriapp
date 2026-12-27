@@ -65,11 +65,23 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - **Fluidité** (2026-12-23), à ne pas défaire. `<main>` n'a pas de clé par onglet (elle remontait tout et renvoyait les notifications). Écrans et
   fenêtres passent par `differe` + `garder` : affichés du premier coup si leur code est déjà là, « Réessayer » sinon. Écrans longs par tranches (`ParTranches.jsx`),
   tout d'un coup dès que l'on descend. recharts seulement dans `components/graphes/` (`decoupage.test.js`). Dates triées par `ordre`, pas
-  `localeCompare` (lent) ; un nom garde `localeCompare`. Réglages sur `<html>` en `useInsertionEffect`. Service worker (v11) : `/assets/` depuis
-  le cache, 2,5 s d'attente réseau au plus, et une page n'est gardée qu'avec ses fragments (`serviceWorker.test.js`). Écarté : `<Activity>` pour garder les onglets en vie, qui rejoue `usePersistentState` (perte de données).
+  `localeCompare` (lent) ; un nom garde `localeCompare`. Réglages sur `<html>` en `useInsertionEffect`. Écarté : `<Activity>` pour garder les onglets en vie, qui rejoue `usePersistentState` (perte de données).
   Depuis l'audit : décor suspendu pendant le défilement (`decorCalme.js`) ; fond de page collant, jamais `background-attachment: fixed` ;
   opérations du compte enrichies au temps mort, l'accueil lit d'abord le résumé local `__resumeCompte` ; fragments groupés (`socle`, `accueil`), et le build
   échoue au-delà de 12 fichiers avant le premier écran ; le style d'un écran différé vit à côté de son composant (`feuilleDeStyle.test.js`).
+- **Gestes dans les onglets** (2026-12-27), à ne pas défaire. Le geste s'affiche d'abord, l'écran suit : `useValeurDevancee` (`ui.jsx`) pour les sous-onglets, la période, l'échelle du
+  compte et les champs de nombre. Un curseur (`SliderField`) est un champ NON contrôlé : le moindre rendu urgent annule le calcul en cours et fige les résultats. Un graphique sous un
+  curseur se redessine quand le doigt marque une pause (`useValeurPosee`) ; décor et 3D se taisent pendant le geste (`decorCalme.js`), sauf « Remonter les années », qui pilote le sablier.
+  recharts : jamais un repère par point. Des centaines de repères = un seul élément (`graphes/PastillesSurCourbe.jsx`), dans l'ordre reçu. Un axe de dates long reçoit `ticks={datesProposees(…)}` et la grille
+  `sansColonnes` (`lib/axeDeDates.js`) : sinon recharts mesure à l'écran le texte de chaque jour, plusieurs secondes. Longues listes : `AuDefilement.jsx`, un
+  lot puis la suite en descendant ou au bouton. Dates et montants répétés : `lib/formats.js`, jamais `toLocaleDateString` dans une boucle. L'œil : une classe sur `<body>` seulement (`montantsMasques.js`).
+- **Ouvrir sans attendre le réseau** (2026-12-27), à ne pas défaire :
+  - Service worker (v12) : la page gardée d'abord, la nouvelle en arrière-plan, puis le bandeau « Recharger ». Après une mise en ligne, l'ancienne version s'ouvre donc une fois
+    (accepté par l'utilisateur). La nouvelle page n'est gardée qu'avec TOUT son code, onglets compris : le build en publie la liste (`/assets/code-….json`, désignée par
+    `<meta name="code">`, qui sert de numéro de version). Sinon les onglets cassent hors ligne. En économie de données : seulement ce que l'appareil avait déjà.
+  - Session : celle de l'appareil ouvre l'appli (`sessionLocale.js`), son renouvellement suit. « Se déconnecter » la retire ici même sans réseau.
+  - Synchro : les dates d'abord, puis les seules valeurs qui diffèrent. On peut donc saisir avant que le cloud ait répondu : un **geste** (clic, frappe) est refait par-dessus la
+    version de l'autre appareil ; une écriture automatique, elle, cède devant le cloud (`storage.test.jsx`, `storage.selective.test.jsx`).
 - **Accueil en trois parties** (« Aujourd'hui », « Mon patrimoine », « À venir ») : chacune tient en quatre écrans de téléphone, la disposition choisie
   range les blocs à l'intérieur. **En-tête du téléphone : recherche, alertes, œil** ; tout le reste dans « Plus » (`enTete.test.jsx`).
 - **Contexte en trois parts** : `useComptes`, `useBourse`, `useReglages` ; `usePatrimoine` reste la façade, mêmes valeurs. Un onglet reçoit ses données par
@@ -79,6 +91,15 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
+- **Gestes dans les onglets** (2026-12-27, « Fais les six ») : poussé sur `main`. Du doigt au CONTENU affiché, processeur ÷4, données inventées, avant → après : Performance
+  7,3 à 8,3 → 1,6 à 2 s ; « Année » 6 → 0,6 s ; retour aux Opérations 5,1 → 0,9 s ; Journal 4,2 → 0,65 s ; courbe du patrimoine 2,5 à 6 → 0,4 à 0,6 s ; onglet allumé en 0,05 à 0,15 s ; œil dans
+  Bourse 0,2 s ; curseurs 2 à 14 → 37 à 58 images par seconde (un passage sur deux à 24 pour « Versement mensuel »). **Cible manquée** : « Par poche » 0,6 à 1,2 s (6 avant) pour 0,5 visée.
+  Le test de `accueil/parties.test.jsx` qui échouait le dimanche et le lundi est figé à un mercredi, avec l'accord de l'utilisateur (le « Point du dimanche » garde le doublon).
+  Relecteur : refusé (temps mesurés à l'allumage et non au contenu, valeur d'un curseur perdue sur iPhone, lingot lisible 0,2 s) ; corrigé, un test par point, sans nouvelle relecture.
+- **Ouverture, synchro et Simulation plus rapides** (2026-12-27) : poussé sur `main`. Mesuré sur build local, données inventées, page servie en 700 ms : ouverture sur PC
+  1,25 → 0,8 s, processeur ÷4 4,7 → 3,8 s ; première arrivée sur Simulation ÷4 2,4 → 1,1 s. Écran de démarrage : départ en 250 ms, 450 ms au moins dès la deuxième
+  ouverture du jour. Relecteur : refusé (saisie perdue pendant la synchro, onglets cassés hors ligne après une mise en ligne, déconnexion hors ligne) ; corrigé, un test
+  par point, et rejoué dans un vrai Chrome. Le test « réseau rapide » de `serviceWorker.test.js` a été réécrit pour le nouveau comportement, avec l'accord de l'utilisateur.
 - **Audit PA1 à PA16** (2026-12-25) : **en ligne**. Fluidité du téléphone, accueil en
   trois parties, en-tête sur une rangée, fond à la teinte de l'onglet, fraîcheur des données de marché, réunion des archives de deux appareils
   (`fusions.js`), point du dimanche (`semaine.js`, le dimanche et le lundi), image sans montant, taux prudent, visite de la démo.
@@ -115,19 +136,23 @@ Aucune.
 ## Prochaines étapes / idées en attente
 - À vérifier par l'utilisateur, audit PA1 à PA16 : la fluidité sur son téléphone et ses vraies données ; le fond de chaque onglet ; la découpe et l'ordre de
   l'accueil ; l'en-tête à trois boutons ; l'image à partager envoyée depuis son téléphone ; le point du dimanche, un dimanche ; les taux 3 % et 2 %.
-- À vérifier par l'utilisateur : l'écran de démarrage écourté.
 - PA2 : la réouverture ne lit plus toutes les opérations du compte ; la première ouverture, et la première après une mise à jour, les lisent encore avant d'afficher.
 - `Bourse.jsx` passe aux cartes de positions un `evenementsMarche` que rien ne remplit : le brancher sur `rendezVousDeMarche` (`echeances.js`), comme l'accueil.
 - Défauts d'écran d'avant l'audit, vus en le relisant, non corrigés : dans « Ce qui a fait bouger le patrimoine », l'axe part de 0 et écrase les variations, et un
   marché en baisse est tracé en vert ; la courbe du patrimoine net passe derrière « Taux d'épargne » ; mois et montants se touchent sur les petits graphiques
   du téléphone ; « Taux d'épargne mensuel » affiche des euros ; la légende de l'objectif dit « Zone colorée » pour une ligne jaune ; dans la
   rétrospective, le choix de l'année touche la croix.
-- Fluidité, cibles manquées : 6 s à la première ouverture et 3 s à la réouverture. Il reste surtout le calcul du premier rendu (`enrichir`,
-  mise en page) et la sortie animée de l'écran de démarrage (0,7 s).
+- À vérifier par l'utilisateur, ouverture et synchro du 2026-12-27 : la réouverture sur son téléphone après plus d'une heure ; le départ plus court de l'écran de démarrage ; deux
+  appareils qui se rejoignent ; le bandeau « Recharger » à la première mise en ligne.
+- À vérifier par l'utilisateur, gestes du 2026-12-27 : le ressenti sur son téléphone et ses vraies données (curseurs, œil, sous-onglets) ; la courbe de Simulation, qui
+  attend maintenant une pause du doigt ; la suite des longues listes qui arrive en descendant.
+- Fluidité, sans effet mesurable, ne pas refaire : retirer la 3D, le décor ou les flous (`backdrop-blur`), `@property` pour `--tw-*`, optimiser les calculs, espacer les calculs d'un curseur.
+  Même défaut d'axe probable, non mesuré : `FicheLigne.jsx` et `MemeArgentEtf.jsx` (un point par jour, sans `datesProposees`).
+  Bouton « € constants » de la courbe du patrimoine : pas encore allumé dès l'appui (non demandé).
+- Le service worker ne retire pas le code des anciennes versions de son cache, sauf quand son numéro change (déjà le cas avant).
 - `public/orbit-header.js` et `orbit-splash.js` se fabriquent dans Orbit (`npm run modules`), corrections de Patrium comprises : ne pas les modifier ici.
 - À vérifier par l'utilisateur : la fluidité des objets 3D sur son téléphone, et s'ils lui plaisent sur ses propres chiffres. À lui de dire aussi si
   les planètes doivent avancer seules (« Prélevé au N » change sans geste) et si les proportions visibles en mode discret lui conviennent.
-- La CI était rouge depuis le 2026-12-22 (`es-toolkit`, tiré par recharts) : corrigé dans `package-lock.json`, à confirmer au prochain push.
 - À vérifier par l'utilisateur : si le découpage de Performance lui convient, sur ses vraies données et son téléphone.
 - À vérifier par l'utilisateur : « Rétablir depuis une sauvegarde » (Bourse → Performance → Corriger l'historique) sur son compte. Les relevés recalculés
   postérieurs à sa sauvegarde gardent leur valeur de clôture : l'original n'existe plus.
@@ -156,6 +181,7 @@ Aucune.
   vérification de fin de tour en lance une autre ; arrivé deux fois le 2026-12-22) : les
   écrans chargés en `lazy` dépassent leur délai (`App.test.jsx`, `PortefeuilleRepli.test.jsx`, `FicheFinanciere.test.jsx`) sans qu'aucun code
   soit en cause. Relancés seuls, ils passent. Un PC occupé par une autre session suffit (trois échecs le 2026-12-25, puis 693 tests sur 693 au repos).
+  Une vérification de 131 fichiers suffit aussi : `App.test.jsx`, « expose Immobilier & Crédit… », dépasse sa limite de 10 s (trois fois sur quatre le 2026-12-27), alors que seul il prend 2,4 s, comme sur `4d58008`.
 - Le dossier `Desktop\Projet App\Patrimoine sauvegarde` est une sauvegarde, pas ce projet.
 - **Un essai dans un vrai Chrome dépose de fausses sauvegardes dans Téléchargements** (sauvegarde hebdomadaire ; 23 fichiers le 2026-12-23, mis à
   la corbeille). Tout script qui pilote Chrome doit refuser les téléchargements, comme `scripts/banc-fluidite.mjs`.
@@ -168,4 +194,6 @@ Aucune.
   auto (2026-12-17). Pour voir une carte de marché en local : données de test dans le `localStorage`.
 - **Mémoire synchronisée = dernier écrivain gagne**, sauf pour les clés de `src/lib/fusions.js`, qui réunissent les deux appareils.
   Ne pas écrire `filActualite` avec `setAuto` : il garde un horodatage ancien et perd toujours face au cloud.
+- **Mesurer un geste jusqu'au contenu affiché**, pas jusqu'à l'onglet qui s'allume : les transitions séparent les deux (0,3 s annoncé pour 5 s réelles, le 2026-12-27). Guetter par
+  `MutationObserver`, sans demander d'image en boucle, qui ralentit la page. PC sur batterie ou Opera chargé : tout est trois fois plus lent, ne comparer que deux versions d'affilée.
 - Chrome piloté sans fenêtre : `Input.synthesizeScrollGesture` ne défile qu'avec `gestureSourceType: "mouse"`.

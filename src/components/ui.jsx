@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useId } from "react";
+import { startTransition, useState, useEffect, useLayoutEffect, useOptimistic, useRef, useId } from "react";
 import { Plus, Trash2, X, Lock, ChevronDown, Maximize2 } from "lucide-react";
 import { eur, lireNombre, lireSaisieNombre } from "../lib/finance";
 import Modal from "./Modal";
@@ -564,25 +564,130 @@ export function ChampNumerique({
   );
 }
 
+/**
+ * Une valeur montrée sans attendre l'écran qui en dépend.
+ *
+ * Le champ prend la nouvelle valeur tout de suite ; la page la reçoit dans une
+ * transition, que la frappe suivante interrompt. Une fois la page à jour, c'est
+ * de nouveau sa valeur qui est montrée, même si elle en a retenu une autre.
+ */
+export function useValeurDevancee(valeur, onChange) {
+  const [montree, montrer] = useOptimistic(valeur);
+  const changer = (suivante) =>
+    startTransition(() => {
+      montrer(suivante);
+      onChange?.(suivante);
+    });
+  return [montree, changer];
+}
+
+/**
+ * La valeur, une fois le curseur ou la frappe en pause. Pour un graphique, trop
+ * long à redessiner à chaque pas : recharts bloque l'écran à chaque nouveau tracé.
+ */
+export function useValeurPosee(valeur, delai = 160) {
+  const [posee, poser] = useState(valeur);
+  useEffect(() => {
+    if (posee === valeur) return undefined;
+    let minuterie;
+    const attendre = () => {
+      clearTimeout(minuterie);
+      minuterie = setTimeout(() => startTransition(() => poser(valeur)), delai);
+    };
+    attendre();
+    window.addEventListener("input", attendre, true);
+    return () => {
+      clearTimeout(minuterie);
+      window.removeEventListener("input", attendre, true);
+    };
+  }, [valeur, posee, delai]);
+  return posee;
+}
+
+/** Un champ de nombre dont la frappe s'affiche tout de suite, et dont l'écran suit. Vide, il vaut zéro. */
+export function SaisieNombre({ value, onChange, ...rest }) {
+  const [montree, changer] = useValeurDevancee(value, onChange);
+  return <input {...rest} type="number" value={montree} onChange={(e) => changer(lireNombre(e.target.value) ?? 0)} />;
+}
+
+/**
+ * Un curseur qui suit le doigt, et des résultats qui suivent le curseur.
+ *
+ * L'écran entier se recalculait à chaque pas : quatre images par seconde sur un
+ * téléphone. La valeur part maintenant dans une transition, que React découpe
+ * entre deux images.
+ *
+ * Le curseur et son étiquette bougent SANS React (champ non contrôlé, écriture
+ * directe) : le moindre rendu urgent annulerait le calcul en cours, et les
+ * résultats resteraient figés tant que le doigt bouge. Ne pas remettre `value`
+ * sur le champ, ni `useValeurDevancee`.
+ */
 export function SliderField({ label, value, onChange, min, max, step, unit = "", format }) {
   // Chaque étiquette est reliée à son champ (voir C-05) : `useId` garantit
   // des identifiants uniques même si ce formulaire est monté deux fois.
   const idsChamps = useId();
-  const affiche = `${format ? format(value) : value}${unit}`;
+  const ecrire = (v) => `${format ? format(v) : v}${unit}`;
+  const affiche = ecrire(value);
+  const champ = useRef(null);
+  const etiquette = useRef(null);
+  /** Le dernier geste, { valeur }, et celui auquel la page en est. Un objet : deux gestes vers la même valeur restent deux gestes. */
+  const choisie = useRef(null);
+  const [recue, setRecue] = useState(null);
+
+  // Sans dépendances : chaque rendu réécrit l'étiquette, y compris avec un
+  // résultat intermédiaire qui ramènerait le curseur derrière le doigt.
+  useLayoutEffect(() => {
+    if (recue === choisie.current) {
+      if (Number(champ.current.value) !== Number(value)) champ.current.value = value;
+      etiquette.current.textContent = affiche;
+    } else {
+      etiquette.current.textContent = ecrire(choisie.current.valeur);
+    }
+  });
+
+  const choisir = (e) => {
+    const geste = { valeur: lireNombre(e.target.value) };
+    choisie.current = geste;
+    etiquette.current.textContent = ecrire(geste.valeur);
+    startTransition(() => {
+      setRecue(geste);
+      onChange(geste.valeur);
+    });
+  };
+  // Le doigt passe à autre chose, un bouton « Enregistrer » par exemple : la
+  // page doit avoir la dernière valeur avant lui.
+  const conclure = () => {
+    if (recue === choisie.current) return;
+    setRecue(choisie.current);
+    onChange(choisie.current.valeur);
+  };
+  // Le `blur` ne suffit pas : sur iPhone, un curseur touché ne prend pas le
+  // focus. On regarde donc aussi où le doigt se pose ensuite.
+  const conclureVite = useRef(conclure);
+  useLayoutEffect(() => {
+    conclureVite.current = conclure;
+  });
+  useEffect(() => {
+    const ailleurs = (e) => e.target !== champ.current && conclureVite.current();
+    document.addEventListener("pointerdown", ailleurs, true);
+    return () => document.removeEventListener("pointerdown", ailleurs, true);
+  }, []);
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
         <label htmlFor={`${idsChamps}-champ`} className="text-xs text-slate-400">{label}</label>
         {/* Une somme se masque en mode discret ; une durée ou un taux, non. */}
-        <span className={`font-data tabular-nums text-sm text-amber-300 ${affiche.includes("€") ? "ghost-blur" : ""}`}>{affiche}</span>
+        <span ref={etiquette} className={`font-data tabular-nums text-sm text-amber-300 ${affiche.includes("€") ? "ghost-blur" : ""}`}>{affiche}</span>
       </div>
       <input id={`${idsChamps}-champ`}
+        ref={champ}
         type="range"
         min={min}
         max={max}
         step={step}
-        value={value}
-        onChange={(e) => onChange(lireNombre(e.target.value))}
+        defaultValue={value}
+        onChange={choisir}
+        onBlur={conclure}
         className="w-full"
       />
     </div>

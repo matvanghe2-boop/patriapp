@@ -6,7 +6,7 @@ import {
   HandCoins, CreditCard, ChevronLeft, ChevronRight, ArrowDownLeft, ArrowUpRight, Scale, FileText, ShieldCheck,
   TriangleAlert, Trash2, Landmark, Info, ListOrdered, BarChart3, PiggyBank,
 } from "lucide-react";
-import { Card, CardLabel, PageGlow, PastilleEtat, SectionRepliable, CARD_THEMES } from "./ui";
+import { Card, CardLabel, PageGlow, PastilleEtat, SectionRepliable, CARD_THEMES, useValeurDevancee } from "./ui";
 import Montant from "./Montant";
 import OngletsGlissants from "./OngletsGlissants";
 import OperationsCompte, { MontantSigne } from "./OperationsCompte";
@@ -21,6 +21,7 @@ import EpargneCompte from "./EpargneCompte";
 import { useToast } from "../lib/ToastContext";
 import { useConfirm } from "../lib/ConfirmContext";
 import { pctPlain, uid } from "../lib/finance";
+import { dateFr } from "../lib/formats";
 import {
   enrichir, soldesApres, provisoiresNonCouverts, serieSolde, raccordsReleves, moisDisponibles, moisDe, bilan, parMois,
   appliquerImport, retirerReleve, categorie, operationsInhabituelles,
@@ -39,12 +40,12 @@ import { useParTranches } from "./ParTranches";
  */
 
 const dateLongue = (iso) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  dateFr(new Date(`${iso}T00:00:00`), { day: "numeric", month: "long", year: "numeric" });
 const dateCourte = (iso) => (iso ? iso.split("-").reverse().join("/") : "?");
 
 function libelleMois(cle) {
   const [a, m] = cle.split("-").map(Number);
-  const texte = new Date(a, m - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  const texte = dateFr(new Date(a, m - 1, 1), { month: "long", year: "numeric" });
   return texte.charAt(0).toUpperCase() + texte.slice(1);
 }
 
@@ -354,30 +355,13 @@ export default function CompteCourant({
 
           {moisCourant && sousOnglet !== "epargne" && sousOnglet !== "avances" && (
             <>
-              <div role="group" aria-label="Échelle de lecture" className="flex justify-center gap-1">
-                {[
-                  ["mois", "Mois"],
-                  ["annee", "Année"],
-                  ["glissant", "12 mois glissants"],
-                ].map(([id, libelle]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={vue === id}
-                    onClick={() => {
-                      setVue(id);
-                      setFiltreCategorie(null);
-                    }}
-                    className={`text-xs px-3 py-1.5 rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400/40 ${
-                      vue === id
-                        ? "border-lime-400/40 bg-lime-400/10 text-lime-200"
-                        : "border-slate-800 text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    {libelle}
-                  </button>
-                ))}
-              </div>
+              <EchelleDeLecture
+                vue={vue}
+                onChange={(id) => {
+                  setVue(id);
+                  setFiltreCategorie(null);
+                }}
+              />
               <div className="flex items-center justify-between gap-3">
                 <button
                   type="button"
@@ -517,6 +501,7 @@ export default function CompteCourant({
                   <CardLabel icon={CreditCard}>Opérations</CardLabel>
                   <OperationsCompte
                     operations={duMois}
+                    periode={`${vue} ${periode}`}
                     soldes={soldes}
                     nbParCle={nbParCle}
                     filtreCategorie={filtreCategorie}
@@ -621,5 +606,33 @@ function AccueilVide({ onLu }) {
       </div>
       <BoutonImport onLu={onLu} principal libelle="Choisir mes relevés PDF" />
     </Card>
+  );
+}
+
+/** Mois, année ou douze mois. Le bouton s'allume dès l'appui ; une année d'opérations suit. */
+function EchelleDeLecture({ vue, onChange }) {
+  const [choisie, choisir] = useValeurDevancee(vue, onChange);
+  return (
+    <div role="group" aria-label="Échelle de lecture" className="flex justify-center gap-1">
+      {[
+        ["mois", "Mois"],
+        ["annee", "Année"],
+        ["glissant", "12 mois glissants"],
+      ].map(([id, libelle]) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={choisie === id}
+          onClick={() => choisir(id)}
+          className={`text-xs px-3 py-1.5 rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime-400/40 ${
+            choisie === id
+              ? "border-lime-400/40 bg-lime-400/10 text-lime-200"
+              : "border-slate-800 text-slate-400 hover:text-slate-200"
+          }`}
+        >
+          {libelle}
+        </button>
+      ))}
+    </div>
   );
 }

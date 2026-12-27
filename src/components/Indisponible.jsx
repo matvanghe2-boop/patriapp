@@ -30,6 +30,16 @@ export function FenetreIndisponible({ ouvert, onFermer, reessayer }) {
   );
 }
 
+export function OngletIndisponible({ reessayer }) {
+  return (
+    <div role="alert" className="py-16 flex flex-col items-center gap-3 text-center">
+      <h2 className="font-display text-lg text-slate-50">Cet onglet n'a pas pu se charger</h2>
+      <p className="text-sm text-slate-400">Vérifie ta connexion, puis réessaie. Les autres onglets restent utilisables.</p>
+      <Reessayer onClick={reessayer} />
+    </div>
+  );
+}
+
 export function GrapheIndisponible({ reessayer }) {
   return (
     <div className="h-full flex flex-col items-center justify-center gap-2 text-center">

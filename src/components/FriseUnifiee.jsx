@@ -3,6 +3,8 @@ import { History, ShoppingCart, Banknote, Coins, Target, Split, ArrowDownLeft, P
 import { CarteFocalisable, CardLabel } from "./ui";
 import EtatVide from "./EtatVide";
 import Montant from "./Montant";
+import { useAuDefilement, LaSuite } from "./AuDefilement";
+import { dateFr } from "../lib/formats";
 import { lireNombre } from "../lib/finance";
 import { evenementsTheses } from "../lib/theses";
 import { usePersistentState } from "../lib/storage";
@@ -55,11 +57,7 @@ const CLASSES_POINT = {
 };
 
 function formatDate(iso) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return dateFr(new Date(`${iso}T00:00:00`), { day: "numeric", month: "long", year: "numeric" });
 }
 
 /** Montant signé d'une opération, du point de vue du compte. */
@@ -132,7 +130,8 @@ export default function FriseUnifiee({ operations = [], objectifs = [], theses =
     return liste.sort((a, b) => (a.date < b.date ? 1 : -1));
   }, [operations, objectifs, theses, patrimoineNet, annotations]);
 
-  const visibles = tout ? evenements : evenements.slice(0, limite);
+  const [enPlus, suite] = useAuDefilement(Math.max(0, evenements.length - limite), 30, String(tout));
+  const visibles = evenements.slice(0, tout ? limite + enPlus : limite);
 
   return (
     <CarteFocalisable titre="Frise des événements" icon={History} accent="teinte-rose carte-domaine">
@@ -175,6 +174,7 @@ export default function FriseUnifiee({ operations = [], objectifs = [], theses =
               );
             })}
           </ol>
+          {tout && <LaSuite suite={suite} libelle={(n) => `${n} de plus`} className="mt-3 mr-4" />}
 
           {evenements.length > limite && (
             <button

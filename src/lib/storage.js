@@ -26,6 +26,7 @@ import {
 
 const PREFIX = "patrimoine:";
 const META_PREFIX = "patrimoine:__meta:";
+const A_ENVOYER_PREFIX = "patrimoine:__aEnvoyer:";
 const TABLE = "kv_store";
 const DEBOUNCE_MS = 800;
 const MAX_PUSH_ATTEMPTS = 4;
@@ -128,6 +129,9 @@ function instant(iso) {
   return Number.isFinite(t) ? t : null;
 }
 
+/** Même version : deux horodatages présents, du même instant. */
+const memeInstant = (a, b) => instant(a) != null && instant(a) === instant(b);
+
 /** `a` est strictement plus récent que `b` ; un horodatage absent est le plus ancien. */
 function plusRecent(a, b) {
   const ta = instant(a);
@@ -152,14 +156,55 @@ function apresCloud(iso) {
 }
 
 /**
+ * Saisies faites sur une rubrique AVANT que sa version du cloud soit connue.
+ *
+ * L'application s'ouvre sans attendre le réseau : on peut donc modifier une
+ * copie qu'un autre appareil a déjà dépassée. Garder l'une des deux versions
+ * perdrait l'autre ; la saisie est refaite sur celle du cloud. Seulement un
+ * GESTE : ce que l'application écrit d'elle-même en s'ouvrant est calculé sur
+ * la copie périmée, et cède devant le cloud.
+ */
+const saisiesPrecoces = new Map();
+/** Rubriques dont une saisie a été refaite : leur version d'ici fait foi. */
+const clesResaisies = new Set();
+/** Comparaisons avec le cloud en cours, par clé : aucune écriture ne part avant leur fin. */
+const arbitrages = new Map();
+
+const GESTES = /^(click|input|change|submit|key|pointer|mouse|touch|drop|paste|cut|blur|focusout)/;
+const estUnGeste = () => typeof window !== "undefined" && GESTES.test(window.event?.type ?? "");
+
+/** Refait les saisies sur la version reçue. Une saisie qui impose sa valeur, elle, reste telle quelle. */
+function ressaisir(saisies, recue, valeurLocale) {
+  if (!saisies.every((s) => typeof s.valeur === "function")) return valeurLocale;
+  try {
+    return saisies.reduce((valeur, saisie) => saisie.valeur(valeur), recue);
+  } catch {
+    return valeurLocale;
+  }
+}
+
+/** L'écran a comparé sa copie : ses saisies n'ont plus à être refaites. Celles d'un autre, encore. */
+function oublierSaisies(key, ecran) {
+  const restantes = (saisiesPrecoces.get(key) || []).filter((s) => s.ecran !== ecran);
+  if (restantes.length > 0) saisiesPrecoces.set(key, restantes);
+  else saisiesPrecoces.delete(key);
+}
+
+/**
  * Version à adopter quand le cloud est plus récent : la sienne, sauf pour une
- * archive (voir fusions.js), où les deux se réunissent. `aRenvoyer` : cet
- * appareil avait quelque chose que le cloud n'avait pas.
+ * archive (voir fusions.js), où les deux se réunissent, et pour une saisie
+ * faite entre-temps, qui s'y ajoute. `aRenvoyer` : cet appareil avait quelque
+ * chose que le cloud n'avait pas.
  */
 function adopter(key, valeurLocale, row) {
   const recue = migrer(key, row.value);
   const fusionner = FUSIONS[key];
-  const valeur = fusionner ? fusionner(valeurLocale, recue) : recue;
+  const saisies = saisiesPrecoces.get(key);
+  saisiesPrecoces.delete(key);
+  if (saisies) clesResaisies.add(key);
+  let valeur = recue;
+  if (fusionner) valeur = fusionner(valeurLocale, recue);
+  else if (saisies) valeur = ressaisir(saisies, recue, valeurLocale);
   const aRenvoyer = valeur !== recue;
   return { valeur, aRenvoyer, updatedAt: aRenvoyer ? apresCloud(row.updated_at) : row.updated_at };
 }
@@ -367,6 +412,9 @@ async function pushToCloud(key, value, userId, updatedAt) {
     markFailed(key, new Error("Lecture du cloud impossible pour l'instant."));
     return false;
   }
+  // Un écran qui s'ouvre compare encore sa copie à celle du cloud : écrire
+  // maintenant enverrait la copie périmée.
+  await arbitrages.get(key);
   if (chiffrement.config && !chiffrement.cle) {
     dirtyKeys.delete(key);
     return false;
@@ -452,11 +500,51 @@ async function pushToCloud(key, value, userId, updatedAt) {
 // en ligne sans dépendre du cycle de vie des composants.
 const latestValues = new Map();
 
-// Clés modifiées dont l'écriture cloud n'est pas encore confirmée. C'est ce
-// sous-ensemble — presque toujours une seule clé — qu'on tente de sauver à la
-// fermeture de la page, et non l'intégralité du patrimoine : une requête
-// `keepalive` est plafonnée à 64 Ko de corps par la spécification.
-const dirtyKeys = new Set();
+/**
+ * Clés modifiées dont l'écriture cloud n'est pas encore confirmée. C'est ce
+ * sous-ensemble — presque toujours une seule clé — qu'on tente de sauver à la
+ * fermeture de la page, et non l'intégralité du patrimoine : une requête
+ * `keepalive` est plafonnée à 64 Ko de corps par la spécification.
+ *
+ * La marque est gardée SUR L'APPAREIL. Une écriture automatique (`setAuto`)
+ * conserve l'horodatage de la version qu'elle complète : à date égale, rien
+ * d'autre ne dirait, à l'ouverture suivante, qu'elle n'est jamais partie. Une
+ * entrée par clé, pour que deux onglets ne s'effacent pas leurs marques.
+ */
+class ClesAEnvoyer extends Set {
+  add(key) {
+    if (!this.has(key)) {
+      try {
+        localStorage.setItem(A_ENVOYER_PREFIX + key, "1");
+      } catch {
+        /* stockage indisponible : la marque ne vit qu'en mémoire */
+      }
+    }
+    return super.add(key);
+  }
+  delete(key) {
+    try {
+      localStorage.removeItem(A_ENVOYER_PREFIX + key);
+    } catch {
+      /* stockage indisponible */
+    }
+    return super.delete(key);
+  }
+  /** Repart de ce que l'appareil a gardé d'une ouverture précédente. */
+  relire() {
+    super.clear();
+    try {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (k?.startsWith(A_ENVOYER_PREFIX)) super.add(k.slice(A_ENVOYER_PREFIX.length));
+      }
+    } catch {
+      /* stockage indisponible */
+    }
+    return this;
+  }
+}
+const dirtyKeys = new ClesAEnvoyer().relire();
 
 /**
  * Abonnés de chaque clé montée, pour pouvoir leur appliquer une valeur plus
@@ -533,7 +621,50 @@ async function currentUserId() {
 }
 
 /**
- * Lecture cloud MUTUALISÉE de toutes les clés de l'utilisateur, en une requête.
+ * Lit le cloud en ne téléchargeant que ce qui diffère d'ici.
+ *
+ * Les dates d'abord, puis les seules valeurs dont la date n'est pas celle de
+ * cet appareil. Toutes les valeurs repartaient à chaque relecture — toutes les
+ * 45 s et à chaque retour sur l'appli — pour être presque toujours écartées
+ * par l'arbitrage, qui ne regarde que ces dates.
+ *
+ * Rend `null` si la lecture a échoué, sinon `lisibles` (les lignes qui
+ * diffèrent, déchiffrées) et `sansValeur` (les autres : clé et date seulement).
+ *
+ * @param {string[]|null} cles  Les clés à relire. `null` : les dates de toutes, et les
+ *   valeurs de celles qu'un écran affiche ; une autre la demandera en s'ouvrant.
+ */
+async function lireCloud(userId, cles = null) {
+  const ids = (liste) => [...new Set([...liste, CLE_CONFIG_CHIFFREMENT])].map((k) => `${userId}:${k}`);
+  const demande = supabase.from(TABLE).select("key, updated_at");
+  const { data: dates, error } = await (cles ? demande.in("id", ids(cles)) : demande.eq("user_id", userId));
+  if (error || !dates) return null;
+
+  const sansValeur = [];
+  const aLire = new Set();
+  for (const { key, updated_at } of dates) {
+    const utile = activeSetters.has(key) && !memeInstant(updated_at, readLocalUpdatedAt(key));
+    if (utile || key === CLE_CONFIG_CHIFFREMENT) aLire.add(key);
+    else sansValeur.push({ key, updated_at });
+  }
+
+  let lignes = [];
+  if (aLire.size > 0) {
+    // La configuration du chiffrement est relue AVEC les valeurs : activée
+    // entre les deux requêtes, elle manquerait pour les reconnaître.
+    const { data, error: erreur } = await supabase
+      .from(TABLE)
+      .select("key, value, updated_at")
+      .in("id", ids(aLire));
+    if (erreur || !data) return null;
+    lignes = data.filter((row) => aLire.has(row.key) || row.key === CLE_CONFIG_CHIFFREMENT);
+  }
+  await adopterConfig(lignes.find((row) => row.key === CLE_CONFIG_CHIFFREMENT)?.value);
+  return { lisibles: await lignesLisibles(lignes), sansValeur };
+}
+
+/**
+ * Lecture cloud MUTUALISÉE de toutes les clés de l'utilisateur.
  *
  * Chaque `usePersistentState` interrogeait Supabase pour sa propre clé
  * (`eq(id).maybeSingle()`). C'est exactement le problème déjà corrigé pour le
@@ -556,20 +687,36 @@ function hydraterDepuisCloud() {
   hydratationCloud = (async () => {
     const userId = await currentUserId();
     if (!userId) return new Map();
-    const { data, error } = await supabase
-      .from(TABLE)
-      .select("key, value, updated_at")
-      .eq("user_id", userId);
-    if (error || !data) {
+    const lu = await lireCloud(userId);
+    if (!lu) {
       // Un échec n'est pas mis en cache : la prochaine écriture ou relecture
       // retentera la lecture.
       hydratationCloud = null;
       return null;
     }
-    await adopterConfig(data.find((row) => row.key === CLE_CONFIG_CHIFFREMENT)?.value);
-    return new Map((await lignesLisibles(data)).map((row) => [row.key, row]));
+    renvoyerLesOubliees(userId);
+    return new Map([...lu.sansValeur, ...lu.lisibles].map((row) => [row.key, row]));
   })();
   return hydratationCloud;
+}
+
+/**
+ * Écritures restées en attente à la visite précédente, sur des rubriques
+ * qu'aucun écran n'affiche encore : sans cela, elles ne partaient qu'une fois
+ * leur écran rouvert.
+ */
+function renvoyerLesOubliees(userId) {
+  for (const key of [...dirtyKeys]) {
+    if (latestValues.has(key)) continue;
+    const value = readLocal(key, undefined);
+    if (value === undefined) {
+      dirtyKeys.delete(key);
+      continue;
+    }
+    const updatedAt = readLocalUpdatedAt(key) || new Date().toISOString();
+    latestValues.set(key, { value, updatedAt });
+    pushToCloud(key, value, userId, updatedAt);
+  }
 }
 
 /**
@@ -628,7 +775,8 @@ function applyCloudRow(key, row) {
  * périodiques, pour que deux appareils connectés au même compte finissent
  * toujours par converger sans action manuelle.
  *
- * Une SEULE requête couvre toutes les clés (`in (…)`). L'ancienne version
+ * Une SEULE requête couvre toutes les clés (`in (…)`), et une seconde les
+ * seules valeurs qui ont changé (voir `lireCloud`). L'ancienne version
  * bouclait en séquentiel avec un `maybeSingle()` par clé : avec ~24 clés
  * montées et un tick toutes les 10 s, cela représentait près de 9 000 requêtes
  * par heure d'application ouverte, pour un unique utilisateur.
@@ -648,15 +796,10 @@ function pullAllFromCloud() {
   relectureEnCours = (async () => {
     const userId = await currentUserId();
     if (!userId) return;
-    const { data, error } = await supabase
-      .from(TABLE)
-      .select("key, value, updated_at")
-      .in("id", [...keys, CLE_CONFIG_CHIFFREMENT].map((k) => `${userId}:${k}`));
-    if (error || !data) return;
-    await adopterConfig(data.find((row) => row.key === CLE_CONFIG_CHIFFREMENT)?.value);
-    const lisibles = await lignesLisibles(data);
-    lisibles.forEach((row) => applyCloudRow(row.key, row));
-    reparerDivergences(lisibles, userId);
+    const lu = await lireCloud(userId, keys);
+    if (!lu) return;
+    lu.lisibles.forEach((row) => applyCloudRow(row.key, row));
+    reparerDivergences(lu.lisibles, userId);
   })()
     .catch((e) => console.warn("Relecture du cloud impossible :", e))
     .finally(() => {
@@ -865,8 +1008,11 @@ export function usePersistentState(key, initialValue) {
   const ecritureVoulue = useRef(false);
   const setVoulu = useCallback((valeur) => {
     ecritureVoulue.current = true;
+    if (!hasHydrated.current && estUnGeste()) {
+      saisiesPrecoces.set(key, [...(saisiesPrecoces.get(key) || []), { ecran: hasHydrated, valeur }]);
+    }
     setState(valeur);
-  }, []);
+  }, [key]);
   const setAuto = useCallback((valeur) => {
     ecritureAuto.current = true;
     setState(valeur);
@@ -926,28 +1072,35 @@ export function usePersistentState(key, initialValue) {
     // le contraire exact de ce que ce bloc est censé faire.
     const localUpdatedAt = readLocalUpdatedAt(key);
 
-    (async () => {
-      let lignes;
-      try {
-        lignes = await hydraterDepuisCloud();
-      } catch (e) {
-        markFailed(key, e);
-        hasHydrated.current = true;
-        return;
-      }
+    const arbitrer = async () => {
+      const lignes = await hydraterDepuisCloud();
       const userId = session.userId;
       // Lecture échouée (`null`) : on ne sait rien du cloud, donc on n'y
       // pousse rien. L'ancienne version prenait l'échec pour « cloud vide »
       // et écrasait la version des autres appareils avec la copie locale.
       // La prochaine relecture (retour au premier plan, intervalle, bouton)
       // fera l'arbitrage.
-      if (!userId || cancelled || !lignes) {
-        hasHydrated.current = true;
-        return;
-      }
+      // L'écran est déjà quitté : rien à lui montrer, mais une saisie qui y a
+      // été faite doit encore rejoindre la version du cloud.
+      const abandonne = () => cancelled && !saisiesPrecoces.has(key);
+      if (!userId || abandonne() || !lignes) return;
 
-      const data = lignes.get(key) || null;
+      let data = lignes.get(key) || null;
       const cloudIsNewer = data && (!localUpdatedAt || plusRecent(data.updated_at, localUpdatedAt));
+      // Sa valeur n'a pas été téléchargée : aucun écran ne l'affichait, ou elle
+      // était identique et la copie d'ici a disparu entre-temps. On la demande.
+      if (cloudIsNewer && !("value" in data)) {
+        try {
+          data = (await relireLigne(key, userId))?.lisible;
+        } catch {
+          data = null;
+        }
+        // Illisible pour l'instant : on n'écrit rien, une relecture tranchera.
+        if (!data || abandonne()) return;
+      }
+      // Un autre écran de la même rubrique a déjà refait la saisie sur cette
+      // version du cloud, et l'a transmise à celui-ci.
+      if (cloudIsNewer && clesResaisies.has(key) && !plusRecent(data.updated_at, readLocalUpdatedAt(key))) return;
 
       if (cloudIsNewer) {
         const { valeur, aRenvoyer, updatedAt } = adopter(key, latestValues.get(key)?.value ?? state, data);
@@ -956,6 +1109,7 @@ export function usePersistentState(key, initialValue) {
         writeLocal(key, valeur, updatedAt);
         latestValues.set(key, { value: valeur, updatedAt });
         if (aRenvoyer) {
+          diffuser(key, valeur, abonneRef.current);
           dirtyKeys.add(key);
           pushToCloud(key, valeur, userId, updatedAt);
         } else {
@@ -976,12 +1130,25 @@ export function usePersistentState(key, initialValue) {
         if (readLocalUpdatedAt(key) === localUpdatedAt) {
           latestValues.set(key, { value: state, updatedAt: localUpdatedAt || new Date().toISOString() });
         }
+        // Même version des deux côtés, et rien en attente : la renvoyer ne
+        // ferait que voyager. Avec le chiffrement actif, elle repart quand
+        // même : une activation interrompue a pu la laisser en clair.
+        if (data && memeInstant(data.updated_at, localUpdatedAt) && !chiffrement.config && !dirtyKeys.has(key)) {
+          markSynced(key);
+          return;
+        }
         const derniere = latestValues.get(key);
         dirtyKeys.add(key);
         pushToCloud(key, derniere.value, userId, derniere.updatedAt);
       }
-      hasHydrated.current = true;
-    })();
+    };
+    const fini = arbitrer()
+      .catch((e) => markFailed(key, e))
+      .finally(() => {
+        hasHydrated.current = true;
+        oublierSaisies(key, hasHydrated);
+      });
+    arbitrages.set(key, Promise.all([arbitrages.get(key), fini]));
     return () => {
       cancelled = true;
     };
@@ -1074,7 +1241,10 @@ export function _resetStorageCache() {
   session = { userId: null, accessToken: null };
   hydratationCloud = null;
   latestValues.clear();
-  dirtyKeys.clear();
+  saisiesPrecoces.clear();
+  clesResaisies.clear();
+  arbitrages.clear();
+  dirtyKeys.relire();
   activeSetters.clear();
   chiffrement = { config: null, cle: null, operationEnCours: false };
   cleChargee = chargerCleLocale();

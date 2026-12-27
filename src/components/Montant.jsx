@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useValeurAnimee, RouleauChiffre, mouvementReduit } from "./ui";
+import { partiesNombreFr } from "../lib/formats";
 
 /**
  * Affichage d'un montant en euros.
@@ -35,12 +36,12 @@ import { useValeurAnimee, RouleauChiffre, mouvementReduit } from "./ui";
  */
 export function decouperMontant(valeur, decimales = 2) {
   const n = Number.isFinite(valeur) ? valeur : 0;
-  const parties = new Intl.NumberFormat("fr-FR", {
+  const parties = partiesNombreFr(n, {
     style: "currency",
     currency: "EUR",
     minimumFractionDigits: decimales,
     maximumFractionDigits: decimales,
-  }).formatToParts(n);
+  });
 
   const joindre = (...types) =>
     parties.filter((p) => types.includes(p.type)).map((p) => p.value).join("");

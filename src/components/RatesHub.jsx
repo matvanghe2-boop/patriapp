@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { Card, CardLabel, EmptyState, CARD_THEMES, SkeletonCard } from "./ui";
 import HistoireTaux from "./HistoireTaux";
+import ParTranches from "./ParTranches";
 import { fetchRates } from "../lib/api";
 import {
   RATES_CATALOG, RATE_CATEGORIES, searchRates, groupByCategory,
@@ -284,6 +285,7 @@ export default function RatesHub({ livrets = [] }) {
 
   return (
     <div className="space-y-5">
+      <ParTranches premiere={1} pas={4}>
       {/* L'histoire du taux vient AVANT le catalogue : « 1,7 % » ne se juge
           pas seul, et c'est la question qu'on se pose en lisant le chiffre du
           jour. La placer après reviendrait à répondre trop tard. */}
@@ -415,6 +417,7 @@ export default function RatesHub({ livrets = [] }) {
           {liveEnabled ? " · rafraîchissement live actif pour les séries disponibles" : " · rafraîchissement live non configuré (voir README)"}.
         </p>
       )}
+      </ParTranches>
     </div>
   );
 }

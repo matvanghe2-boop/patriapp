@@ -7,6 +7,7 @@ import {
 import { Card, CardLabel, GhostButton, PageGlow, PastilleEtat, CARD_THEMES } from "./ui";
 import EtatVide from "./EtatVide";
 import OngletsGlissants from "./OngletsGlissants";
+import ParTranches from "./ParTranches";
 import MenuActions from "./MenuActions";
 import AssetLogo from "./AssetLogo";
 import Operations from "./Operations";
@@ -1067,7 +1068,7 @@ export default function StrategieLogs({
 
       <div role="tabpanel" id={`panneau-${subTab}`} aria-labelledby={`onglet-${subTab}`} className="space-y-6">
         {subTab === "journal" && (
-          <>
+          <ParTranches premiere={1}>
             <Operations
               bourse={bourse}
               setBourse={setBourse}
@@ -1092,7 +1093,7 @@ export default function StrategieLogs({
               epargneMensuelle={epargneMensuelle}
               tauxEpargne={tauxEpargne}
             />
-          </>
+          </ParTranches>
         )}
 
         {subTab === "bilan" && (

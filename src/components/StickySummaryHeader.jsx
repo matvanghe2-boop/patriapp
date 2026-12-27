@@ -100,7 +100,7 @@ export default function StickySummaryHeader({ patrimoineNet, deltaPct, variation
                 côte, les icônes de droite coupaient le montant. */}
             <div className="flex flex-col items-start leading-tight whitespace-nowrap xl:flex-row xl:items-center xl:gap-3">
               <span className="text-slate-500 hidden xl:inline">Total :</span>
-              <span className={`font-semibold text-slate-100 ${ghostMode ? "ghost-blur" : ""}`}>{eur(netAnime)}</span>
+              <span className="font-semibold text-slate-100 ghost-blur">{eur(netAnime)}</span>
 
               {/* Variation de la SÉANCE. C'est la première chose qu'on cherche
                   en rouvrant l'application, et l'en-tête condensé est souvent
@@ -122,7 +122,7 @@ export default function StickySummaryHeader({ patrimoineNet, deltaPct, variation
                     {variationJour.montant >= 0 ? "+" : "−"}
                     {pctPlain(Math.abs(variationJour.pourcentage))}
                   </span>
-                  <span className={`hidden xs:inline ${ghostMode ? "ghost-blur" : ""}`}>
+                  <span className="hidden xs:inline ghost-blur">
                     {variationJour.montant >= 0 ? "+" : "−"}
                     {eur(Math.abs(variationJour.montant))}
                   </span>

@@ -275,6 +275,9 @@ export const lingot = {
     let grave = null;
     return () => {
       const texte = texteGrave(v.donnees.montant, v.discret);
+      // Le montant est dans l'image : la feuille de style la floute dès l'appui
+      // sur l'œil, le temps qu'elle soit redessinée (Volume.css).
+      v.montantVisible = !v.discret;
       if (texte === grave) return;
       grave = texte;
       face.map?.dispose();

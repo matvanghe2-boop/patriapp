@@ -6,6 +6,8 @@ import {
   Briefcase, Users, HandHeart, RotateCcw, CirclePlus, ArrowLeftRight, PiggyBank, Search, X,
 } from "lucide-react";
 import Montant from "./Montant";
+import { useAuDefilement, LaSuite } from "./AuDefilement";
+import { dateFr } from "../lib/formats";
 import { CATEGORIES, categorie, LIBELLES_TYPE } from "../lib/compteCourant";
 
 /**
@@ -98,11 +100,7 @@ export function MontantSigne({ centimes, className = "" }) {
 }
 
 function libelleJour(iso) {
-  const texte = new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  const texte = dateFr(new Date(`${iso}T00:00:00`), { weekday: "long", day: "numeric", month: "long" });
   return texte.charAt(0).toUpperCase() + texte.slice(1);
 }
 
@@ -115,8 +113,13 @@ const FILTRES = [
   { id: "interne", libelle: "Entre mes comptes" },
 ];
 
+/** Un mois de jours à la fois : l'écran d'un mois tient en un lot, une année non. */
+const JOURS_PAR_LOT = 31;
+
 export default function OperationsCompte({
   operations,
+  /** La période affichée : la liste repart du début quand elle change. */
+  periode = "",
   soldes,
   // Nombre d'opérations par marchand ou contrepartie, sur TOUT l'historique :
   // une règle de classement s'applique à tous les mois, pas seulement au mois
@@ -159,6 +162,7 @@ export default function OperationsCompte({
     }
     return groupes;
   }, [visibles]);
+  const [montres, suite] = useAuDefilement(jours.length, JOURS_PAR_LOT, [periode, famille, filtreCategorie, recherche].join("|"));
 
   return (
     <section aria-label="Opérations du mois" className="space-y-3">
@@ -213,7 +217,7 @@ export default function OperationsCompte({
         <p className="text-sm text-slate-500 py-6 text-center">Aucune opération ne correspond.</p>
       ) : (
         <div className="space-y-4">
-          {jours.map((jour) => {
+          {jours.slice(0, montres).map((jour) => {
             const soldeSoir = soldes.get(jour.operations[0].id);
             return (
               <div key={jour.date}>
@@ -243,6 +247,7 @@ export default function OperationsCompte({
               </div>
             );
           })}
+          <LaSuite suite={suite} libelle={(n) => `Voir les ${n} jours plus anciens`} />
         </div>
       )}
     </section>

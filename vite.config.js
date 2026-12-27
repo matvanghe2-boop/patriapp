@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 /** L'écran d'ouverture de l'application installée. */
@@ -51,6 +52,32 @@ function annoncerPremierEcran() {
 }
 
 /**
+ * Publie la liste de tout le code de cette version, et la désigne dans la page.
+ *
+ * Le service worker ne garde une nouvelle page qu'une fois son code gardé,
+ * onglets compris (public/sw.js) : la page ne cite que celui de l'ouverture.
+ * Le nom de la liste sert aussi de numéro de version : il change dès qu'un
+ * fichier de code, un style ou la page elle-même change.
+ */
+function listerLeCode() {
+  return {
+    name: "lister-le-code",
+    generateBundle: {
+      order: "post",
+      handler(_, bundle) {
+        const page = bundle["index.html"];
+        if (!page) throw new Error("index.html absent du build : la liste du code ne peut pas y être désignée.");
+        const code = Object.keys(bundle).filter((f) => /^assets\/.+\.(js|css)$/.test(f)).sort().map((f) => `/${f}`);
+        const empreinte = createHash("sha256").update(JSON.stringify(code) + page.source).digest("hex").slice(0, 8);
+        const fileName = `assets/code-${empreinte}.json`;
+        this.emitFile({ type: "asset", fileName, source: JSON.stringify(code) });
+        page.source = String(page.source).replace("</head>", `  <meta name="code" content="/${fileName}">\n  </head>`);
+      },
+    },
+  };
+}
+
+/**
  * Range dans `accueil` ce que l'Accueil importe sans attendre.
  *
  * Laissé à lui-même, le découpage fait un fichier par combinaison d'écrans : une
@@ -75,7 +102,7 @@ function codeDeLAccueil() {
 }
 
 export default defineConfig({
-  plugins: [react(), annoncerPremierEcran()],
+  plugins: [react(), annoncerPremierEcran(), listerLeCode()],
   build: {
     // Les gros onglets sont chargés à la demande (React.lazy dans App.jsx) ;
     // on isole en plus les dépendances lourdes pour que le bundle initial

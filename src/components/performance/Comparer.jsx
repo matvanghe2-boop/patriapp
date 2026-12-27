@@ -7,6 +7,7 @@ import { Card, CardLabel, EmptyState, CARD_THEMES } from "../ui";
 import MemeArgentEtf from "../MemeArgentEtf";
 import RendementsMensuels from "../RendementsMensuels";
 import { filterHistoryByRange, formatDateShort, nombre, pct, rebaseTo100, seriesIndisponibles } from "../../lib/finance";
+import { datesProposees, sansColonnes } from "../../lib/axeDeDates";
 import { BENCHMARKS, CLES_INDICE } from "../../lib/benchmarks";
 import { tonSigne } from "./ChiffresCles";
 import ChoixPeriode, { phrasePeriode } from "./ChoixPeriode";
@@ -39,11 +40,12 @@ const variation = (serie, cle) => {
   return null;
 };
 
-function Courbes({ donnees, indices }) {
+export function Courbes({ donnees, indices }) {
+  const dates = useMemo(() => datesProposees(donnees.map((d) => d.date)), [donnees]);
   return (
     <LineChart data={donnees} margin={{ left: 0, right: 8, top: 14, bottom: 4 }}>
-      <CartesianGrid stroke="rgb(var(--c-slate-800))" vertical={false} />
-      <XAxis dataKey="date" tickFormatter={formatDateShort} tick={GRADUATIONS} axisLine={false} tickLine={false} minTickGap={60} tickMargin={10} />
+      <CartesianGrid stroke="rgb(var(--c-slate-800))" vertical={false} verticalCoordinatesGenerator={sansColonnes} />
+      <XAxis dataKey="date" ticks={dates} tickFormatter={formatDateShort} tick={GRADUATIONS} axisLine={false} tickLine={false} minTickGap={60} tickMargin={10} />
       <YAxis
         tick={GRADUATIONS} axisLine={false} tickLine={false} width={56} tickMargin={6} tickCount={5}
         tickFormatter={(v) => `${v > 100 ? "+" : ""}${Math.round(v - 100)} %`}
@@ -66,7 +68,8 @@ function Courbes({ donnees, indices }) {
   );
 }
 
-function Ecart({ donnees }) {
+export function Ecart({ donnees }) {
+  const dates = useMemo(() => datesProposees(donnees.map((d) => d.date)), [donnees]);
   // Une seule aire, dont le dégradé bascule du vert au rouge exactement à la
   // hauteur du zéro.
   const valeurs = donnees.map((d) => d.ecart);
@@ -86,8 +89,8 @@ function Ecart({ donnees }) {
           <stop offset={zero} stopColor="#fb7185" />
         </linearGradient>
       </defs>
-      <CartesianGrid stroke="rgb(var(--c-slate-800))" vertical={false} />
-      <XAxis dataKey="date" tickFormatter={formatDateShort} tick={GRADUATIONS} axisLine={false} tickLine={false} minTickGap={60} tickMargin={10} />
+      <CartesianGrid stroke="rgb(var(--c-slate-800))" vertical={false} verticalCoordinatesGenerator={sansColonnes} />
+      <XAxis dataKey="date" ticks={dates} tickFormatter={formatDateShort} tick={GRADUATIONS} axisLine={false} tickLine={false} minTickGap={60} tickMargin={10} />
       <YAxis tick={GRADUATIONS} axisLine={false} tickLine={false} width={52} tickMargin={6} tickCount={5} tickFormatter={(v) => `${v > 0 ? "+" : ""}${v.toFixed(0)}`} />
       <Tooltip
         formatter={(v) => [`${v >= 0 ? "+" : ""}${nombre(v, 1)} pts`, "Écart"]}

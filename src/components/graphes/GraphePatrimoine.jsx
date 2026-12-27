@@ -1,13 +1,22 @@
+import { memo, useMemo } from "react";
 import { ResponsiveContainer, Tooltip, ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, ReferenceLine, ReferenceDot } from "recharts";
 import { compact } from "../../lib/finance";
+import { datesProposees, sansColonnes } from "../../lib/axeDeDates";
 import { COULEURS_POCHES } from "../../lib/patrimoineParPoche";
 import { PointFinal, ChartTooltip, PastilleOperations, RepereAnnotation } from "../CourbePatrimoineOutils";
+import PastillesSurCourbe from "./PastillesSurCourbe";
 
-/** La grande courbe du Dashboard. À part, pour que recharts ne retarde pas l'ouverture. */
-export default function GraphePatrimoine({
+const cleDuMarqueur = (m) => m.point.cle;
+
+/** La grande courbe du Dashboard. À part, pour que recharts ne retarde pas
+    l'ouverture, et mémoïsée : ouvrir « Annoter » ne la retrace pas. */
+export default memo(function GraphePatrimoine({
   donneesCourbe, chartData, libelleParCle, cleAujourdhui, jalonsObjectifs, enPoches, decoupage, pointRecord,
   marqueurs, marqueursParCle, groupesAnnotations, annotationsParCle,
 }) {
+  // Le dernier point mesuré, cherché une fois : la recherche se refaisait à chaque point.
+  const dernier = chartData.findLastIndex((d) => d.value != null);
+  const clesDAxe = useMemo(() => datesProposees(donneesCourbe.map((d) => d.cle)), [donneesCourbe]);
   return (
     <ResponsiveContainer width="100%" height="100%">
       <ComposedChart data={donneesCourbe} margin={{ left: -10, right: 5, top: 5 }}>
@@ -21,9 +30,9 @@ export default function GraphePatrimoine({
             <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid stroke="rgb(var(--c-slate-800))" vertical={false} />
+        <CartesianGrid stroke="rgb(var(--c-slate-800))" vertical={false} verticalCoordinatesGenerator={sansColonnes} />
         <XAxis
-          dataKey="cle" tickFormatter={(c) => libelleParCle[c] ?? ""}
+          dataKey="cle" ticks={clesDAxe} tickFormatter={(c) => libelleParCle[c] ?? ""}
           tick={{ fill: "rgb(var(--c-slate-500))", fontSize: 10 }} axisLine={false} tickLine={false} interval="preserveStartEnd"
         />
         <YAxis tickFormatter={compact} tick={{ fill: "rgb(var(--c-slate-500))", fontSize: 10 }} axisLine={false} tickLine={false} width={46} />
@@ -82,7 +91,7 @@ export default function GraphePatrimoine({
           // Un seul point dessiné, le dernier : il dit « c'est ici
           // qu'on en est ». Sans lui, l'œil doit chercher où la partie
           // mesurée s'arrête et où la projection commence.
-          dot={<PointFinal serie={chartData} />}
+          dot={({ cx, cy, index }) => (index === dernier ? <PointFinal key="final" cx={cx} cy={cy} /> : null)}
           activeDot={{ r: 4 }}
         />}
         {/* Projection dashed line */}
@@ -112,15 +121,7 @@ export default function GraphePatrimoine({
             label={{ value: "Record", position: "top", fill: "#fbbf24", fontSize: 9 }}
           />
         )}
-        {marqueurs.map((m) => (
-          <ReferenceDot
-            key={m.point.cle}
-            x={m.point.cle}
-            y={m.valeur}
-            isFront
-            shape={<PastilleOperations marqueur={m} />}
-          />
-        ))}
+        <PastillesSurCourbe marqueurs={marqueurs} abscisse={cleDuMarqueur} Forme={PastilleOperations} />
         {groupesAnnotations.map((g) => (
           <ReferenceDot
             key={`note-${g.point.cle}`}
@@ -133,4 +134,4 @@ export default function GraphePatrimoine({
       </ComposedChart>
     </ResponsiveContainer>
   );
-}
+});

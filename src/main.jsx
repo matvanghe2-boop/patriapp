@@ -69,9 +69,9 @@ function AuthGate() {
     );
   }
 
-  // Le provider patrimonial n'est monté qu'une fois l'utilisateur connu :
-  // usePersistentState interroge Supabase dès son montage, il ne doit pas
-  // partir avant que la session soit établie.
+  // Le provider patrimonial n'est monté qu'une fois l'utilisateur connu. Son
+  // jeton peut encore être en cours de renouvellement : `usePersistentState`
+  // affiche les données de l'appareil et attend de lui-même pour lire le cloud.
   return (
     <PatrimoineProvider>
       {/* Les préférences d'affichage passent par `usePersistentState`, donc

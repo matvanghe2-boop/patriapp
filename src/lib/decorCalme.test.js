@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DECORS, REPOS_MS, defilementEnCours, surveillerDecor } from "./decorCalme";
+import { DECORS, REPOS_MS, calmerLeDecor, defilementEnCours, surveillerDecor } from "./decorCalme";
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), "..");
 let arreter;
@@ -56,6 +56,25 @@ describe("le décor se tait", () => {
     vi.advanceTimersByTime(1);
     expect(defilementEnCours()).toBe(false);
     expect(suspendus()).toEqual([]);
+  });
+
+  it("se suspend aussi pendant qu'un curseur bouge, sauf celui qui pilote l'objet 3D", () => {
+    document.body.insertAdjacentHTML("beforeend", `<input type="range" id="a"><div class="volume-curseur"><input type="range" id="b"></div><input id="c">`);
+    const bouger = (id) => document.getElementById(id).dispatchEvent(new Event("input", { bubbles: true }));
+    bouger("b");
+    bouger("c");
+    expect(defilementEnCours()).toBe(false);
+    bouger("a");
+    expect(defilementEnCours()).toBe(true);
+    vi.advanceTimersByTime(REPOS_MS);
+    expect(defilementEnCours()).toBe(false);
+  });
+
+  it("se suspend à la demande, le temps que les montants se masquent", () => {
+    calmerLeDecor();
+    expect(defilementEnCours()).toBe(true);
+    vi.advanceTimersByTime(REPOS_MS);
+    expect(defilementEnCours()).toBe(false);
   });
 
   it("reste suspendu hors de l'écran, même au repos", () => {

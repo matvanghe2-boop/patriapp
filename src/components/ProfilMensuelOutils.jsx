@@ -2,13 +2,14 @@ import { useState } from "react";
 import { Wallet, AlertCircle, Clock, ChevronDown, ChevronUp } from "lucide-react";
 import { CardLabel } from "./ui";
 import { eur } from "../lib/finance";
+import { dateFr } from "../lib/formats";
 import { useMaintenant, joursDepuis } from "../lib/useMaintenant";
 import Montant from "./Montant";
 
 /** Date courte à la française (« 04 févr. 2026 »), partagée par le Dashboard. */
 export function formatDateFr(iso) {
   if (!iso) return "—";
-  return new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+  return dateFr(new Date(`${iso}T00:00:00`), { day: "2-digit", month: "short", year: "numeric" });
 }
 
 /**

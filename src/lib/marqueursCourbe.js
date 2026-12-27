@@ -105,6 +105,29 @@ export function decrireOperation(op) {
 }
 
 /**
+ * Les jours de baisse, réunis en périodes d'un seul tenant : du premier jour
+ * sous le seuil au jour qui suit le dernier.
+ *
+ * Un repère par jour, c'était des centaines de repères recharts, et chacun
+ * fait recalculer tout le graphique.
+ *
+ * @param {Array<{date: string, ddPct: number}>} baisses  Écart au plus haut, jour par jour.
+ * @param {number} seuil  Baisse à partir de laquelle un jour compte, en %.
+ * @returns {Array<{de: string, a: string}>}
+ */
+export function periodesDeBaisse(baisses = [], seuil) {
+  const periodes = [];
+  baisses.forEach(({ date, ddPct }, i) => {
+    const suivante = baisses[i + 1]?.date;
+    if (ddPct > -seuil || !suivante) return;
+    const derniere = periodes.at(-1);
+    if (derniere?.a === date) derniere.a = suivante;
+    else periodes.push({ de: date, a: suivante });
+  });
+  return periodes;
+}
+
+/**
  * Rattache chaque opération à un point de la courbe et les regroupe.
  *
  * Une opération ne tombe pas forcément un jour où un relevé existe : le

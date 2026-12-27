@@ -31,6 +31,11 @@
   display: block;
 }
 
+/* Un montant gravé dans l'image, en mode discret : flou tant que l'objet n'a pas été redessiné. */
+.ghost-mode .volume canvas[data-montant] {
+  filter: blur(14px);
+}
+
 /* Étiquettes accrochées à un point de l'objet. */
 .volume-etiquette {
   position: absolute;

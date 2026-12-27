@@ -22,6 +22,10 @@ function garde(table, options, creer) {
 export const nombreFr = (n, options = {}) =>
   garde(nombres, options, (o) => new Intl.NumberFormat("fr-FR", o)).format(n);
 
+/** Le même montant, en morceaux (`formatToParts`). */
+export const partiesNombreFr = (n, options = {}) =>
+  garde(nombres, options, (o) => new Intl.NumberFormat("fr-FR", o)).formatToParts(n);
+
 /** Équivaut à `date.toLocaleDateString("fr-FR", options)`, pour des options qui nomment au moins un champ de date. */
 export const dateFr = (date, options) =>
   Number.isNaN(date.getTime())

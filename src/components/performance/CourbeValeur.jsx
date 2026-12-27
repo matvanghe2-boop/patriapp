@@ -1,10 +1,12 @@
 import { useId, useMemo, useState } from "react";
 import {
-  ResponsiveContainer, Tooltip, Line, ComposedChart, Area, XAxis, YAxis, CartesianGrid, ReferenceArea, ReferenceDot,
+  ResponsiveContainer, Tooltip, Line, ComposedChart, Area, XAxis, YAxis, CartesianGrid, ReferenceArea,
 } from "recharts";
 import { eur, eurSigne, pct, pctPlain, compact, computeDrawdownSeries, formatDateShort } from "../../lib/finance";
-import { NATURES_MARQUEUR } from "../../lib/marqueursCourbe";
+import { NATURES_MARQUEUR, periodesDeBaisse } from "../../lib/marqueursCourbe";
+import { datesProposees, sansColonnes } from "../../lib/axeDeDates";
 import { serieRelief } from "../../lib/volume";
+import PastillesSurCourbe from "../graphes/PastillesSurCourbe";
 import Volume from "../volume/Volume";
 import { volumePossible } from "../volume/support";
 
@@ -49,6 +51,8 @@ function Pastille({ cx, cy, marqueur }) {
     </g>
   );
 }
+
+const jourDuMarqueur = (m) => m.date;
 
 function Bulle({ active, payload, label, baisseParDate, marqueurParDate }) {
   if (!active || !payload?.length) return null;
@@ -195,6 +199,7 @@ function Courbe({ releves, relevesPerf, operations }) {
   // Les baisses se lisent sur l'indice de performance : sur la valeur brute, un
   // retrait passerait pour une chute.
   const baisses = useMemo(() => computeDrawdownSeries(relevesPerf), [relevesPerf]);
+  const periodes = useMemo(() => periodesDeBaisse(baisses, BAISSE_VISIBLE), [baisses]);
   const baisseParDate = useMemo(() => Object.fromEntries(baisses.map((d) => [d.date, d.ddPct])), [baisses]);
 
   // Une opération ne tombe pas forcément un jour où un point de suivi existe
@@ -224,6 +229,7 @@ function Courbe({ releves, relevesPerf, operations }) {
       natures: ORDRE.filter((n) => natures.has(n)).map((nature) => ({ nature, ops: natures.get(nature) })),
     }));
   }, [operations, releves]);
+  const datesDAxe = useMemo(() => datesProposees(releves.map((r) => r.date)), [releves]);
   const marqueurParDate = useMemo(() => Object.fromEntries(marqueurs.map((m) => [m.date, m])), [marqueurs]);
 
   return (
@@ -237,9 +243,9 @@ function Courbe({ releves, relevesPerf, operations }) {
                 <stop offset="100%" stopColor="#a78bfa" stopOpacity={0.02} />
               </linearGradient>
             </defs>
-            <CartesianGrid stroke="rgb(var(--c-slate-800))" vertical={false} />
+            <CartesianGrid stroke="rgb(var(--c-slate-800))" vertical={false} verticalCoordinatesGenerator={sansColonnes} />
             <XAxis
-              dataKey="date" tickFormatter={formatDateShort} tick={{ fill: "rgb(var(--c-slate-500))", fontSize: 11 }}
+              dataKey="date" ticks={datesDAxe} tickFormatter={formatDateShort} tick={{ fill: "rgb(var(--c-slate-500))", fontSize: 11 }}
               axisLine={false} tickLine={false} minTickGap={60} tickMargin={10}
             />
             <YAxis
@@ -251,11 +257,9 @@ function Courbe({ releves, relevesPerf, operations }) {
               content={<Bulle baisseParDate={baisseParDate} marqueurParDate={marqueurParDate} />}
               cursor={{ stroke: "#a78bfa", strokeWidth: 1, strokeDasharray: "3 4" }}
             />
-            {baisses.map((d, i) => {
-              const suivante = baisses[i + 1];
-              if (d.ddPct > -BAISSE_VISIBLE || !suivante) return null;
-              return <ReferenceArea key={d.date} x1={d.date} x2={suivante.date} fill="rgb(var(--c-slate-500))" fillOpacity={0.1} strokeOpacity={0} />;
-            })}
+            {periodes.map((p) => (
+              <ReferenceArea key={p.de} x1={p.de} x2={p.a} fill="rgb(var(--c-slate-500))" fillOpacity={0.1} strokeOpacity={0} />
+            ))}
             <Area
               type="monotone" dataKey="valeur" name="Valeur" stroke="#a78bfa" strokeWidth={2.25} fill="url(#bourseValeurFill)" dot={false}
               activeDot={{ r: 4, fill: "#a78bfa", stroke: "#020617", strokeWidth: 2 }} animationDuration={450}
@@ -264,9 +268,7 @@ function Courbe({ releves, relevesPerf, operations }) {
               type="monotone" dataKey="capital" name="Investi" stroke="#94a3b8" strokeWidth={1.75} strokeDasharray="5 4" dot={false}
               activeDot={{ r: 3.5, fill: "rgb(var(--c-slate-400))", stroke: "#020617", strokeWidth: 2 }} animationDuration={450}
             />
-            {marqueurs.map((m) => (
-              <ReferenceDot key={m.date} x={m.date} y={m.valeur} isFront shape={<Pastille marqueur={m} />} />
-            ))}
+            <PastillesSurCourbe marqueurs={marqueurs} abscisse={jourDuMarqueur} Forme={Pastille} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

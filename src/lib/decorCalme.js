@@ -12,6 +12,9 @@
  * le DÉCOR et non sur `<html>` : là-haut, il ferait recalculer le style de toute
  * la page au début et à la fin de chaque défilement.
  *
+ * Un curseur qu'on fait glisser compte comme un défilement : le sablier 3D
+ * refaisait ses formes à chaque pas, et le doigt attendait un tiers de seconde.
+ *
  * Hors de React, une installation pour toute la visite, comme les révélations.
  */
 
@@ -31,8 +34,12 @@ export const DECORS = [
 export const REPOS_MS = 180;
 
 let defile = false;
+let calmer = () => {};
 
-/** Un défilement est-il en cours ? Lu par le moteur des objets 3D. */
+/** Un geste lourd commence : le décor et la 3D lui laissent les prochaines images. */
+export const calmerLeDecor = () => calmer();
+
+/** Un défilement, ou un curseur, est-il en cours ? Lu par le moteur des objets 3D. */
 export const defilementEnCours = () => defile;
 
 export function surveillerDecor() {
@@ -108,12 +115,20 @@ export function surveillerDecor() {
     minuteur = setTimeout(() => changer(false), REPOS_MS);
     changer(true);
   };
+  calmer = surDefilement;
+  // Le curseur « Remonter les années » pilote l'objet lui-même : lui le garde en vie.
+  const surCurseur = ({ target }) => {
+    if (target.type === "range" && !target.closest(".volume-curseur")) surDefilement();
+  };
+  window.addEventListener("input", surCurseur, { capture: true });
   // `capture` : un tableau qui défile dans sa boîte n'envoie rien à la fenêtre.
   window.addEventListener("scroll", surDefilement, { passive: true, capture: true });
 
   return () => {
     window.removeEventListener("scroll", surDefilement, { capture: true });
+    window.removeEventListener("input", surCurseur, { capture: true });
     clearTimeout(minuteur);
+    calmer = () => {};
     changer(false);
     mutations.disconnect();
     observateur?.disconnect();

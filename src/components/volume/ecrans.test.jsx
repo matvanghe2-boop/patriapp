@@ -8,6 +8,7 @@
  * La 3D elle-même n'existe pas dans jsdom : `Volume` est remplacé par un
  * témoin qui retient ce qu'on lui demande de montrer.
  */
+import { readFileSync } from "node:fs";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
@@ -383,6 +384,21 @@ describe("Badges", () => {
       "platine",
       "diamant",
     ]);
+  });
+});
+
+describe("montant gravé dans l'image", () => {
+  it("se floute dès l'appui sur l'œil, sans attendre que l'objet soit redessiné", () => {
+    const lire = (motif) => Object.entries(motif);
+    const scenes = lire(import.meta.glob("./scenes/*.js", { query: "?raw", import: "default", eager: true }));
+    const graveurs = scenes.filter(([, code]) => /texteGrave\(/.test(code));
+    expect(graveurs.length).toBeGreaterThan(0);
+    // La scène dit que son image porte un montant, le moteur le marque sur le canevas, la feuille de style le floute.
+    for (const [, code] of graveurs) expect(code).toMatch(/v\.montantVisible = !v\.discret/);
+    const [[, moteur]] = lire(import.meta.glob("./moteur.js", { query: "?raw", import: "default", eager: true }));
+    expect(moteur).toMatch(/drawImage\([^;]+;\s+v\.toile\.toggleAttribute\("data-montant", !!v\.montantVisible\)/);
+    const style = readFileSync("src/components/volume/Volume.css", "utf8");
+    expect(style).toMatch(/\.ghost-mode \.volume canvas\[data-montant\] \{\s+filter: blur\(/);
   });
 });
 

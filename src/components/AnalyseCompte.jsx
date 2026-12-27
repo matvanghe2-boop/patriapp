@@ -6,9 +6,11 @@ import { Workflow, GitCompare, Activity, CalendarDays, Search, Coins, Dices } fr
 import { Card, CardLabel } from "./ui";
 import Montant from "./Montant";
 import RubansFlux from "./RubansFlux";
+import ParTranches from "./ParTranches";
 import Volume from "./volume/Volume";
 import { volumePossible } from "./volume/support";
 import { compact, eur, pctPlain } from "../lib/finance";
+import { dateFr } from "../lib/formats";
 import { COULEURS, GRILLE, AXE, MARGES, TRAITS } from "../lib/styleGraphique";
 import { CATEGORIES } from "../lib/compteCourant";
 import {
@@ -25,7 +27,7 @@ import {
 const euros = (c) => c / 100;
 const nomMois = (cle, format = "long") => {
   const [a, m] = cle.split("-").map(Number);
-  return new Date(a, m - 1, 1).toLocaleDateString("fr-FR", { month: format });
+  return dateFr(new Date(a, m - 1, 1), { month: format });
 };
 // Une période est un mois (« 2026-09 ») ou une liste de mois (année, 12 mois).
 const estPeriodeLongue = (mois) => Array.isArray(mois);
@@ -485,6 +487,7 @@ export default function AnalyseCompte({ enrichies, periode = [], vue = "mois", f
   if (vue !== "mois") {
     return (
       <div className="space-y-6">
+        <ParTranches premiere={1}>
         <FluxMois enrichies={enrichies} mois={periode} />
         <CategoriesPeriode enrichies={enrichies} periode={periode} />
         <ZoomCategorie enrichies={enrichies} mois={periode} categorieInitiale={filtreCategorie} />
@@ -492,12 +495,14 @@ export default function AnalyseCompte({ enrichies, periode = [], vue = "mois", f
           <PetitesDepenses enrichies={enrichies} mois={periode} />
           <JeuxArgent enrichies={enrichies} />
         </div>
+        </ParTranches>
       </div>
     );
   }
   const mois = periode[0];
   return (
     <div className="space-y-6">
+      <ParTranches premiere={1}>
       <FluxMois enrichies={enrichies} mois={mois} />
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
         <ComparaisonMois enrichies={enrichies} mois={mois} />
@@ -509,6 +514,7 @@ export default function AnalyseCompte({ enrichies, periode = [], vue = "mois", f
         <PetitesDepenses enrichies={enrichies} mois={mois} />
         <JeuxArgent enrichies={enrichies} />
       </div>
+      </ParTranches>
     </div>
   );
 }

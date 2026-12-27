@@ -15,9 +15,10 @@
 //    On sert le cache immédiatement et on rafraîchit en arrière-plan. Le
 //    démarrage est instantané, et une nouvelle version est prise au chargement
 //    suivant.
-//  - **Navigation** : réseau d'abord, cache en repli. Ainsi une mise en ligne
-//    est visible tout de suite quand le réseau répond, et l'app démarre quand
-//    même s'il ne répond pas, ou pas assez vite (voir ATTENTE_RESEAU_MS).
+//  - **Navigation** : la page gardée s'ouvre tout de suite, sans attendre le
+//    réseau, et la dernière version la remplace en arrière-plan. Après une mise
+//    en ligne, l'ancienne s'ouvre donc une fois : l'application demande si une
+//    plus récente est arrivée (`PAGE_PLUS_RECENTE`) et propose de recharger.
 //  - **`/api/*` : jamais de cache.** Un cours de bourse ou un taux périmé
 //    servi silencieusement serait pire qu'une erreur réseau visible. Les
 //    endpoints portent déjà leur propre cache HTTP côté serveur.
@@ -41,7 +42,8 @@
 // v9 : fragments servis par le cache sans être redemandés, ouverture qui
 //      n'attend plus un réseau trop lent, en-tête et écran de démarrage allégés.
 // v11 : modules du réseau Orbit 2.1.0.
-const VERSION = "patrium-v11";
+// v12 : la page gardée s'ouvre sans attendre le réseau.
+const VERSION = "patrium-v12";
 const CACHE_COQUILLE = `${VERSION}-coquille`;
 
 // Copie des alertes de cours, déposée par l'appli (src/lib/alertesFermees.js) :
@@ -52,10 +54,6 @@ const ADRESSE_ALERTES = "/alertes-actives";
 // Le strict minimum pour afficher quelque chose hors ligne. Les fragments
 // (chunks) générés par Vite portent un nom haché à chaque build : les lister
 // ici serait vain, ils sont mis en cache au fil de l'eau par le `fetch`.
-// Au-delà, une page déjà en cache s'ouvre sans attendre le réseau : une
-// connexion qui traîne laissait un écran vide.
-const ATTENTE_RESEAU_MS = 2500;
-
 const RESSOURCES_INITIALES = ["/", "/index.html", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 /**
@@ -75,19 +73,63 @@ async function fragments(page) {
   return [...new Set((await page.text()).match(/\/assets\/[^"']+/g) || [])];
 }
 
+/** Garde ces adresses, quelques-unes à la fois : l'appli s'ouvre en même temps. Une absente fait tout échouer. */
+async function garderTout(cache, adresses) {
+  for (let i = 0; i < adresses.length; i += 4) {
+    await Promise.all(adresses.slice(i, i + 4).map(async (url) => (await cache.match(url)) || cache.add(url)));
+  }
+}
+
+/** « /assets/Bourse-x1y2z3w4.js » → « /assets/Bourse.js » : le même écran, d'une version à l'autre. */
+const sansEmpreinte = (adresse) => adresse.replace(/-[\w-]{8}(?=\.\w+$)/, "");
+
 /**
- * Remplace la page gardée pour le hors ligne, une fois SES fragments gardés.
+ * Le code des onglets et des fenêtres, que la page ne cite pas : elle désigne
+ * sa liste (`/assets/code-….json`, voir vite.config.js).
  *
- * L'ancienne page peut être celle qui s'affiche (réseau trop lent) : personne
- * ne demande alors le code de la nouvelle. Rangée seule, elle s'ouvrirait vide
- * à la prochaine coupure. S'il en manque un, l'ancienne reste.
+ * Tout, sauf si l'appareil économise ses données : alors seulement ce qu'il
+ * avait déjà dans la version d'avant.
+ */
+async function codeDesEcrans(cache, adresses) {
+  const liste = adresses.find((url) => /\/code-[^/]+\.json$/.test(url));
+  if (!liste) return [];
+  const tout = await (await cache.match(liste)).json();
+  if (!self.navigator?.connection?.saveData) return tout;
+  const connus = new Set((await cache.keys()).map((r) => sansEmpreinte(new URL(r.url).pathname)));
+  return tout.filter((url) => connus.has(sansEmpreinte(url)));
+}
+
+/**
+ * Remplace la page gardée, une fois TOUT son code gardé, onglets compris.
+ *
+ * L'ancienne page est celle qui s'affiche : personne ne demande le code de la
+ * nouvelle. Rangée seule, elle s'ouvrirait vide à la prochaine coupure, ou
+ * perdrait ses onglets. S'il en manque un, l'ancienne reste. Une page qui ne
+ * cite aucun fragment n'est pas l'application (maintenance, portail de wifi) :
+ * elle n'est pas gardée.
  */
 async function garderLaPage(page) {
   if (page.status !== 200) return;
   const cache = await caches.open(CACHE_COQUILLE);
+  const gardee = await cache.match("/index.html");
+  if (gardee && (await gardee.text()) === (await page.clone().text())) return;
   const adresses = await fragments(page.clone());
-  await Promise.all(adresses.map(async (url) => (await cache.match(url)) || cache.add(url)));
+  if (adresses.length === 0) return;
+  await garderTout(cache, adresses);
+  await garderTout(cache, await codeDesEcrans(cache, adresses));
   await cache.put("/index.html", page);
+}
+
+/** Relecture de la page en cours : la réponse à `PAGE_PLUS_RECENTE` l'attend. */
+let relecture = Promise.resolve();
+
+/** La page gardée est-elle plus récente que `version`, celle qui s'affiche ? `relire` : redemande d'abord la page. */
+async function pagePlusRecente(version, relire) {
+  if (relire) relecture = relecture.then(() => fetch("/", { cache: "no-cache" })).then(garderLaPage).catch(() => {});
+  await relecture;
+  const page = await (await caches.open(CACHE_COQUILLE)).match("/index.html");
+  const adresses = page ? await fragments(page) : [];
+  return adresses.length > 0 && !adresses.includes(version);
 }
 
 /**
@@ -121,6 +163,11 @@ self.addEventListener("install", (event) => {
 // Déclenché par l'application quand l'utilisateur accepte le rechargement.
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+  // Ce fichier change rarement : une mise en ligne ordinaire n'installe aucun
+  // nouveau worker, et rien d'autre ne l'annoncerait.
+  if (event.data?.type === "PAGE_PLUS_RECENTE") {
+    event.waitUntil(pagePlusRecente(event.data.version, event.data.relire).then((oui) => event.ports[0].postMessage(oui)));
+  }
 });
 
 self.addEventListener("activate", (event) => {
@@ -165,25 +212,18 @@ self.addEventListener("fetch", (event) => {
   // Les données de marché ne doivent jamais être servies depuis un cache local.
   if (url.pathname.startsWith("/api/")) return;
 
-  // Navigation : réseau d'abord, index en cache si hors ligne ou trop lent.
+  // Navigation : la page gardée tout de suite, le réseau seulement s'il n'y en a pas.
   if (request.mode === "navigate") {
-    const reseau = Promise.resolve(event.preloadResponse)
-      .then((prechargee) => prechargee || fetch(request))
-      .then((reponse) => {
-        event.waitUntil(garderLaPage(reponse.clone()).catch(() => {}));
-        return reponse;
-      });
-    const enCache = () => caches.match("/index.html");
-    event.waitUntil(reseau.catch(() => {}));
-    event.respondWith(
-      Promise.race([
-        reseau,
-        new Promise((resoudre) => setTimeout(resoudre, ATTENTE_RESEAU_MS))
-          .then(enCache)
-          // Rien en cache : on attend le réseau, quel que soit son temps.
-          .then((r) => r || reseau),
-      ]).catch(() => enCache().then((r) => r || Response.error()))
-    );
+    const reseau = Promise.resolve(event.preloadResponse).then((prechargee) => prechargee || fetch(request));
+    const enCache = () => caches.open(CACHE_COQUILLE).then((cache) => cache.match("/index.html"));
+    // Une image ou un fichier ouvert seul n'est pas l'application.
+    if (url.pathname !== "/" && url.pathname !== "/index.html") {
+      event.respondWith(reseau.catch(() => enCache().then((r) => r || Response.error())));
+      return;
+    }
+    relecture = reseau.then((reponse) => garderLaPage(reponse.clone())).catch(() => {});
+    event.waitUntil(relecture);
+    event.respondWith(enCache().then((r) => r || reseau).catch(() => Response.error()));
     return;
   }
 
