@@ -76,7 +76,7 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
   `sansColonnes` (`lib/axeDeDates.js`) : sinon recharts mesure à l'écran le texte de chaque jour, plusieurs secondes. Longues listes : `AuDefilement.jsx`, un
   lot puis la suite en descendant ou au bouton. Dates et montants répétés : `lib/formats.js`, jamais `toLocaleDateString` dans une boucle. L'œil : une classe sur `<body>` seulement (`montantsMasques.js`).
 - **Ouvrir sans attendre le réseau** (2026-12-27), à ne pas défaire :
-  - Service worker (v12) : la page gardée d'abord, la nouvelle en arrière-plan, puis le bandeau « Recharger ». Après une mise en ligne, l'ancienne version s'ouvre donc une fois
+  - Service worker (v13) : la page gardée d'abord, la nouvelle en arrière-plan, puis le bandeau « Recharger ». Après une mise en ligne, l'ancienne version s'ouvre donc une fois
     (accepté par l'utilisateur). La nouvelle page n'est gardée qu'avec TOUT son code, onglets compris : le build en publie la liste (`/assets/code-….json`, désignée par
     `<meta name="code">`, qui sert de numéro de version). Sinon les onglets cassent hors ligne. En économie de données : seulement ce que l'appareil avait déjà.
   - Session : celle de l'appareil ouvre l'appli (`sessionLocale.js`), son renouvellement suit. « Se déconnecter » la retire ici même sans réseau.
@@ -167,8 +167,8 @@ Aucune.
 - Vérifier le fil sur une vraie valeur en production (VusionGroup) : en local, `/api` ne répond pas.
 - Idée du fil, non demandée : marque « guidance relevée/abaissée » sur la frise.
 - Points ouverts : §11 de `HORIZON_SPEC.md`.
-- Reste de l'audit du 2026-12-22 : ménage des anciens worktrees et branches locales ; `main` local a un commit jamais
-  poussé (6fb5d85), à garder ou jeter.
+- Branches (2026-12-27) : tout est fusionné dans `main`, y compris 6fb5d85 (retrait de la règle et du hook graphify). Seule
+  `vercel/install-and-configure-vercel-a-isw8p9` reste à part, périmée : Vercel Analytics est déjà là. Reste le ménage des anciens worktrees et branches.
 - Mode discret : les paliers des badges et « Cap des … franchi » laissent deviner une fourchette de patrimoine (choix à faire).
 
 ## Pièges connus

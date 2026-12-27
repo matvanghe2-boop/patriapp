@@ -43,7 +43,8 @@
 //      n'attend plus un réseau trop lent, en-tête et écran de démarrage allégés.
 // v11 : modules du réseau Orbit 2.1.0.
 // v12 : la page gardée s'ouvre sans attendre le réseau.
-const VERSION = "patrium-v12";
+// v13 : le pingouin d'Orbit ne s'anime plus quand il est éveillé.
+const VERSION = "patrium-v13";
 const CACHE_COQUILLE = `${VERSION}-coquille`;
 
 // Copie des alertes de cours, déposée par l'appli (src/lib/alertesFermees.js) :

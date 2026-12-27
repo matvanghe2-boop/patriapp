@@ -327,7 +327,7 @@
     '.dort .sommeil{display:inline}.dort .yeux,.dort .mood{display:none}',
     '.yeux{transform-box:fill-box;transform-origin:center;transition:transform .09s ease-in-out}',
     '.cligne .yeux{transform:scaleY(.08)}',
-    '.zz{animation:zz 3.2s ease-in-out infinite}.zz-2{animation-delay:1.1s}',
+    ':where(.dort) .zz{animation:zz 3.2s ease-in-out infinite}.zz-2{animation-delay:1.1s}',
     '@keyframes zz{0%{opacity:0;transform:translate(-2px,3px)}35%,70%{opacity:.85}100%{opacity:0;transform:translate(3px,-3px)}}',
     '.mood{transform-box:fill-box;transform-origin:center;',
       'animation:mood-pop .5s cubic-bezier(.34,1.56,.64,1)}',
