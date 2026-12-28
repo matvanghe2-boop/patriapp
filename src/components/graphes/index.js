@@ -13,3 +13,4 @@ export const GraphePatrimoine = differe(garder(() => import("./GraphePatrimoine"
 export const GrapheCascade = differe(garder(() => import("./GrapheCascade")), GrapheIndisponible);
 export const GrapheRevenus = differe(garder(() => import("./GrapheRevenus")), GrapheIndisponible);
 export const GrapheTrajectoire = differe(garder(() => import("./GrapheTrajectoire")), GrapheIndisponible);
+export const GrapheVad = differe(garder(() => import("./GrapheVad")), GrapheIndisponible);

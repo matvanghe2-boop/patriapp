@@ -19,3 +19,16 @@ describe("rappels — alertes appli fermée", () => {
     expect(screen.getByRole("button", { name: /Activer les notifications|autorise-les/ })).toBeInTheDocument();
   });
 });
+
+describe("rappels — relevé d'analyse", () => {
+  it("dit où regarder, et s'acquitte une fois pour toutes comme une date de l'agenda", () => {
+    const acquitter = vi.fn();
+    const alerte = { id: "analyse-2026-12-27", agendaId: "analyse-2026-12-27", type: "analyse", label: "Nouvelle vigilance : Exemple" };
+    render(<Notifications setReminders={() => {}} alertes={[alerte]} onAcquitterAgenda={acquitter} />);
+    fireEvent.click(screen.getAllByRole("button")[0]);
+    expect(screen.getByText(/PEA & Bourse, onglet Analyse/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle("Marquer comme fait"));
+    expect(acquitter).toHaveBeenCalledWith("analyse-2026-12-27");
+    expect(screen.queryByTitle("Supprimer")).toBeNull();
+  });
+});

@@ -6,6 +6,7 @@ import { serieRelief } from "./volume";
 import CourbeValeur from "../components/performance/CourbeValeur";
 import { Courbes, Ecart } from "../components/performance/Comparer";
 import GraphePatrimoine from "../components/graphes/GraphePatrimoine";
+import GrapheVad from "../components/graphes/GrapheVad";
 import { ResponsiveContainer } from "recharts";
 
 const jour = (n) => new Date(Date.UTC(2025, 0, 1 + n)).toISOString().slice(0, 10);
@@ -43,6 +44,7 @@ describe("axe de dates d'un long graphique", () => {
     ["Performance", () => render(<CourbeValeur releves={autresJours(1).map((date, i) => ({ date, valeur: 1000 + i, capital: 900 }))} relevesPerf={[]} operations={[]} />)],
     ["face aux indices", () => render(<ResponsiveContainer><Courbes donnees={autresJours(2).map((date, i) => ({ date, valeur: 100 + i / 10 }))} indices={[]} /></ResponsiveContainer>)],
     ["écart aux indices", () => render(<ResponsiveContainer><Ecart donnees={autresJours(3).map((date, i) => ({ date, ecart: i / 10 }))} /></ResponsiveContainer>)],
+    ["positions vendeuses", () => render(<GrapheVad points={autresJours(5).map((date, i) => ({ date, pct: 1 + i / 700, fonds: [] }))} />)],
     [
       "patrimoine",
       () => {

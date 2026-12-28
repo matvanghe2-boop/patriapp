@@ -38,8 +38,10 @@ L'application démarre **vide** : aucun patrimoine fictif n'est préchargé. Un 
 - **Dashboard** — patrimoine brut/net, plus-value latente, taux d'épargne, allocation d'actifs, historique du patrimoine net (relevé automatique une fois par jour), variation sur 30 jours glissants, projection à 6 mois capitalisée au taux moyen pondéré du patrimoine, **objectifs datés** avec avance/retard et effort mensuel requis
 - **Compte courant** — import des relevés PDF BoursoBank, affichés comme dans une application bancaire (opérations par jour, solde du soir, détail du libellé), avec le budget réel du mois. Trois sous-onglets : **Opérations** (entrées, sorties, catégories, principaux postes, courbe du solde), **Analyse** (flux du mois, comparaison aux mois précédents, rythme des dépenses, calendrier, zoom par catégorie, petites dépenses, jeux d'argent) et **Épargne & charges** (argent qui dort face au Livret A, charges fixes et reste à vivre, revenus réguliers, épargne effective). Le solde du dernier relevé est le compte courant du patrimoine, et le profil mensuel du Dashboard se calcule sur les relevés. Voir « Compte courant : lire le relevé plutôt que le saisir » plus bas
 - **Livrets & Épargne** — suivi des supports à capital garanti, plafonds, matelas de sécurité, enveloppes de ventilation
-- **PEA & Bourse** — positions, plus/moins-values, **plus-value nette après impôt** selon l'enveloppe et l'ancienneté du PEA, recherche par **ticker, ISIN ou nom**, actualisation des cours **avec conversion de change**, import PDF de relevés de courtage, watchlist avec **alertes de seuil**, heatmap sectorielle, calendrier financier
+- **PEA & Bourse** — positions, plus/moins-values, **plus-value nette après impôt** selon l'enveloppe et l'ancienneté du PEA, recherche par **ticker, ISIN ou nom** (valeurs européennes d'abord), courbe des **positions vendeuses** déclarées à l'AMF sur la fiche de chaque titre, actualisation des cours **avec conversion de change**, import PDF de relevés de courtage, watchlist avec **alertes de seuil**, heatmap sectorielle, calendrier financier
 - **Screener fondamental** — sous-onglet de PEA & Bourse. Six recettes assumées (dividende solide, value, qualité, défensif, momentum, repli), applicables de trois façons : filtrer un indice, **retourner le filtre contre ses propres lignes**, ou chercher des titres dans les secteurs sous-représentés du portefeuille. Chaque titre reçoit un **score sur 100** dont le détail est consultable, et deux titres se **comparent ratio par ratio**
+- **Analyse des sociétés** — sous-onglet Analyse de PEA & Bourse. Chaque société détenue reçoit **sept notes** (qualité, solidité, croissance, prix, dividende, tendance, stabilité), qui la situent parmi celles de son secteur ; jamais de note globale. Un clic ouvre son dossier : chaque critère avec sa valeur, la médiane des comparables et sa source, les vigilances, ce qui a changé depuis le relevé précédent, les achats et ventes des dirigeants, les positions vendeuses et la presse. L'écran dit aussi lesquelles de ces notes **n'ont rien prédit** quand on les a rejouées sur le passé. Les fonds n'ont pas de comptes à eux : ils ne sont pas notés
+- **Sensibilité du portefeuille** — ce que ferait le portefeuille entier, fonds compris, si les actions ou le dollar baissaient de 10 %, ou si les taux montaient ; et les fonds qui suivent le même indice. Calculé dans le navigateur
 - **Fiche financière** — dans Marché : ratios complets (PER, PEG, VE/EBITDA, marges, ROE, payout, dette), **quatre exercices publiés** avec chiffre d'affaires, EBITDA, capex et flux de trésorerie, le consensus d'analystes, et surtout **les ratios d'aujourd'hui replacés dans leur historique** (« PER 30,9 contre 27,6 de moyenne sur quatre exercices »)
 - **Rééquilibrage** — sous les positions : **poids cible saisissable ligne par ligne**, avec le total affiché en permanence et ce qu'il reste à répartir ; plan d'ordres complet, besoin de liquidités, **coût du plan** (frais par ordre, impôt sur un compte-titres seulement : arbitrer dans un PEA n'est pas imposé) et apport qui éviterait toute vente. Un ordre dont les frais dépasseraient 1 % est mis de côté. Remplace l'ancien simulateur d'ordre, qui ne raisonnait que sur une ligne à la fois alors que vendre l'une modifie le poids de toutes les autres
 - **Simulation** — intérêts composés sur l'ensemble du patrimoine (poche Livrets + poche Bourse, chacune avec son taux et son versement), scénarios comparables
@@ -122,6 +124,20 @@ Trois limites, énoncées parce qu'elles se voient à l'usage :
 - **La couverture chute sur les petites valeurs** : 96 % des champs renseignés sur le SBF 120, 88 % sur les small caps françaises, où le PER n'est publié que pour un titre sur deux (beaucoup sont en perte, ou relèvent d'Euronext Growth). `couvertureTitre` mesure cette disponibilité titre par titre.
 - **Le consensus s'arrête à l'exercice suivant.** L'application affiche donc un PER estimé sur deux exercices — l'année en cours et la suivante. Pas de troisième année : elle ne pourrait qu'être extrapolée, et s'afficherait à côté de vrais consensus sans que rien ne les distingue.
 - **Une donnée manquante n'est pas un échec.** Un titre dont le taux de distribution n'est pas publié n'est pas éliminé du filtre : le critère ressort « indéterminé » et le nombre de critères réellement évalués est affiché. Sans cette distinction, un titre disparaîtrait d'un écran pour une raison étrangère au filtre.
+
+### Le moteur d'analyse : calculé par le code, rédigé par une IA
+
+Sources, formules, résultats de l'essai sur le passé et limites : [`ANALYSE_SPEC.md`](ANALYSE_SPEC.md), qu'un test compare au code.
+
+Le relevé couvre tout l'univers européen (739 sociétés) et se télécharge comme un fichier statique. Aucune requête ne dit donc quelles valeurs sont détenues ; ouvrir un dossier envoie seulement le symbole et le nom de la société. La tâche GitHub qui régénère les univers le refait chaque dimanche, et refuse d'écraser le précédent si la source s'est dégradée.
+
+L'IA est facultative : elle relie des constats déjà écrits par le code. Toute phrase qui contient un nombre absent de ces constats, ou un conseil, est retirée avant l'affichage.
+
+```bash
+node scripts/analyser-univers.mjs     # refait le relevé (environ 3 minutes)
+node scripts/essai-passe.mjs          # rejoue les notes sur le passé
+node scripts/couverture-analyse.mjs  # part des critères que les sources permettent d'évaluer
+```
 
 ### Calendrier financier : plusieurs sources, et un statut assumé
 
@@ -239,7 +255,7 @@ Le bouton en forme d'œil floute tous les montants, y compris les graduations de
 
 - **Frontend** : React 19 + Vite 8 + Tailwind CSS 3, `recharts` pour les graphiques, `three` pour les objets 3D (à la demande), `lucide-react` pour les icônes
 - **Backend** : fonctions serverless Vercel dans `api/` (aucun framework). **Trois fonctions seulement**, et c'est une contrainte assumée : Vercel compte une fonction par fichier de `api/`, et le plan Hobby en autorise douze.
-  - `api/market.js` — routeur unique des données de marché : `?action=quote|search|history|calendar|profile|fx|screen|fundamentals|rates|health`. Chaque route garde ses propres quotas et sa propre durée de cache, déclarés dans `api/_lib/routes/`.
+  - `api/market.js` — routeur unique des données de marché : `?action=quote|search|history|calendar|profile|fx|screen|fundamentals|rates|health|signaux|vad`. Chaque route garde ses propres quotas et sa propre durée de cache, déclarés dans `api/_lib/routes/`.
   - `api/advisor.js` — assistant Horizon (`maxDuration: 60`, authentification obligatoire).
   - `api/parse-pdf.js` — import de relevés (corps jusqu'à 12 Mo, authentification obligatoire).
 
@@ -375,7 +391,7 @@ Limite connue : le compteur de débit et le cache sont **par instance serverless
 
 Deux points méritent d'être connus, parce qu'ils ont chacun rendu une protection inopérante sans qu'aucune erreur ne le signale :
 
-- **Le compartiment de débit est la ROUTE, pas le chemin.** Les dix actions partagent l'URL `/api/market` : en déduisant le compartiment du chemin, elles partageaient aussi un unique compteur. La limite réellement appliquée était donc la plus basse des dix, et consulter ses cours (`quote`, 120/min) suffisait à faire répondre 429 au premier appel du screener (`screen`, 20/min), dont le quota n'avait pourtant jamais servi. D'où l'option `portee`, passée par `market.js` à chaque enveloppe.
+- **Le compartiment de débit est la ROUTE, pas le chemin.** Les onze actions partagent l'URL `/api/market` : en déduisant le compartiment du chemin, elles partageaient aussi un unique compteur. La limite réellement appliquée était donc la plus basse des dix, et consulter ses cours (`quote`, 120/min) suffisait à faire répondre 429 au premier appel du screener (`screen`, 20/min), dont le quota n'avait pourtant jamais servi. D'où l'option `portee`, passée par `market.js` à chaque enveloppe.
 - **`Vary: Origin` est posé sans condition, y compris sur les refus.** Il n'était écrit que sur les réponses portant un en-tête `Origin`. Or toutes les routes de marché déclarent un `s-maxage` : le CDN mettait en cache la réponse d'une requête *sans* `Origin` — le cas nominal du navigateur en same-origin — sous une clé indépendante de l'origine, puis la servait à n'importe qui. Vérifié en production avant correctif : `Origin: https://evil.example` recevait 200 depuis le cache, alors que le même appel forcé en MISS recevait bien 403. Le contrôle d'origine fonctionnait parfaitement et n'était simplement jamais atteint.
 
 ### En-têtes de sécurité du document (`vercel.json`)
@@ -600,6 +616,7 @@ patrium/
 ├── shared/                     # modules chargés par le navigateur ET par api/
 │   ├── horizon.js  horizonOutils.js  orchestrateur.js  adaptateursLLM.js
 │   ├── anonymiser.js           # base 100 + audit de fuite
+│   ├── analyse/                # moteur d'analyse : critères, notes, essai, rédaction contrôlée
 │   └── ratesCatalog.js  screener.js  dividendes.js  reequilibrage.js  …
 ├── public/                     # manifest PWA, service worker, icônes, orbit-header.js
 │   └── emoji/                  # emojis 3D des catégories du compte courant (Fluent, MIT)

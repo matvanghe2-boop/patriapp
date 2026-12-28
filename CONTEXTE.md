@@ -13,7 +13,7 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 ## Stack et déploiement
 - React 19 + Vite 8 + Tailwind 3, recharts, lucide-react ; Vitest + Testing Library ; ESLint 9 **à zéro avertissement**.
 - Backend : **quatre fonctions serverless Vercel seulement** dans `api/` (le plan Hobby en autorise 12) :
-  `api/market.js` (routeur unique : quote, search, history, calendar, profile, fx, screen, fundamentals, rates, health),
+  `api/market.js` (routeur unique : quote, search, history, calendar, profile, fx, screen, fundamentals, rates, health, signaux, vad),
   `api/advisor.js` (Horizon, auth obligatoire), `api/resume.js` (résumés de publications, auth obligatoire),
   `api/parse-pdf.js` (relevés jusqu'à 12 Mo, auth obligatoire).
 - `shared/` : code chargé à la fois par le navigateur et les fonctions (moteur Horizon, anonymiseur, adaptateurs de modèles).
@@ -31,6 +31,8 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - `src/` : écrans (`App.jsx`, `Dashboard.jsx`, `Bourse.jsx`, `Screener.jsx`, `FicheLigne.jsx`, `FinancialCalendar.jsx`,
   `RatesHub.jsx`, `SuiviDividendes.jsx`…), `storage.js`, `finance.js`, `resume.js`, `calendar.js`, `infoFinanciere.js`.
 - `api/_lib/routes/` : quotas et durées de cache de chaque route du marché.
+- `shared/analyse/` : moteur d'analyse des sociétés (`ANALYSE_SPEC.md` fait autorité, un test le compare au code). `node scripts/analyser-univers.mjs` écrit `public/analyse/` (tâche GitHub du
+  dimanche, avec les univers), `node scripts/essai-passe.mjs` rejoue les notes sur le passé. Écrans : `src/components/analyse/`.
 - `structure.txt` décrit l'arborescence (à régénérer après des ajouts).
 
 ## Décisions et ce qui a été écarté exprès
@@ -47,6 +49,18 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
   Afficher un prix : `prixEnDevise` ; une valeur : `valeurPosition` (convertie). Changer un achat en vente reste bloqué.
 - **Taux fiscaux : une seule source, `shared/horizon.js`**, un taux de prélèvements sociaux par enveloppe (18,6 % ou 17,2 %).
   Aucun taux en dur dans un écran (`ratesCatalog.test.js`). CEL et PEL : sources contradictoires, justice.fr suivi.
+- **Moteur d'analyse** (2026-12-28) : le code calcule, l'IA gratuite ne fait que relier des constats ; toute phrase avec un nombre inconnu ou un conseil est retirée. Sept notes par
+  rang dans le secteur, **jamais de note globale** (elle égalerait une excellente société hors de prix et une médiocre bradée). Le relevé couvre tout l'univers : aucune requête ne
+  dit ce qui est détenu. Rejouées sur le passé, six notes sur sept n'ont rien prédit : gardées comme description, l'écran le dit. Vérifier tout nouveau calcul sur un cas
+  connu (un ETF World doit suivre les actions) : c'est ainsi qu'un décalage d'une semaine entre Paris et New York a été vu, que les tests ne montraient pas.
+- **Exposition par zone** (2026-12-28, demande de l'utilisateur ; remplace « un bloc n'est jamais découpé au jugé ») : ce qu'une société ou un indice ne sépare pas est rangé dans les zones,
+  d'après une base écrite dans le catalogue (`chiffreAffairesZones.js`, `compositionEtf.js`) et affichée sous « Sur quelles bases ». La part estimée est comptée et estompée ; la part publiée reste exacte.
+  **La publication la plus récente d'abord** (demande du 2026-12-28) : neuf mois de 2026 pour VU, DG, SU et AI, même si le trimestriel détaille moins que le rapport annuel ; le dernier détail publié sert
+  alors de clé. La part estimée monte donc (SU 42 %, AI 40 %, DG 21 %, VU 100 %). À refaire après chaque trimestriel : prochain passage fin février 2027.
+- **Recherche** (2026-12-28) : valeurs européennes d'abord (`classementRecherche.js`), sur leur place principale ; un ticker américain tapé exactement reste premier. Vaut aussi pour la
+  Watchlist et l'ajout d'une position. Une ligne allemande d'une société américaine n'est pas européenne.
+- **Positions vendeuses** (2026-12-28) : la courbe seule, sans liste d'attaques ni résumé de rapport (« juste »). Source AMF, donc sociétés suivies par elle, à partir de 0,5 % du capital ;
+  ailleurs, l'écran dit « autre régulateur », jamais « aucun vendeur ».
 - **Mode discret** : tout montant personnel, quantité × prix comprise, porte `ghost-blur` (`modeDiscret.test.jsx`).
 - **Performance en cinq parties** (demandé le 2026-12-22, après un premier refus) : une question par partie, une seule montée à la
   fois, dans l'adresse (`usePartie`, 3e segment du hash). Le chiffre d'abord, le texte de méthode replié (`Explication.jsx`) ou au clic
@@ -91,6 +105,12 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
+- **Trois ajouts à Bourse** (2026-12-28), livrés avec le moteur d'analyse : recherche européenne d'abord ; courbe des positions vendeuses sur la fiche d'une ligne, dans Marché et dans le
+  dossier d'analyse (275 titres du fichier réel rejoués, aucun écart avec le total recalculé) ; zones estimées réunies aux zones publiées. Écrans vus à 375 et 1200 px, critiqués une fois puis corrigés.
+- **Moteur d'analyse des valeurs** (2026-12-28) : livré par la branche `claude/moteur-analyse`. 736 sociétés sur 739 notées, 92 % des critères évaluables ; sur 24 valeurs
+  fixes, 59,8 % avant, 97,5 % après. Écrans dans Bourse → Analyse (notes, dossier par valeur, sensibilités, fonds en double), rappel quand une note bouge. Modèle Groq par défaut remplacé (l'ancien est arrêté).
+  Essai sur le passé : seule Dividende départage un peu (lien 0,032, t 3,0). Relecteur : refusé (dollar faux pour les titres en dollars, filtre de conseils troué,
+  page de maintenance de l'AMF lue comme « aucun achat », rappel répété, plus de six valeurs hors univers sans dossier…) ; corrigé, un test par point, sans nouvelle relecture.
 - **Gestes dans les onglets** (2026-12-27, « Fais les six ») : poussé sur `main`. Du doigt au CONTENU affiché, processeur ÷4, données inventées, avant → après : Performance
   7,3 à 8,3 → 1,6 à 2 s ; « Année » 6 → 0,6 s ; retour aux Opérations 5,1 → 0,9 s ; Journal 4,2 → 0,65 s ; courbe du patrimoine 2,5 à 6 → 0,4 à 0,6 s ; onglet allumé en 0,05 à 0,15 s ; œil dans
   Bourse 0,2 s ; curseurs 2 à 14 → 37 à 58 images par seconde (un passage sur deux à 24 pour « Versement mensuel »). **Cible manquée** : « Par poche » 0,6 à 1,2 s (6 avant) pour 0,5 visée.
@@ -134,8 +154,18 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 Aucune.
 
 ## Prochaines étapes / idées en attente
+- À vérifier par l'utilisateur, trois ajouts du 2026-12-28 : la lisibilité du globe et de la courbe sur son téléphone ; l'ordre des résultats sur ses propres recherches.
+- Vus en passant, non corrigés : dans la fiche d'une ligne, l'axe de « Un an de cours » écrit des euros sous un cours en dollars (Apple) ; le globe des zones ne montre qu'une étiquette à la fois
+  et ne tourne qu'au clic sur une zone, ce que rien n'indique.
+- Clé de VusionGroup (« Amériques et Asie-Pacifique », 97 % aux Amériques) : elle vient de la presse. La société ne sépare les deux nulle part (rapports, planches de l'assemblée et foire aux questions
+  relus le 2026-12-28). Schneider a publié 2025 dans son nouveau découpage, mais sa page refuse la lecture automatique (403) : ne pas contourner.
+- Écarté par l'utilisateur (2026-12-28), ne pas reproposer : un signal quand une société publie un trimestriel plus récent que ses chiffres par zone.
+- À vérifier par l'utilisateur, moteur d'analyse : la justesse des dossiers sur ses vraies lignes ; si la présentation lui plaît, sur son téléphone ; la lecture IA avec son compte, une fois en ligne ;
+  la première exécution de la tâche GitHub du dimanche. À lui de dire s'il faut retirer les six notes que l'essai n'a pas démontrées (le plan disait « on la retire »).
+- Écartés pendant le moteur d'analyse, ne pas réessayer : Google Actualités (flux réservé à un lecteur personnel), GDELT (429), Stooq (anti-robot), filings.xbrl.org (délais).
 - À vérifier par l'utilisateur, audit PA1 à PA16 : la fluidité sur son téléphone et ses vraies données ; le fond de chaque onglet ; la découpe et l'ordre de
   l'accueil ; l'en-tête à trois boutons ; l'image à partager envoyée depuis son téléphone ; le point du dimanche, un dimanche ; les taux 3 % et 2 %.
+- Étiquette 3D « Europe hors France » (`volume-etiquette`) : dépasse de 21 px à droite sur téléphone, déjà le cas avant le moteur d'analyse.
 - PA2 : la réouverture ne lit plus toutes les opérations du compte ; la première ouverture, et la première après une mise à jour, les lisent encore avant d'afficher.
 - `Bourse.jsx` passe aux cartes de positions un `evenementsMarche` que rien ne remplit : le brancher sur `rendezVousDeMarche` (`echeances.js`), comme l'accueil.
 - Défauts d'écran d'avant l'audit, vus en le relisant, non corrigés : dans « Ce qui a fait bouger le patrimoine », l'axe part de 0 et écrase les variations, et un
@@ -167,8 +197,8 @@ Aucune.
 - Vérifier le fil sur une vraie valeur en production (VusionGroup) : en local, `/api` ne répond pas.
 - Idée du fil, non demandée : marque « guidance relevée/abaissée » sur la frise.
 - Points ouverts : §11 de `HORIZON_SPEC.md`.
-- Branches (2026-12-27) : tout est fusionné dans `main`, y compris 6fb5d85 (retrait de la règle et du hook graphify). Seule
-  `vercel/install-and-configure-vercel-a-isw8p9` reste à part, périmée : Vercel Analytics est déjà là. Reste le ménage des anciens worktrees et branches.
+- Branches (2026-12-27) : ménage fait, tout est dans `main`. Restent `claude/performance-decoupee` (ouverte dans ce dossier, au même commit que `main`) et deux
+  worktrees de sessions non archivées, déjà fusionnés : `claude/dazzling-lamarr-784464` et `claude/patrium-badges-rarity-d6443c`.
 - Mode discret : les paliers des badges et « Cap des … franchi » laissent deviner une fourchette de patrimoine (choix à faire).
 
 ## Pièges connus
@@ -177,6 +207,11 @@ Aucune.
 - Les fichiers de test à côté des endpoints sont exclus par `.vercelignore` (sinon déployés comme vraies fonctions publiques).
 - Un push n'a une fois déclenché aucun déploiement Vercel (2026-10-21) : vérifier que le déploiement est bien parti.
 - La suite de tests a besoin d'un délai Testing Library de 5 s.
+- **Vérification de fin de tour** : un `package.json` modifié et non commité relance TOUTE la suite (474 s, pour 420 permises) ; d'où `node scripts/…` sans alias npm pour le moteur d'analyse.
+  Suite entière plus vite : deux `vitest run --shard` en parallèle, 215 s.
+- **pdf-parse ne lit qu'un document à la fois** (2026-12-28) : lancées ensemble, 5 lectures sur 16 échouent (« bad XRef entry »). Passer par `lireTextePdf` (`api/_lib/pdf.js`).
+- **Yahoo se vide sans prévenir** (2026-12-28) : `TotalRevenue`, `EBITDA` et `DilutedEPS` ne répondaient plus, sans erreur ; la fiche perdait marges et PER passés. `completerExercice`
+  les reconstitue ; `OperatingRevenue` seul est faux (ventes avant remises). Cours hebdomadaires : Paris daté du dimanche, New York du lundi (`rendementsHebdo`).
 - **Ne pas lancer deux suites de tests en même temps**, ni finir un tour pendant qu'une suite tourne en arrière-plan (la
   vérification de fin de tour en lance une autre ; arrivé deux fois le 2026-12-22) : les
   écrans chargés en `lazy` dépassent leur délai (`App.test.jsx`, `PortefeuilleRepli.test.jsx`, `FicheFinanciere.test.jsx`) sans qu'aucun code

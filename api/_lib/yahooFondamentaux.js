@@ -93,10 +93,77 @@ const SERIES_ANNUELLES = [
   "annualOrdinarySharesNumber",
   "annualRepurchaseOfCapitalStock",
   "annualCashDividendsPaid",
+  // Moteur d'analyse (`shared/analyse`) : rentabilité du capital, défaillance
+  // d'Altman, comptes embellis de Beneish. Mesuré le 2026-12-28 sur 16 valeurs
+  // européennes : chaque série est remplie pour 12 à 16 d'entre elles.
+  "annualEBIT",
+  "annualTaxRateForCalcs",
+  "annualInvestedCapital",
+  "annualInterestExpense",
+  "annualRetainedEarnings",
+  "annualTotalLiabilitiesNetMinorityInterest",
+  "annualCashCashEquivalentsAndShortTermInvestments",
+  "annualCashAndCashEquivalents",
+  "annualNetDebt",
+  "annualAccountsReceivable",
+  "annualNetPPE",
+  "annualReconciledDepreciation",
+  "annualSellingGeneralAndAdministration",
+  // Remplaçantes des séries que Yahoo a vidées (voir `completerExercice`).
+  "annualCostOfRevenue",
+  "annualOperatingRevenue",
+  "annualNormalizedEBITDA",
+  "annualDilutedNIAvailtoComStockholders",
 ];
 
 /**
- * Historique annuel, du plus ancien au plus récent.
+ * Comble les trois lignes que Yahoo ne remplit plus.
+ *
+ * Constaté le 2026-12-28 : `TotalRevenue`, `EBITDA`, `DilutedEPS` et les
+ * nombres moyens d'actions reviennent vides pour toutes les valeurs essayées,
+ * d'Europe et des États-Unis. La fiche perdait ses marges, son PER historique
+ * et une partie de la note de Piotroski, sans aucune erreur. Les séries
+ * d'origine restent demandées et l'emportent si elles reviennent.
+ *
+ *  - chiffre d'affaires : celui du module `incomeStatementHistory` (`ca`), seul
+ *    juste sur les 27 valeurs comparées ; sinon coût des ventes + marge brute ;
+ *    `OperatingRevenue` en dernier, car il compte les ventes AVANT remises :
+ *    729 milliards de couronnes chez Novo Nordisk, pour 309 publiés ;
+ *  - EBITDA : EBIT + amortissements, sa définition ; à défaut, la version
+ *    « normalisée », qui retire les éléments exceptionnels ;
+ *  - bénéfice par action : résultat part du groupe ÷ actions en FIN du même
+ *    exercice, jamais celles d'aujourd'hui. Une approximation, donc signalée
+ *    par `bpaRecalcule`.
+ */
+export function completerExercice(e, ca = null) {
+  const complet = { ...e };
+  const plein = (v) => typeof v === "number" && Number.isFinite(v);
+  if (!plein(e.TotalRevenue)) {
+    if (plein(ca)) complet.TotalRevenue = ca;
+    else if (plein(e.CostOfRevenue) && plein(e.GrossProfit)) complet.TotalRevenue = e.CostOfRevenue + e.GrossProfit;
+    else if (plein(e.OperatingRevenue)) complet.TotalRevenue = e.OperatingRevenue;
+  }
+  if (!plein(e.EBITDA)) {
+    if (plein(e.EBIT) && plein(e.ReconciledDepreciation)) complet.EBITDA = e.EBIT + e.ReconciledDepreciation;
+    else if (plein(e.NormalizedEBITDA)) complet.EBITDA = e.NormalizedEBITDA;
+  }
+  const resultat = plein(e.DilutedNIAvailtoComStockholders) ? e.DilutedNIAvailtoComStockholders : e.NetIncome;
+  if (!plein(e.DilutedEPS) && plein(resultat) && e.OrdinarySharesNumber > 0) {
+    complet.DilutedEPS = resultat / e.OrdinarySharesNumber;
+    complet.bpaRecalcule = true;
+  }
+  return complet;
+}
+
+/** Chiffre d'affaires par date d'exercice, lu dans `incomeStatementHistory`. */
+export function chiffreAffairesParExercice(incomeStatementHistory) {
+  const lignes = incomeStatementHistory?.incomeStatementHistory || [];
+  return Object.fromEntries(lignes.map((e) => [e?.endDate?.fmt, brut(e?.totalRevenue)]).filter(([date, ca]) => date && ca > 0));
+}
+
+/**
+ * Historique annuel tel que publié, du plus ancien au plus récent. À passer
+ * par `completerExercice` avant tout calcul.
  * @returns {Array<{exercice: string, [metrique: string]: number|null}>}
  */
 export async function historiqueAnnuel(symbol) {
@@ -206,6 +273,9 @@ export function extraireConsensus(earningsTrend) {
       numAnalystes: brut(t?.earningsEstimate?.numberOfAnalysts),
       croissanceEstimeePct: enPourcent(t?.growth),
       caEstime: brut(t?.revenueEstimate?.avg),
+      // Où en était cette même estimation il y a trois mois : le sens dans
+      // lequel les analystes corrigent leurs chiffres.
+      bpaIlYA90Jours: brut(t?.epsTrend?.["90daysAgo"]),
     };
   }
 
@@ -323,7 +393,7 @@ export function positionDansFourchette({ cours, plusBas52s, plusHaut52s }) {
 }
 
 const MODULES_RATIOS = ["price", "summaryDetail", "financialData", "defaultKeyStatistics", "assetProfile", "summaryProfile"];
-const MODULES_COMPLETS = [...MODULES_RATIOS, "earningsTrend", "earningsHistory"];
+const MODULES_COMPLETS = [...MODULES_RATIOS, "earningsTrend", "earningsHistory", "incomeStatementHistory"];
 
 /** Ratios seuls — utilisé par le screener, qui en interroge des dizaines. */
 export async function ratiosTitre(symbol) {
@@ -342,7 +412,11 @@ export async function ficheComplete(symbol) {
   if (!resultat) return null;
 
   const clotures = await coursParExercice(symbol, historique.map((e) => e.exercice)).catch(() => ({}));
-  const historiqueValorise = historique.map((e) => ({ ...e, coursCloture: clotures[e.exercice] ?? null }));
+  const ventes = chiffreAffairesParExercice(resultat.incomeStatementHistory);
+  const historiqueValorise = historique.map((e) => ({
+    ...completerExercice(e, ventes[e.exercice]),
+    coursCloture: clotures[e.exercice] ?? null,
+  }));
 
   const ratios = extraireRatios(resultat);
   return {

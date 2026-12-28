@@ -177,7 +177,9 @@ export function creerAdaptateurGemini({
 /** Adaptateur Groq — API compatible OpenAI, free tier, modèles ouverts. */
 export function creerAdaptateurGroq({
   cle,
-  modele = "llama-3.3-70b-versatile",
+  // `llama-3.3-70b-versatile`, l'ancien défaut, a été arrêté le 16 août 2026
+  // sur le palier gratuit ; Groq désigne celui-ci comme remplaçant.
+  modele = "openai/gpt-oss-120b",
   fetchImpl = globalThis.fetch,
   baseUrl = "https://api.groq.com/openai/v1",
   delaiMs = DELAI_APPEL_MS,

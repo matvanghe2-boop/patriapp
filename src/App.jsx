@@ -16,6 +16,7 @@ import { useDailySnapshot } from "./lib/useDailySnapshot";
 import { useAlertesWatchlist } from "./lib/useAlertesWatchlist";
 import { useRappelsCalendrier } from "./lib/useRappelsCalendrier";
 import { useBilanRappel } from "./lib/useBilanRappel";
+import { useRappelAnalyse } from "./lib/useRappelAnalyse";
 import { rappelsEssais } from "./lib/abonnements";
 import { evenementsAgenda, rappelsAgenda } from "./lib/agendaFinancier";
 import { sauvegardeTropRecente } from "./lib/migrations";
@@ -293,6 +294,8 @@ export default function App() {
       ),
     [agendaReglages, agendaVus, patrimoine.livrets, patrimoine.bourse, patrimoine.contracts, patrimoine.objectifs]
   );
+  // Le diagnostic d'une ligne a changé depuis le dernier relevé hebdomadaire.
+  const rappelsAnalyse = useRappelAnalyse(patrimoine.bourse?.positions, agendaVus);
   const acquitterAgenda = React.useCallback(
     (id) => setAgendaVus((l) => [...new Set([...(Array.isArray(l) ? l : []), id])].slice(-200)),
     [setAgendaVus]
@@ -919,7 +922,7 @@ export default function App() {
           <Notifications
             reminders={patrimoine.reminders}
             setReminders={patrimoine.setReminders}
-            alertes={[...bilanDu, ...alertesDues, ...rappelsCalendrier, ...rappelsEssaisDus, ...rappelsAgendaDus]}
+            alertes={[...bilanDu, ...alertesDues, ...rappelsCalendrier, ...rappelsEssaisDus, ...rappelsAgendaDus, ...rappelsAnalyse]}
             onAcquitterAlerte={acquitterAlerte}
             appliFermee={appliFermee}
             onAcquitterEssai={acquitterEssai}

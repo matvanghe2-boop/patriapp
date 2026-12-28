@@ -216,22 +216,28 @@ describe("exposition par zone", () => {
     expect(e.partChiffreAffaires).toBeCloseTo(80, 6);
     expect(e.partSiege).toBeCloseTo(20, 6);
     expect(e.partCotation).toBe(0);
-    const tout = [...e.zones, ...e.blocs].reduce((s, z) => s + z.part, 0);
-    expect(tout).toBeCloseTo(100, 6);
+    expect(e.zones.reduce((s, z) => s + z.part, 0)).toBeCloseTo(100, 6);
     expect(e.societes.map((s) => s.societe)).toEqual(["VusionGroup", "VINCI", "Schneider Electric", "Air Liquide"]);
   });
 
-  it("tient les blocs à part des zones, et la France à sa vraie place", () => {
+  it("range tout dans les cinq zones, et sépare la France publiée de la France estimée", () => {
     const e = expositionParZone(portefeuille);
-    expect(e.zones.map((z) => z.nom)).not.toContain("EMEA (France comprise)");
-    expect(e.blocs.map((b) => b.nom)).toContain("EMEA (France comprise)");
-    // France : Vinci et Air Liquide seulement — Vusion et Schneider ne la
-    // séparent pas, et la carte ne l'invente pas.
+    expect(e.zones.map((z) => z.nom).sort()).toEqual(["Afrique & Moyen-Orient", "Amériques", "Asie-Pacifique", "Europe hors France", "France"]);
+    // Sur neuf mois, seul Vinci isole la France ; ailleurs elle suit le dernier détail publié.
     const france = e.zones.find((z) => z.nom === "France");
-    expect(france.part).toBeCloseTo(((30787 / 74599) * 1000 + (3264.7 / 26940.2) * 1000) / 50, 6);
+    expect(france.part - france.partEstimee).toBeCloseTo((22505 / 55957) * 20, 6);
+    expect(france.partEstimee).toBeCloseTo(((7951 / 32686) * (2240 / 10335) + (8233 / 20482) * (3264.7 / 11155.4) + (330.2 / 1252.4) * (37 / 209.4)) * 20, 6);
+  });
+
+  it("dit quelle part est estimée, zone par zone, et sur quelle base", () => {
+    const e = expositionParZone(portefeuille);
+    expect(e.partEstimee).toBeCloseTo(e.zones.reduce((s, z) => s + z.partEstimee, 0), 9);
+    expect(e.partEstimee).toBeCloseTo((11612 / 55957 + 8233 / 20482 + (7951 + 5837) / 32686 + 1 + 0.39 / 100.01) * 20, 6);
+    for (const x of e.estimations) expect(x).toMatchObject({ nom: expect.any(String), libelle: expect.any(String), base: expect.any(String), part: expect.any(Number) });
+    expect(e.estimations.reduce((s, x) => s + x.part, 0)).toBeCloseTo(e.partEstimee, 6);
   });
 
   it("rend une carte vide sans position valorisable", () => {
-    expect(expositionParZone([])).toEqual({ zones: [], blocs: [], inconnu: 0, total: 0, societes: [] });
+    expect(expositionParZone([])).toEqual({ zones: [], inconnu: 0, total: 0, societes: [], estimations: [], partEstimee: 0 });
   });
 });

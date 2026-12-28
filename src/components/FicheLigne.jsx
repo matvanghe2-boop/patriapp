@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { ExternalLink, NotebookPen, CalendarDays, Coins, ListOrdered, Link2 } from "lucide-react";
+import { ExternalLink, NotebookPen, CalendarDays, Coins, ListOrdered, Link2, TrendingDown } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, ReferenceLine } from "recharts";
 import Modal from "./Modal";
 import AssetLogo, { urlLogo } from "./AssetLogo";
+import PositionsVendeuses from "./PositionsVendeuses";
 import { styleMarque } from "../lib/couleursMarques";
 import { eur, pct, pctPlain, nombre, valeurPosition, coutPosition, prixEnDevise, compact } from "../lib/finance";
 import { fetchHistory } from "../lib/api";
@@ -14,6 +15,7 @@ import { evenementsReference } from "../../shared/calendrierReference.js";
 import { rendementsQuotidiens, correlation } from "../lib/correlations";
 import { todayIso } from "../lib/finance";
 import { STATUTS_THESE } from "../lib/theses";
+import { estFonds } from "../lib/exposition";
 
 /**
  * Tout sur une ligne, au même endroit.
@@ -254,6 +256,13 @@ export default function FicheLigne({
             </>
           )}
         </Section>
+
+        {/* ── Vendeurs à découvert ── Rien pour un fonds : personne ne les déclare. */}
+        {!composition && !estFonds(position) && (
+          <Section icone={TrendingDown} titre="Positions vendeuses (VAD)">
+            <PositionsVendeuses symbole={ticker} />
+          </Section>
+        )}
 
         {/* ── Dividendes ── */}
         <Section icone={Coins} titre="Dividendes">

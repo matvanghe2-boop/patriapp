@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ShieldCheck, Globe2 } from "lucide-react";
 import { CarteFocalisable, CardLabel, PastilleEtat } from "./ui";
 import EtatVide from "./EtatVide";
+import Explication from "./performance/Explication";
 import { AnneauProgression } from "./graphiques";
 import { santePortefeuille, expositionGeographique, expositionParZone } from "../lib/portefeuilleSante";
 import { pctPlain, valeurPosition } from "../lib/finance";
@@ -49,13 +50,11 @@ function lignesPays(pays) {
 const dateLongue = (iso) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
-const COULEUR_BLOC = "#64748b";
-
 /** Une décimale sous 1 % : une zone réelle mais petite ne doit pas s'afficher « 0 % », comme si elle n'existait pas. */
 const partEnClair = (part) => pctPlain(part, part > 0 && part < 1 ? 1 : 0);
 
 /** Une ligne de la carte : libellé, barre, part. Avec `onClick`, un bouton qui tourne le globe. */
-function BarreGeo({ nom, part, couleur, onClick, choisie }) {
+function BarreGeo({ nom, part, partEstimee = 0, couleur, onClick, choisie }) {
   const Ligne = onClick ? "button" : "div";
   return (
     <Ligne
@@ -65,8 +64,10 @@ function BarreGeo({ nom, part, couleur, onClick, choisie }) {
       }`}
     >
       <span className="text-micro text-slate-400 leading-tight">{nom}</span>
-      <span className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
-        <span className="block h-full rounded-full" style={{ width: `${part}%`, background: couleur }} />
+      {/* Plein : publié. Estompé, au bout : estimé. */}
+      <span className="flex h-1.5 rounded-full bg-slate-800 overflow-hidden">
+        <span className={`block h-full ${partEstimee > 0 ? "" : "rounded-r-full"}`} style={{ width: `${part - partEstimee}%`, background: couleur }} />
+        {partEstimee > 0 && <span className="block h-full rounded-r-full" style={{ width: `${partEstimee}%`, background: couleur, opacity: 0.45 }} />}
       </span>
       <span className="text-micro font-data tabular-nums text-slate-400 text-right">{partEnClair(part)}</span>
     </Ligne>
@@ -249,9 +250,9 @@ export default function SantePortefeuille({ positions = [], secteursManuels = {}
 /**
  * Exposition par zone, d'après le chiffre d'affaires publié.
  *
- * Les BLOCS — ce qu'une société ne sépare pas, comme « EMEA » — viennent à
- * part, en gris, après les zones : mêlés à elles, ils passeraient pour une
- * région de plus.
+ * Ce qu'une société ne sépare pas (« EMEA ») est réparti entre les zones, sur
+ * la liste comme sur le globe. Cette part est estimée : les barres la montrent
+ * estompée, et le détail replié cite la base de chaque répartition.
  */
 export function ExpositionParZone({ expo }) {
   const [touchee, setTouchee] = useState(null);
@@ -261,7 +262,7 @@ export function ExpositionParZone({ expo }) {
     [expo.zones]
   );
   const choisie = zones.some((z) => z.nom === touchee) ? touchee : zones[0]?.nom;
-  if (expo.zones.length === 0 && expo.blocs.length === 0) {
+  if (expo.zones.length === 0) {
     return (
       <p className="text-micro text-slate-500 mt-1">
         Aucune zone connue : ces lignes sont des fonds hors catalogue, que l&apos;application ne
@@ -271,6 +272,13 @@ export function ExpositionParZone({ expo }) {
   }
   return (
     <>
+      {/* D'emblée : sans cela, on prendrait toute la carte pour du chiffre d'affaires. */}
+      {expo.partSiege + expo.partCotation > 0 && (
+        <p className="mt-1 text-micro text-slate-400">
+          Chiffre d&apos;affaires publié pour {pctPlain(expo.partChiffreAffaires, 0)} du portefeuille ; siège ou place de
+          cotation pour le reste.
+        </p>
+      )}
       <div className="volume-duo volume-duo-globe mt-2">
         {zones.length > 0 && (
           <Volume
@@ -282,20 +290,31 @@ export function ExpositionParZone({ expo }) {
         <div className={`flex flex-col ${tournable ? "gap-0.5" : "gap-1.5"}`}>
           {zones.map((z) => (
             <BarreGeo
-              key={z.nom} nom={z.nom} part={z.part} couleur={z.couleur}
+              key={z.nom} nom={z.nom} part={z.part} partEstimee={z.partEstimee} couleur={z.couleur}
               {...(tournable ? { onClick: () => setTouchee(z.nom), choisie: choisie === z.nom } : {})}
             />
           ))}
         </div>
       </div>
-      {expo.blocs.length > 0 && (
+      {expo.partEstimee > 0 && (
         <>
-          <p className="text-micro text-slate-500 mt-3 mb-1.5">Non séparé par les sociétés</p>
-          <div className="flex flex-col gap-1.5">
-            {expo.blocs.map((b) => (
-              <BarreGeo key={b.nom} nom={b.nom} part={b.part} couleur={COULEUR_BLOC} />
+          <p className="text-micro text-slate-400 mt-3">
+            {partEnClair(expo.partEstimee)} du portefeuille est estimé (partie estompée des barres) : la société ou
+            l&apos;indice y regroupe plusieurs zones.
+          </p>
+          <Explication titre="Sur quelles bases">
+            {expo.estimations.map((e) => (
+              <p key={`${e.nom}${e.libelle}`}>
+                <span className="text-slate-300">{e.nom}</span>, « {e.libelle} » ({e.part < 0.1 ? "moins de 0,1 %" : partEnClair(e.part)} du portefeuille) : {e.base.replace(/ (?=[%M])/g, "\u00a0")}.
+                {e.url && (
+                  <>
+                    {" "}
+                    <a href={e.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-slate-200">Source</a>
+                  </>
+                )}
+              </p>
             ))}
-          </div>
+          </Explication>
         </>
       )}
       {/* Sur quoi repose la carte : dit à l'écran, ligne par ligne d'origine. */}
@@ -308,7 +327,7 @@ export function ExpositionParZone({ expo }) {
               <span key={s.ticker}>
                 {i > 0 && ", "}
                 <a href={s.url} target="_blank" rel="noopener noreferrer" title={s.source} className="underline hover:text-slate-300">
-                  {s.societe} ({s.exercice})
+                  {s.societe} ({s.periode})
                 </a>
               </span>
             ))}
@@ -329,7 +348,7 @@ export function ExpositionParZone({ expo }) {
         )}
         {expo.partInconnue > 0 && (
           <p className="text-micro text-amber-300/90">
-            {pctPlain(expo.partInconnue, 0)} du portefeuille n&apos;a pas de zone connue (fonds hors
+            {pctPlain(expo.partInconnue, 0)} du portefeuille n&apos;a pas de zone connue (fonds ou pays hors
             catalogue). Ces lignes sont comptées à part, jamais réparties au prorata.
           </p>
         )}

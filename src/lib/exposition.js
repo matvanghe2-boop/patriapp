@@ -1,7 +1,7 @@
 import { valeurPosition } from "./finance";
 import { secteurDe, NON_CLASSE } from "./sectors";
 import { compositionDe, poidsSectorielsIndice, poidsPaysIndice } from "./compositionEtf";
-import { repartitionCaDe, partsDuChiffreAffaires, zoneDuPays } from "./chiffreAffairesZones";
+import { repartitionCaDe, partsDuChiffreAffaires, repartirSelon, zoneDuPays } from "./chiffreAffairesZones";
 import { placeDuTicker } from "../../shared/eligibilitePea.js";
 
 /**
@@ -119,9 +119,6 @@ export function partsGeographiques(positions = []) {
   return { parts, inconnu, total };
 }
 
-/** Bloc d'un indice dont la fiche ne détaille pas les pays. */
-export const BLOC_INDICE = "Autres pays (fiche d'indice)";
-
 /**
  * Parts par ZONE, d'après le chiffre d'affaires quand il est publié.
  *
@@ -133,16 +130,24 @@ export const BLOC_INDICE = "Autres pays (fiche d'indice)";
  *    le mieux qu'on sache, et l'écran le dit ;
  *  - « fiche », puis « cotation » : comme `partsGeographiques`.
  *
- * Une part porte SOIT une `zone`, SOIT un `bloc` — une ligne de la source qui
- * chevauche plusieurs zones, gardée telle quelle.
+ * Toute part a une `zone`. Quand la source en regroupe plusieurs (« EMEA »,
+ * « Autres pays »), la ligne est répartie selon la clé du catalogue et marquée
+ * `estimee` ; `estimations` cite chacune de ces lignes avec sa base. Un pays
+ * qu'aucune zone ne connaît rejoint l'inconnu, au lieu d'être rangé au hasard.
  */
 export function partsParZone(positions = []) {
   const parts = [];
+  const estimations = new Map();
   let inconnu = 0;
   let total = 0;
   const situer = (ticker, pays, valeur, origine) => {
     const zone = zoneDuPays(pays);
-    parts.push(zone ? { ticker, zone, valeur, origine } : { ticker, bloc: pays, valeur, origine });
+    if (zone) parts.push({ ticker, zone, valeur, origine });
+    else inconnu += valeur;
+  };
+  const citer = (nom, libelle, { base, urlBase }, valeur) => {
+    const cle = `${nom} · ${libelle}`;
+    estimations.set(cle, { nom, libelle, base, url: urlBase, valeur: (estimations.get(cle)?.valeur || 0) + valeur });
   };
   for (const p of positions || []) {
     const valeur = valeurPosition(p);
@@ -152,16 +157,24 @@ export function partsParZone(positions = []) {
 
     const repartition = repartitionCaDe(ticker);
     if (repartition) {
-      for (const { zone, bloc, part } of partsDuChiffreAffaires(repartition)) {
-        parts.push({ ticker, ...(zone ? { zone } : { bloc }), valeur: valeur * part, origine: "chiffre d'affaires" });
+      for (const { part, ...ou } of partsDuChiffreAffaires(repartition)) {
+        parts.push({ ticker, ...ou, valeur: valeur * part, origine: "chiffre d'affaires" });
       }
+      const ventes = repartition.lignes.reduce((s, l) => s + l.montant, 0);
+      for (const l of repartition.lignes) if (l.cle) citer(repartition.societe, l.libelle, l, (valeur * l.montant) / ventes);
       continue;
     }
     const composition = compositionDe(ticker);
     if (composition) {
       for (const [pays, part] of poidsPaysIndice(composition)) {
-        if (estPaysAgrege(pays)) parts.push({ ticker, bloc: BLOC_INDICE, valeur: valeur * part, origine: "siège" });
-        else situer(ticker, pays, valeur * part, "siège");
+        if (!estPaysAgrege(pays)) {
+          situer(ticker, pays, valeur * part, "siège");
+          continue;
+        }
+        for (const [zone, v] of repartirSelon(composition.reste.cle, valeur * part)) {
+          parts.push({ ticker, zone, valeur: v, origine: "siège", estimee: true });
+        }
+        citer(composition.indice, pays, composition.reste, valeur * part);
       }
       continue;
     }
@@ -177,7 +190,7 @@ export function partsParZone(positions = []) {
     }
     inconnu += valeur;
   }
-  return { parts, inconnu, total };
+  return { parts, inconnu, total, estimations: [...estimations.values()] };
 }
 
 export { NON_CLASSE };

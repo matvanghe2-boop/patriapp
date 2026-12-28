@@ -90,6 +90,16 @@ describe("ouverture par le service worker", () => {
     expect(ouverte).toBe(page("A"));
   });
 
+  it("relevé d'analyse : le réseau d'abord, la copie gardée seulement hors ligne", async () => {
+    garde.set("/analyse/instantane.json", "ancien");
+    reseau = () => apres(50, "nouveau");
+    expect(await demander("/analyse/instantane.json?v=1", "cors")).toBe("nouveau");
+    reseau = horsLigne;
+    expect(await demander("/analyse/instantane.json?v=1", "cors")).toBe("nouveau");
+    reseau = async () => new Response("panne", { status: 503 });
+    expect(await demander("/analyse/instantane.json?v=1", "cors")).toBe("nouveau");
+  });
+
   it("première visite : sans page gardée, celle du réseau", async () => {
     garde.clear();
     reseau = (c) => apres(4000, c === "/" ? page("B") : "code B");

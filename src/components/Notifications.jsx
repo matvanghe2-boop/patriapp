@@ -118,7 +118,8 @@ export default function Notifications({ reminders = [], setReminders, alertes = 
       onAcquitterEssai?.(r.subId);
       return;
     }
-    if (r.type === "agenda") {
+    // Le relevé d'analyse s'acquitte comme une date : une fois vu, il se tait.
+    if (r.type === "agenda" || r.type === "analyse") {
       onAcquitterAgenda?.(r.agendaId);
       return;
     }
@@ -216,7 +217,7 @@ export default function Notifications({ reminders = [], setReminders, alertes = 
           ) : (
             <div className="space-y-1.5">
               {[...alertes, ...reminders].map((r) => {
-                const due = ["alerte", "bilan", "essai", "agenda"].includes(r.type) ? true : isDue(r);
+                const due = ["alerte", "bilan", "essai", "agenda", "analyse"].includes(r.type) ? true : isDue(r);
                 return (
                   <div
                     key={r.id}
@@ -233,6 +234,8 @@ export default function Notifications({ reminders = [], setReminders, alertes = 
                           ? "Fin d'essai — onglet Abonnements"
                           : r.type === "agenda"
                           ? "Agenda de l'année — Dashboard"
+                          : r.type === "analyse"
+                          ? "Relevé de la semaine, PEA & Bourse, onglet Analyse"
                           : r.type === "alerte"
                           ? "Seuil de watchlist franchi"
                           : r.type === "monthly"
@@ -245,7 +248,7 @@ export default function Notifications({ reminders = [], setReminders, alertes = 
                         <Check size={13} />
                       </button>
                     )}
-                    {!["alerte", "bilan", "essai", "agenda"].includes(r.type) && (
+                    {!["alerte", "bilan", "essai", "agenda", "analyse"].includes(r.type) && (
                       <button onClick={() => removeReminder(r.id)} title="Supprimer" className="text-slate-500 hover:text-rose-400">
                         <Trash2 size={13} />
                       </button>

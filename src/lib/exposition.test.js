@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { partsSectorielles, poidsParSecteur, partsGeographiques, partsParZone, estFonds, BLOC_INDICE } from "./exposition";
+import { partsSectorielles, poidsParSecteur, partsGeographiques, partsParZone, estFonds } from "./exposition";
 import { INDICES, ETF_INDICE, SECTEUR_GICS, compositionDe } from "./compositionEtf";
 import { secteurDe, SECTEUR_YAHOO, SECTOR_HEX, NON_CLASSE } from "./sectors";
 
@@ -125,28 +125,42 @@ describe("parts géographiques", () => {
 describe("parts par zone", () => {
   const somme = (parts) => parts.reduce((s, p) => s + p.valeur, 0);
 
-  it("ne range plus Vusion en France : ses deux blocs publiés, rien au jugé", () => {
+  it("range Vusion là où elle vend : aucune zone publiée seule, tout est estimé dans les zones", () => {
     const { parts } = partsParZone([pos("VU.PA", 1000, { type: "Action" })]);
-    expect(parts.every((p) => p.origine === "chiffre d'affaires" && p.bloc && !p.zone)).toBe(true);
-    expect(parts.find((p) => p.bloc === "Amériques + Asie-Pacifique").valeur).toBeCloseTo((1057.4 / 1472.0) * 1000, 6);
+    expect(parts.every((p) => p.origine === "chiffre d'affaires" && p.zone)).toBe(true);
+    expect(parts.every((p) => p.estimee)).toBe(true);
+    expect(somme(parts.filter((p) => p.zone === "France"))).toBeCloseTo((330.2 / 1252.4) * (37 / 209.4) * 1000, 6);
+    const lointain = parts.filter((p) => p.zone === "Amériques" || p.zone === "Asie-Pacifique");
+    expect(somme(lointain)).toBeCloseTo((922.2 / 1252.4) * 1000, 6);
     expect(somme(parts)).toBeCloseTo(1000, 6);
   });
 
   it("répartit Vinci selon son tableau par zone", () => {
     const { parts } = partsParZone([pos("DG.PA", 1000)]);
     const zone = (z) => somme(parts.filter((p) => p.zone === z));
-    expect(zone("France")).toBeCloseTo((30787 / 74599) * 1000, 6);
-    expect(zone("Europe hors France")).toBeCloseTo(((7362 + 6485 + 3780 + 3297 + 7587) / 74599) * 1000, 6);
-    expect(somme(parts.filter((p) => p.bloc === "Reste du monde"))).toBeCloseTo((3805 / 74599) * 1000, 6);
+    expect(zone("France")).toBeCloseTo((22505 / 55957) * 1000, 6);
+    expect(zone("Europe hors France")).toBeCloseTo((21840 / 55957) * 1000, 6);
+    // La France et l'Europe sont publiées ; l'international hors Europe suit le détail du semestre.
+    expect(somme(parts.filter((p) => p.estimee))).toBeCloseTo((11612 / 55957) * 1000, 6);
+    expect(zone("Amériques")).toBeCloseTo((11612 / 55957) * (4301 / 7089) * 1000, 6);
   });
 
   it("situe un ETF d'après le siège des sociétés de son indice", () => {
     const { parts } = partsParZone([pos("PNAS.PA", 1000, { type: "ETF" }), pos("CW8.PA", 1000, { type: "ETF" })]);
     expect(parts.every((p) => p.origine === "siège")).toBe(true);
     const nasdaq = parts.filter((p) => p.ticker === "PNAS.PA");
-    expect(somme(nasdaq.filter((p) => p.zone === "Amériques"))).toBeCloseTo(((94.81 + 0.91) / 100.01) * 1000, 6);
-    // Le reste non détaillé d'une fiche reste un bloc.
-    expect(parts.filter((p) => p.bloc === BLOC_INDICE).map((p) => p.ticker)).toEqual(["PNAS.PA", "CW8.PA"]);
+    expect(somme(nasdaq.filter((p) => p.zone === "Amériques" && !p.estimee))).toBeCloseTo(((94.81 + 0.91) / 100.01) * 1000, 6);
+    // Le reste non détaillé d'une fiche entre dans les zones, marqué comme estimé.
+    const reste = (ticker) => somme(parts.filter((p) => p.ticker === ticker && p.estimee));
+    expect(reste("PNAS.PA")).toBeCloseTo((0.39 / 100.01) * 1000, 6);
+    expect(reste("CW8.PA")).toBeCloseTo((12.21 / 100) * 1000, 6);
+    expect(somme(parts)).toBeCloseTo(2000, 6);
+  });
+
+  it("un pays qu'aucune zone ne connaît reste inconnu, jamais rangé au hasard", () => {
+    const { parts, inconnu } = partsParZone([pos("ABC.PA", 100, { type: "Action", pays: "Atlantide" })]);
+    expect(parts).toEqual([]);
+    expect(inconnu).toBe(100);
   });
 
   it("garde la place de cotation pour une action hors catalogue, et ne perd rien", () => {

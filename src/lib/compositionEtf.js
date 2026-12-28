@@ -55,6 +55,14 @@ export const INDICES = {
       // La fiche ne détaille que les cinq premiers pays.
       "Autres pays développés": 12.21,
     },
+    // Ce reste, par zone : les six pays suivants, que détaille la fiche Amundi
+    // d'un ETF du même indice (Suisse 2,40, Allemagne 2,10, Pays-Bas 1,22,
+    // Espagne 0,95, Suède 0,85, Italie 0,75 ; Australie 1,56).
+    reste: {
+      cle: { "Europe hors France": 8.27, "Asie-Pacifique": 1.56 },
+      base: "réparti comme les pays suivants de l'indice, que détaille Amundi au 30 novembre 2026 : 8,27 % en Europe, 1,56 % en Australie",
+      urlBase: "https://www.amundietf.fr/pdfDocuments/monthly-factsheet/LU1681043599/FRA/FRA/INSTITUTIONNEL/ETF",
+    },
   },
   "Nasdaq-100": {
     // La fiche de Nasdaq ne publie que des industries ICB, sans pays ; celle
@@ -86,6 +94,10 @@ export const INDICES = {
       Canada: 0.91,
       "Royaume-Uni": 0.73,
       "Autres pays": 0.39,
+    },
+    reste: {
+      cle: { Amériques: 95.72, "Europe hors France": 3.9 },
+      base: "réparti comme les pays que la fiche détaille",
     },
   },
 };

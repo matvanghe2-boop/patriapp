@@ -39,8 +39,10 @@ import * as fundamentals from "./_lib/routes/fundamentals.js";
 import * as rates from "./_lib/routes/rates.js";
 import * as health from "./_lib/routes/health.js";
 import * as communique from "./_lib/routes/communique.js";
+import * as signaux from "./_lib/routes/signaux.js";
+import * as vad from "./_lib/routes/vad.js";
 
-const ROUTES = { quote, search, history, calendar, profile, fx, screen, fundamentals, rates, health, communique };
+const ROUTES = { quote, search, history, calendar, profile, fx, screen, fundamentals, rates, health, communique, signaux, vad };
 
 export const ACTIONS = Object.keys(ROUTES);
 

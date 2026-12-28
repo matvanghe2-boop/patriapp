@@ -7,6 +7,7 @@ import {
 import { Card, CardLabel, EmptyState, CARD_THEMES, SkeletonChart } from "./ui";
 import FicheFinanciere from "./FicheFinanciere";
 import FilActualite from "./FilActualite";
+import { CarteVad } from "./PositionsVendeuses";
 import AnalyseValeur from "./AnalyseValeur";
 import ComparaisonPairs from "./ComparaisonPairs";
 import ThermometreMarche from "./ThermometreMarche";
@@ -677,6 +678,10 @@ export default function Marche({ watchlist, setWatchlist, openRequest, positions
               )}
             </Card>
           )}
+
+          {/* Paris à la baisse déclarés à l'AMF. Rien pour un fonds ; monté une
+              fois la fiche lue, comme le fil d'actualité plus bas. */}
+          {profilLuPour === symbol && !isFund && <CarteVad symbole={symbol} />}
 
           {/* États financiers détaillés : ratios complets, quatre exercices
               publiés et consensus d'analystes. Chargés à part de la fiche

@@ -88,11 +88,22 @@ describe("SantePortefeuille", () => {
     render(<SantePortefeuille positions={[pos("VU.PA", 10, 100, { type: "Action" }), pos("AI.PA", 10, 100, { type: "Action" })]} />);
     // Chiffre d'affaires publié : la lecture par défaut, sources citées.
     expect(screen.getByText("Exposition par zone")).toBeInTheDocument();
-    expect(screen.getByText("Non séparé par les sociétés")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "VusionGroup (2025)" })).toBeInTheDocument();
+    // Plus de liste à part : tout est dans les zones, et la part estimée se dit.
+    expect(screen.queryByText("Non séparé par les sociétés")).toBeNull();
+    expect(screen.getByText(/est estimé/)).toBeInTheDocument();
+    expect(screen.getByText(/Moyen-Orient et l'Afrique pesaient 1 100 M€/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "VusionGroup (9 mois 2026)" })).toBeInTheDocument();
+    expect(screen.queryByText(/pour le reste/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Siège" }));
     expect(screen.getByText("Exposition par pays")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Siège" })).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("SantePortefeuille, sur quoi reposent les zones", () => {
+  it("annonce d'emblée la part placée sans chiffre d'affaires publié", () => {
+    render(<SantePortefeuille positions={[pos("VU.PA", 10, 100, { type: "Action" }), pos("MC.PA", 30, 100, { type: "Action" })]} />);
+    expect(screen.getByText(/Chiffre d'affaires publié pour 25 % du portefeuille ; siège ou place de cotation pour le reste/)).toBeInTheDocument();
   });
 });
 

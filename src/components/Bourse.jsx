@@ -32,6 +32,8 @@ import PerformanceTab from "./BoursePerformance";
 import FiscaliteSortie from "./FiscaliteSortie";
 import Screener from "./Screener";
 import SantePortefeuille from "./SantePortefeuille";
+import AnalyseLignes from "./analyse/AnalyseLignes";
+import Sensibilites from "./analyse/Sensibilites";
 import { SortButton, LignePosition, tendance, DailyVariation } from "./TableauPositionsOutils";
 import AntiPanicModal, { PANIC_THRESHOLD_PCT } from "./AntiPanicModal";
 import PeaFiscalWidget from "./PeaFiscalWidget";
@@ -804,7 +806,21 @@ export default function Bourse() {
       */}
       {subTab === "analyse" && (
       <ParTranches premiere={1}>
+      {/* Les sociétés une par une d'abord, le portefeuille comme un tout ensuite. */}
+      <AnalyseLignes
+        positions={bourse.positions}
+        replie={replie("analyseLignes")}
+        onBasculer={basculer("analyseLignes")}
+        onOuvrirMarche={openInMarche}
+      />
+
       <SantePortefeuille positions={bourse.positions} secteursManuels={secteursManuels} />
+
+      <Sensibilites
+        positions={bourse.positions}
+        replie={replie("sensibilites")}
+        onBasculer={basculer("sensibilites")}
+      />
 
       {/* Remplace le simulateur d'ordre : celui-ci ne traitait qu'une ligne à
           la fois, alors que vendre une position modifie le poids de toutes les

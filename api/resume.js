@@ -3,6 +3,7 @@ import { exigerUtilisateur } from "./_lib/auth.js";
 import { construireChaine } from "../shared/adaptateursLLM.js";
 import { PROMPT_RESUME, construireResume, verifierChiffres } from "../shared/resumePublication.js";
 import { PROMPT_ANALYSE, fourchetteValorisation } from "../shared/valorisation.js";
+import { MAX_CONSTAT, MAX_CONSTATS, PROMPT_DOSSIER, controlerRedaction } from "../shared/analyse/redaction.js";
 import { urlDocumentAutorisee, texteDocument, texteLisiblePdf } from "./_lib/sources/infoFinanciere.js";
 import { ficheComplete } from "./_lib/yahooFondamentaux.js";
 import { isValidSymbol } from "./_lib/yahoo.js";
@@ -210,11 +211,42 @@ async function analyser(req, res) {
   });
 }
 
+/**
+ * Mode « dossier » : relier en quelques phrases les constats du moteur
+ * d'analyse. Le modèle n'apporte aucun fait. Chaque phrase est contrôlée
+ * ensuite, et tombe si elle cite un nombre absent des constats ou si elle
+ * conseille. Sans modèle, l'écran garde les constats du code.
+ */
+async function redigerDossier(req, res) {
+  const { symbole, constats } = req.body ?? {};
+  if (typeof symbole !== "string" || !symbole.trim()) throw httpError(400, "Symbole manquant.");
+  if (!Array.isArray(constats) || constats.length === 0 || constats.length > MAX_CONSTATS || constats.some((c) => typeof c !== "string" || c.length > MAX_CONSTAT)) {
+    throw httpError(400, "Constats manquants ou trop longs.");
+  }
+  const adaptateurs = construireChaine(process.env);
+  if (adaptateurs.length === 0) return res.status(200).json({ disponible: false, motif: "Aucun fournisseur de modèle configuré." });
+
+  for (const adaptateur of adaptateurs) {
+    try {
+      const sortie = await adaptateur.envoyer({
+        systeme: PROMPT_DOSSIER,
+        messages: [{ role: "utilisateur", contenu: constats.map((c) => `- ${c}`).join("\n") }],
+      });
+      const redaction = controlerRedaction(lireJsonModele(sortie?.contenu), constats);
+      if (redaction) return res.status(200).json({ disponible: true, symbole: symbole.trim(), modele: adaptateur.nom, ...redaction });
+    } catch {
+      /* fournisseur suivant */
+    }
+  }
+  return res.status(200).json({ disponible: false, motif: "Aucun modèle n'a rendu de texte vérifiable." });
+}
+
 async function handler(req, res) {
   const debut = Date.now();
   await exigerUtilisateur(req);
 
   if (req.body?.mode === "analyse") return analyser(req, res);
+  if (req.body?.mode === "dossier") return redigerDossier(req, res);
 
   const { symbole, url, texte, guidancePrecedente = null } = req.body ?? {};
   if (typeof symbole !== "string" || !symbole.trim()) {

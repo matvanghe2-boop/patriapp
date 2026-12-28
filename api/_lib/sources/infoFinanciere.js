@@ -37,6 +37,7 @@
  */
 
 import { cached } from "../http.js";
+import { lireTextePdf } from "../pdf.js";
 import { lireAgenda, typerLibelle } from "./agendaCommunique.js";
 
 const URL_DEPOTS =
@@ -550,13 +551,8 @@ export async function texteDocument(url) {
   if (tampon.length > TAILLE_MAX_DOCUMENT) throw new Error("Document trop volumineux");
   if (tampon.subarray(0, 5).toString("latin1") !== "%PDF-") throw new Error("Document non PDF");
 
-  // Le module interne, et non le point d'entrée du paquet : celui-ci lance
-  // un fichier de démonstration quand il se croit exécuté directement, ce
-  // qui arrive selon la façon dont il est chargé. Import différé : seul un
-  // calendrier contenant des valeurs françaises paie son chargement.
-  const { default: pdfParse } = await import("pdf-parse/lib/pdf-parse.js");
-  const { text } = await pdfParse(tampon, { max: PAGES_MAX });
-  return text || "";
+  // Un document à la fois, file commune avec les déclarations de l'AMF.
+  return lireTextePdf(tampon, { pages: PAGES_MAX });
 }
 
 /**

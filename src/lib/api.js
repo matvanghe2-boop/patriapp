@@ -323,3 +323,33 @@ export async function analyserValeur({ symbole, donnees }) {
   if (!res.ok) throw new Error(body.error || "Analyse indisponible pour le moment.");
   return body;
 }
+
+/**
+ * Signaux publics d'une valeur : opérations des dirigeants, positions vendeuses
+ * et presse. Seuls le symbole et le nom de la société partent. Chaque source
+ * porte son propre état : une panne se lit, elle ne passe pas pour un silence.
+ */
+export async function fetchSignaux(symbol, nom = "") {
+  const res = await fetch(marche("signaux", { symbol, nom: nom ?? "" }));
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body?.presse) throw new Error(body?.error || "Signaux indisponibles pour le moment.");
+  return body;
+}
+
+/**
+ * Synthèse rédigée d'un dossier. `constats` : des phrases sur la SOCIÉTÉ, déjà
+ * écrites par le moteur. Rien ne dit qu'elle est détenue, ni combien.
+ */
+export async function redigerDossier({ symbole, constats }) {
+  const { supabase, isSupabaseConfigured } = await import("./supabaseClient");
+  const jeton = isSupabaseConfigured ? (await supabase.auth.getSession()).data?.session?.access_token : null;
+  const res = await fetch(`${BASE}/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) },
+    body: JSON.stringify({ mode: "dossier", symbole, constats }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new Error("Connecte-toi à ton compte pour obtenir la synthèse rédigée.");
+  if (!res.ok) throw new Error(body.error || "Synthèse indisponible pour le moment.");
+  return body;
+}

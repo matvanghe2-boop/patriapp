@@ -243,6 +243,22 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Relevé d'analyse, refait chaque semaine : le réseau d'abord. Servi depuis le
+  // cache, il gardait toute la session un relevé vieux de plusieurs semaines.
+  if (url.pathname.startsWith("/analyse/")) {
+    event.respondWith(
+      caches.open(CACHE_COQUILLE).then(async (cache) => {
+        const reponse = await fetch(request).catch(() => null);
+        if (reponse?.status === 200) {
+          event.waitUntil(cache.put(request, reponse.clone()));
+          return reponse;
+        }
+        return (await cache.match(request)) || reponse || Response.error();
+      })
+    );
+    return;
+  }
+
   event.respondWith(
     caches.open(CACHE_COQUILLE).then(async (cache) => {
       const enCache = await cache.match(request);
