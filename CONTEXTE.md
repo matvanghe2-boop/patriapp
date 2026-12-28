@@ -209,6 +209,7 @@ Aucune.
 - La suite de tests a besoin d'un délai Testing Library de 5 s.
 - **Vérification de fin de tour** : un `package.json` modifié et non commité relance TOUTE la suite (474 s, pour 420 permises) ; d'où `node scripts/…` sans alias npm pour le moteur d'analyse.
   Suite entière plus vite : deux `vitest run --shard` en parallèle, 215 s.
+- **Node fixé à 24.x en production** (`engines`, 2026-12-28) : « >=18 » laissait Vercel prendre Node 26, où `pdf-parse` ne lit plus aucun PDF. Avant de monter : ajouter la version à la CI et relire un vrai PDF.
 - **pdf-parse ne lit qu'un document à la fois** (2026-12-28) : lancées ensemble, 5 lectures sur 16 échouent (« bad XRef entry »). Passer par `lireTextePdf` (`api/_lib/pdf.js`).
 - **Yahoo se vide sans prévenir** (2026-12-28) : `TotalRevenue`, `EBITDA` et `DilutedEPS` ne répondaient plus, sans erreur ; la fiche perdait marges et PER passés. `completerExercice`
   les reconstitue ; `OperatingRevenue` seul est faux (ventes avant remises). Cours hebdomadaires : Paris daté du dimanche, New York du lundi (`rendementsHebdo`).

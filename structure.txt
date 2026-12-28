@@ -76,6 +76,7 @@ api/resume.test.js
 api/search.test.js
 api/signaux.test.js
 api/vad.test.js
+api/versionNode.test.js
 data/listes/fr-small.txt
 data/listes/rapport.json
 data/listes/russell2000.txt
