@@ -159,6 +159,7 @@ Aucune.
   et ne tourne qu'au clic sur une zone, ce que rien n'indique.
 - Clé de VusionGroup (« Amériques et Asie-Pacifique », 97 % aux Amériques) : elle vient de la presse. La société ne sépare les deux nulle part (rapports, planches de l'assemblée et foire aux questions
   relus le 2026-12-28). Schneider a publié 2025 dans son nouveau découpage, mais sa page refuse la lecture automatique (403) : ne pas contourner.
+- Import de relevés (`api/parse-pdf.js`) : passe encore un `Buffer` à `pdf-parse`. Un PDF de plus de 30 Ko se lit bien (21 sur 21), un tout petit peut échouer. Même remède, une ligne.
 - Écarté par l'utilisateur (2026-12-28), ne pas reproposer : un signal quand une société publie un trimestriel plus récent que ses chiffres par zone.
 - À vérifier par l'utilisateur, moteur d'analyse : la justesse des dossiers sur ses vraies lignes ; si la présentation lui plaît, sur son téléphone ; la lecture IA avec son compte, une fois en ligne ;
   la première exécution de la tâche GitHub du dimanche. À lui de dire s'il faut retirer les six notes que l'essai n'a pas démontrées (le plan disait « on la retire »).
@@ -209,8 +210,9 @@ Aucune.
 - La suite de tests a besoin d'un délai Testing Library de 5 s.
 - **Vérification de fin de tour** : un `package.json` modifié et non commité relance TOUTE la suite (474 s, pour 420 permises) ; d'où `node scripts/…` sans alias npm pour le moteur d'analyse.
   Suite entière plus vite : deux `vitest run --shard` en parallèle, 215 s.
-- **Node fixé à 24.x en production** (`engines`, 2026-12-28) : « >=18 » laissait Vercel prendre Node 26, où `pdf-parse` ne lit plus aucun PDF. Avant de monter : ajouter la version à la CI et relire un vrai PDF.
-- **pdf-parse ne lit qu'un document à la fois** (2026-12-28) : lancées ensemble, 5 lectures sur 16 échouent (« bad XRef entry »). Passer par `lireTextePdf` (`api/_lib/pdf.js`).
+- **Un petit PDF se lit mal depuis un `Buffer`** (2026-12-28) : `pdf-parse` lit à côté quand Node range le fichier dans sa réserve partagée, au hasard (10 déclarations sur 12 en ligne). Passer par
+  `lireTextePdf` (`api/_lib/pdf.js`), qui donne une copie en `Uint8Array`. Ni les lectures simultanées ni Node 26 n'étaient en cause, contrairement à ce que dit le commit fea2c53.
+- **Node fixé à 24.x en production** (`engines`) : « >=18 » laissait Vercel changer seul de version. Pour monter, ajouter d'abord la version à la CI (`api/versionNode.test.js`).
 - **Yahoo se vide sans prévenir** (2026-12-28) : `TotalRevenue`, `EBITDA` et `DilutedEPS` ne répondaient plus, sans erreur ; la fiche perdait marges et PER passés. `completerExercice`
   les reconstitue ; `OperatingRevenue` seul est faux (ventes avant remises). Cours hebdomadaires : Paris daté du dimanche, New York du lundi (`rendementsHebdo`).
 - **Ne pas lancer deux suites de tests en même temps**, ni finir un tour pendant qu'une suite tourne en arrière-plan (la
