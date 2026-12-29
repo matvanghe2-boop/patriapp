@@ -40,6 +40,9 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
   tickers. Horizon reçoit un contexte **anonymisé** (pourcentages, base 100) ; le mode « montants réels » est désactivé par
   défaut, derrière un consentement, avec bandeau permanent et bouton « Voir ce qui est envoyé ».
 - La synchro Supabase **n'est pas une sauvegarde** : l'export JSON est la seule copie de secours (rappel après 30 jours).
+- **« Depuis le début » se mesure sur l'argent versé** (2026-12-29) : (valeur − versements nets) ÷ versements nets (`performanceSurInvesti`), donc latent, réalisé, dividendes et frais.
+  Le rendement hors versements depuis le premier relevé trompait (+8,9 % pour +15,4 % gagnés) : il reste en petit dessous, et sert toujours aux autres périodes et à Comparer.
+  Les taux par an, eux, partent de la valeur du premier relevé (`computeXIRR`) : les dates des versements d'avant sont inconnues.
 - Corriger la poche cash crée un **ajustement de solde**, pas un versement (les versements entrent dans la performance).
 - Variation du jour mesurée depuis la clôture de la veille de chaque ligne, pas depuis un relevé interne.
 - Rééquilibrage par poids cibles ligne par ligne, qui remplace l'ancien simulateur d'ordre ligne à ligne.
@@ -184,6 +187,7 @@ Aucune.
 - `public/orbit-header.js` et `orbit-splash.js` se fabriquent dans Orbit (`npm run modules`), corrections de Patrium comprises : ne pas les modifier ici.
 - À vérifier par l'utilisateur : la fluidité des objets 3D sur son téléphone, et s'ils lui plaisent sur ses propres chiffres. À lui de dire aussi si
   les planètes doivent avancer seules (« Prélevé au N » change sans geste) et si les proportions visibles en mode discret lui conviennent.
+- À vérifier par l'utilisateur : son « Total versé » (Bourse, plafond de versements PEA). Jamais saisi, il est estimé par prix de revient + cash et oublie les gains déjà encaissés avant.
 - À vérifier par l'utilisateur : si le découpage de Performance lui convient, sur ses vraies données et son téléphone.
 - À vérifier par l'utilisateur : « Rétablir depuis une sauvegarde » (Bourse → Performance → Corriger l'historique) sur son compte. Les relevés recalculés
   postérieurs à sa sauvegarde gardent leur valeur de clôture : l'original n'existe plus.

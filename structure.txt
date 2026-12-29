@@ -447,6 +447,7 @@ src/components/performance/OutilsHistorique.jsx
 src/components/performance/Risque.jsx
 src/components/performance/TriParLigne.jsx
 src/components/performance/decoupage.test.jsx
+src/components/performance/performanceInvesti.test.jsx
 src/components/refonte.test.jsx
 src/components/scenes.test.jsx
 src/components/tauxPrudent.test.jsx

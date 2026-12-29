@@ -1976,13 +1976,21 @@ export function triPosition(position, operations = [], options = {}) {
   return { tri: tauxRendementInterne(flux), complet: true, approxime, quantiteJournal, quantitePosition };
 }
 
-export function computeXIRR(history) {
-  if (!history || history.length < 2) return null;
+/**
+ * Le premier flux est la VALEUR du premier relevé, pas l'argent versé avant
+ * lui : on ignore à quelles dates il l'a été. Le compter comme versé ce
+ * jour-là attribuait au suivi les gains d'avant, et gonflait le taux.
+ */
+export function computeXIRR(releves) {
+  const debut = (releves || []).findIndex((h) => h.valeur > 0);
+  if (debut === -1) return null;
+  const history = releves.slice(debut);
+  if (history.length < 2) return null;
   const daysSpan = (toDate(history[history.length - 1].date) - toDate(history[0].date)) / DAY_MS;
   if (daysSpan < MIN_DAYS_FOR_ANNUALIZATION) return null;
   const flows = [];
   let prevCapital = history[0].capital ?? 0;
-  if (prevCapital > 0) flows.push({ date: history[0].date, amount: -prevCapital });
+  flows.push({ date: history[0].date, amount: -history[0].valeur });
   for (let i = 1; i < history.length; i++) {
     const delta = (history[i].capital ?? prevCapital) - prevCapital;
     if (Math.abs(delta) > 0.01) flows.push({ date: history[i].date, amount: -delta });
@@ -2175,6 +2183,20 @@ export function computeAlphaBeta(history, benchmarkKey = "sp500") {
   const alphaAnnualized = (Math.pow(1 + alphaDaily, 252) - 1) * 100;
 
   return { beta, alphaAnnualizedPct: alphaAnnualized, n };
+}
+
+/**
+ * Gain total rapporté à l'argent versé (%), au dernier relevé.
+ *
+ * `capital` est le cumul NET des versements, pas le prix de revient des titres
+ * détenus : le gain compte donc le latent, les ventes déjà faites, les
+ * dividendes et les frais. À distinguer de `computeTWR`, qui part du premier
+ * relevé et ignore tout ce qui a été gagné avant le début du suivi.
+ */
+export function performanceSurInvesti(history) {
+  const dernier = history?.[history.length - 1];
+  if (!(dernier?.valeur > 0) || !(dernier.capital > 0)) return null;
+  return ((dernier.valeur - dernier.capital) / dernier.capital) * 100;
 }
 
 /**

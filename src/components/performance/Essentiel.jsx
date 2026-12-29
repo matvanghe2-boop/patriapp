@@ -3,7 +3,7 @@ import { Activity, RefreshCw } from "lucide-react";
 import { Card, CardLabel, EmptyState, CARD_THEMES } from "../ui";
 import ResultatParLigne from "../ResultatParLigne";
 import {
-  eur, eurSigne, pct, nombre, computeTWR, computeXIRR, computeTSR, computeRollingPerformance, filterHistoryByRange, formatDateShort,
+  eur, eurSigne, pct, nombre, computeTWR, computeXIRR, computeTSR, computeRollingPerformance, performanceSurInvesti, filterHistoryByRange, formatDateShort,
   MARKET_BENCHMARKS, MIN_DAYS_FOR_ANNUALIZATION,
 } from "../../lib/finance";
 import { resultatsParLigne } from "../../lib/resultatLignes";
@@ -49,14 +49,14 @@ function chiffresCles(history, operations) {
     {
       id: "argent", libelle: "Par an, sur ton argent", valeur: xirr == null ? "—" : pct(xirr), ton: tonSigne(xirr),
       detail: xirr == null ? attente : (
-        <>Taux par an de ton argent, selon la date de chaque versement (XIRR). S'il dépasse l'autre taux, tu as versé au bon moment.</>
+        <>Taux par an de ton argent depuis le début du suivi, selon la date de chaque versement (XIRR). S'il dépasse l'autre taux, tu as versé au bon moment.</>
       ),
     },
     {
       id: "dividendes", libelle: "Part des dividendes", valeur: tsr ? `+${nombre(tsr.withDividends - tsr.withoutDividends)} pts` : "—",
       detail: tsr && (
         <>
-          Ce que les dividendes ajoutent depuis le début : {pct(tsr.withDividends)} avec, {pct(tsr.withoutDividends)} sans.{" "}
+          Ce que les dividendes ajoutent depuis le début du suivi : {pct(tsr.withDividends)} avec, {pct(tsr.withoutDividends)} sans.{" "}
           <span className="ghost-blur">{eur(tsr.dividendsInPeriod, 2)}</span> perçus.
         </>
       ),
@@ -66,7 +66,9 @@ function chiffresCles(history, operations) {
 
 /** La réponse à « où j'en suis ? » : la courbe, trois taux, et chaque action. */
 export default function Essentiel({ bourse, operations, history, historyPerf, assezDHistorique, periode, setPeriode, suivi, bourseHistory, setBourseHistory, recalcul }) {
-  const performances = useMemo(() => computeRollingPerformance(history), [history]);
+  const glissantes = useMemo(() => computeRollingPerformance(history), [history]);
+  // « Tout » se mesure sur l'argent versé : le suivi a pu commencer après les premiers gains.
+  const performances = useMemo(() => glissantes && { ...glissantes, sinceOrigin: performanceSurInvesti(history) }, [glissantes, history]);
   const releves = useMemo(() => filterHistoryByRange(history, periode), [history, periode]);
   const relevesPerf = useMemo(() => filterHistoryByRange(historyPerf, periode), [historyPerf, periode]);
   const chiffres = useMemo(() => chiffresCles(history, operations), [history, operations]);
@@ -106,7 +108,13 @@ export default function Essentiel({ bourse, operations, history, historyPerf, as
             </p>
             <ChoixPeriode periode={periode} setPeriode={setPeriode} annee={annee} performances={performances} />
             {suivi.erreur && <p className="text-micro text-amber-300/80 mt-2">{suivi.erreur}</p>}
-            {performance == null && (
+            {periode === "MAX" && glissantes?.sinceOrigin != null && (
+              <p data-testid="performance-suivi" className="text-micro text-slate-400 mt-2">
+                « Tout » : gain total sur l&apos;argent versé, ventes et dividendes compris. Les autres périodes : tes placements
+                seuls, hors versements. Mesuré ainsi depuis le début du suivi ({formatDateShort(history[0].date)}) : {pct(glissantes.sinceOrigin)}.
+              </p>
+            )}
+            {performance == null && periode !== "MAX" && (
               <p className="text-micro text-amber-300/90 mt-2">Ton suivi est plus court que cette période : la courbe montre tout ce qui existe.</p>
             )}
             <CourbeValeur releves={releves} relevesPerf={relevesPerf} operations={operations} />
