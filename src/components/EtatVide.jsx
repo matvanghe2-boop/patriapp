@@ -2,7 +2,7 @@ import {
   PiggyBank, TrendingUp, NotebookPen, Repeat, Target, Wallet, Search, CalendarDays, LineChart, Coins,
   ListOrdered, Home,
 } from "lucide-react";
-import { Illustration } from "./volume/Decors";
+import { Illustration } from "./volume/Illustration";
 
 /**
  * État vide, avec de quoi en sortir.

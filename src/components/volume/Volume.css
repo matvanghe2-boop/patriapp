@@ -453,12 +453,6 @@
   font-weight: 700;
   fill: #3f3527;
 }
-.decor-illustration {
-  width: auto;
-  max-width: 8rem;
-  height: 6rem;
-  object-fit: contain;
-}
 .decor-plante {
   transform-origin: 50% 90%;
   animation: decor-plante 0.7s cubic-bezier(0.3, 1.6, 0.5, 1);

@@ -465,6 +465,7 @@ src/components/ui.jsx
 src/components/volume/Calque.jsx
 src/components/volume/Chiffre.jsx
 src/components/volume/Decors.jsx
+src/components/volume/Illustration.jsx
 src/components/volume/Rendu.jsx
 src/components/volume/Volume.css
 src/components/volume/Volume.jsx

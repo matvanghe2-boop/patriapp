@@ -219,6 +219,8 @@ Aucune.
 - Mode discret : les paliers des badges et « Cap des … franchi » laissent deviner une fourchette de patrimoine (choix à faire).
 
 ## Pièges connus
+- `vitest run --changed` ne voit pas les tests qui lisent les fichiers avec `fs` (`feuilleDeStyle.test.js`) : après un nouvel import de style ou de composant, les lancer à la main.
+  `EtatVide` part au démarrage par `ui.jsx` : n'y importer ni `Volume.css` ni `volume/images.js`.
 - **`VERCEL_URL` ne suffit pas** comme origine autorisée (c'est l'URL du déploiement, pas le domaine) : utiliser
   `VERCEL_PROJECT_PRODUCTION_URL`, sinon les routes POST (import PDF, Horizon) répondent « Origine non autorisée ».
 - Les fichiers de test à côté des endpoints sont exclus par `.vercelignore` (sinon déployés comme vraies fonctions publiques).

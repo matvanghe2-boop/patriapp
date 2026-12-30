@@ -1,11 +1,10 @@
-import { useState } from "react";
 import { Calque, TextePose } from "./Calque";
 import { PLACES, adresse } from "./images";
 import "./Volume.css";
 
 /**
- * Les petits décors rendus dans Blender : logo, feuillet daté, drapeau, écrans
- * vides. Tous muets pour un lecteur d'écran : le texte d'à côté dit déjà tout.
+ * Les petits décors rendus dans Blender : logo, feuillet daté, drapeau (celui des
+ * écrans vides est dans Illustration.jsx). Tous muets pour un lecteur d'écran : le texte d'à côté dit déjà tout.
  */
 
 const scene = (objet) => ({ "--ratio": PLACES[objet].cadre[0] / PLACES[objet].cadre[1] });
@@ -44,37 +43,5 @@ export function Drapeau({ plante = false, className = "" }) {
     <div className={`decor ${plante ? "decor-plante" : ""} ${className}`} style={scene("drapeau")} aria-hidden="true">
       <Calque objet="drapeau" nom="corps" />
     </div>
-  );
-}
-
-const ILLUSTRATIONS = {
-  epargne: "tirelire-corps",
-  bourse: "illustrations-barres",
-  notes: "illustrations-carnet",
-  abonnements: "illustrations-cartes",
-  objectifs: "drapeau-corps",
-  liquidites: "illustrations-portefeuille",
-  recherche: "illustrations-loupe",
-  calendrier: "calendrier-corps",
-  graphique: "illustrations-courbe",
-  dividendes: "illustrations-pieces",
-  operations: "illustrations-recu",
-  maison: "maison-etape12",
-};
-
-/** L'image d'un écran vide ; `secours`, le pictogramme au trait, si elle ne se charge pas. */
-export function Illustration({ sujet, secours }) {
-  const [panne, setPanne] = useState(false);
-  if (panne || !ILLUSTRATIONS[sujet]) return secours;
-  return (
-    <img
-      loading="lazy"
-      decoding="async"
-      src={adresse(ILLUSTRATIONS[sujet])}
-      alt=""
-      draggable={false}
-      onError={() => setPanne(true)}
-      className="decor-illustration"
-    />
   );
 }
