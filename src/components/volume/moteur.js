@@ -2,6 +2,7 @@ import * as T from "three";
 import { appareilEconome, effetsVivants } from "../../lib/mouvement";
 import { defilementEnCours } from "../../lib/decorCalme";
 import { quandLibre } from "../../lib/tempsMort";
+import { VEILLE, eveille, imageDue } from "./cadence";
 import { compiler } from "./compilation";
 import { PI, TOUR, couleur, vec, vider } from "./formes";
 
@@ -13,7 +14,7 @@ import { PI, TOUR, couleur, vec, vider } from "./formes";
  * un simple canvas 2D, où l'on recopie l'image rendue pour lui.
  *
  * Rien ne tourne pour rien : une vue hors de l'écran ne dessine pas, un objet
- * au repos (les médailles) se rendort, et la boucle s'arrête quand plus
+ * sans geste ni nouvelle donnée se rendort (voir cadence.js), et la boucle s'arrête quand plus
  * personne n'a rien à dessiner. Animations coupées, effets sobres ou appareil
  * économe : une image fixe, redessinée seulement quand les données changent.
  *
@@ -158,6 +159,8 @@ export function creerVue(cadre, definition, donnees, { pret, evenement, panne } 
     but: null,
     t: 0,
     force: 3,
+    eveil: VEILLE,
+    trace: JSON.stringify(donnees),
     /** Les matières sont-elles compilées ? Interrogée à chaque image tant que non. */
     prete: () => false,
     actif: 0,
@@ -171,7 +174,12 @@ export function creerVue(cadre, definition, donnees, { pret, evenement, panne } 
       v.force = 4;
       lancer();
     },
-    /** Pour un objet au repos : le faire vivre `duree` secondes. */
+    /** Un geste, une donnée, un retour à l'écran : l'objet revit quelques secondes. */
+    veiller() {
+      v.eveil = VEILLE;
+      v.reveiller();
+    },
+    /** Une animation en cours : pas de sommeil avant `duree` secondes. */
     animer(duree) {
       v.actif = Math.max(v.actif, duree);
       lancer();
@@ -218,7 +226,8 @@ export function creerVue(cadre, definition, donnees, { pret, evenement, panne } 
     v.camera.lookAt(regard);
     v.camera.updateProjectionMatrix();
     for (const l of v.etiquettes) l.demi = null;
-    v.reveiller();
+    // Le téléphone pivoté : la montagne a le temps de se recentrer avant de se rendormir.
+    v.veiller();
   }
 
   function installer() {
@@ -271,7 +280,7 @@ export function creerVue(cadre, definition, donnees, { pret, evenement, panne } 
       if (!v.ecran) return;
       if (v.scene) {
         v.surEntree?.();
-        v.reveiller();
+        v.veiller();
       } else if (!v.demandee) {
         v.demandee = true;
         // Chacun son tour : trois objets sur un même écran se construisaient
@@ -299,7 +308,7 @@ export function creerVue(cadre, definition, donnees, { pret, evenement, panne } 
     x0 = e.clientX;
     v.lacet += d;
     v.vitesse = d;
-    v.reveiller();
+    v.veiller();
   };
   const lacher = () => {
     v.prise = false;
@@ -316,7 +325,10 @@ export function creerVue(cadre, definition, donnees, { pret, evenement, panne } 
     window.addEventListener("pointerup", lacher);
     window.addEventListener("pointercancel", lacher);
   };
-  const survoler = () => v.surSurvol?.();
+  const survoler = () => {
+    v.surSurvol?.();
+    if (v.scene) v.veiller();
+  };
   cadre.addEventListener("pointerdown", saisir);
   cadre.addEventListener("pointerenter", survoler);
 
@@ -337,6 +349,10 @@ export function creerVue(cadre, definition, donnees, { pret, evenement, panne } 
       v.donnees = nouvelles;
       if (!v.scene) return;
       if (definition.cle && definition.cle(nouvelles) !== v.cle) construire();
+      // Un écran qui se redessine sans rien changer ne réveille pas l'objet.
+      const trace = JSON.stringify(nouvelles);
+      if (trace !== v.trace) v.veiller();
+      v.trace = trace;
       v.reveiller();
     },
     detruire() {
@@ -381,14 +397,18 @@ function doitDessiner(v) {
   if (defilementEnCours() && !v.prise) return null;
   if (!v.prete()) return null;
   if (v.calme) return --v.force >= 0;
-  if (!v.o.repos) return true;
-  return (
-    --v.force >= 0 || v.actif > 0 || v.prise || Math.abs(v.vitesse) > 0.0008 || Math.abs(v.lacet) > 0.004
-  );
+  if (v.o.repos) return --v.force >= 0 || v.actif > 0 || v.prise || Math.abs(v.vitesse) > 0.0008 || Math.abs(v.lacet) > 0.004;
+  return --v.force >= 0 || eveille(v);
 }
 
 function boucle(maintenant) {
   image = 0;
+  let tenu = false;
+  for (const v of VUES) tenu ||= v.prise;
+  if (!imageDue(maintenant - avant, tenu)) {
+    lancer();
+    return;
+  }
   const dt = Math.min(0.05, (maintenant - avant) / 1000 || 0.016);
   avant = maintenant;
   const calme = immobile();
@@ -425,6 +445,7 @@ function libre(posees, x, y, l) {
 function dessiner(v, dt) {
   if (!v.calme) v.t += dt;
   v.actif = Math.max(0, v.actif - dt);
+  v.eveil = Math.max(0, v.eveil - dt);
   if (!v.prise) {
     // Sans animation, l'objet lâché reprend sa pose d'un coup au lieu de se figer en route.
     v.vitesse = v.calme ? 0 : v.vitesse * 0.94;
@@ -451,7 +472,6 @@ function dessiner(v, dt) {
   rendu.render(v.scene, v.camera);
   v.pinceau.clearRect(0, 0, v.pw, v.ph);
   v.pinceau.drawImage(rendu.domElement, 0, 0, v.pw, v.ph, 0, 0, v.pw, v.ph);
-  v.toile.toggleAttribute("data-montant", !!v.montantVisible);
 
   const posees = [];
   for (const l of v.etiquettes) {

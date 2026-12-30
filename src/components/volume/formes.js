@@ -154,23 +154,6 @@ export function fondre(liste) {
   return g;
 }
 
-/** Lingot : une boîte arrondie dont le dessus est plus étroit que la base. */
-export function formeLingot(L = 1.7, H = 0.42, W = 0.72) {
-  const g = boite(L, H, W, 0.055, 4);
-  const { position: p, normal: n } = g.attributes;
-  const v = new T.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    const h = p.getY(i) / H + 0.5;
-    p.setX(i, p.getX(i) * (1 - 0.13 * h));
-    p.setZ(i, p.getZ(i) * (1 - 0.24 * h));
-    v.fromBufferAttribute(n, i);
-    if (Math.abs(v.y) < 0.8) v.y += 0.2;
-    v.normalize();
-    n.setXYZ(i, v.x, v.y, v.z);
-  }
-  return g;
-}
-
 /** Pièce de monnaie : un flan et son listel. */
 export const formePiece = (r = 0.3, h = 0.07, facettes = 40) =>
   tourner(

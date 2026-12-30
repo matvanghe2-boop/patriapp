@@ -8,3 +8,4 @@ dist
 
 # graphify (carte du code pour Claude, regénérée en local)
 graphify-out/
+__pycache__/

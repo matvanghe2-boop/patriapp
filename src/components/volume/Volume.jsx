@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { chargerScene } from "./catalogue";
 import { volumePossible } from "./support";
 import { quandLibre } from "../../lib/tempsMort";
+import Rendu, { estRendu } from "./Rendu";
 import "./Volume.css";
 
 /** Distance à l'écran où l'on commence à télécharger l'objet. */
 const APPROCHE = "500px 0px";
 
 /**
- * Un objet 3D dans un écran.
+ * Un objet en volume dans un écran : image rendue dans Blender (Rendu.jsx) quand
+ * elle suffit, 3D directe quand il faut tourner autour ou que sa forme même
+ * vient des chiffres (montagne, globe, planètes, trieuse, médailles).
  *
  * `scene` est son nom dans catalogue.js, `donnees` ce qu'il montre. La taille
  * vient de la classe `volume-<scene>` (Volume.css) : le cadre l'occupe dès le
@@ -25,7 +28,22 @@ const APPROCHE = "500px 0px";
  * l'objet tombe ensuite en panne ; `surJour` relaie ce que la
  * scène annonce (le jour montré par les planètes).
  */
-export default function Volume({
+export default function Volume(props) {
+  return estRendu(props.scene) ? <ImageRendue {...props} /> : <VolumeDirect {...props} />;
+}
+
+function ImageRendue({ secours = null, children, ...reste }) {
+  const [panne, setPanne] = useState(false);
+  if (panne) return secours;
+  return (
+    <>
+      <Rendu {...reste} surPanne={() => setPanne(true)} />
+      {children}
+    </>
+  );
+}
+
+function VolumeDirect({
   scene,
   donnees,
   libelle,

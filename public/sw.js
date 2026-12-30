@@ -44,7 +44,8 @@
 // v11 : modules du réseau Orbit 2.1.0.
 // v12 : la page gardée s'ouvre sans attendre le réseau.
 // v13 : le pingouin d'Orbit ne s'anime plus quand il est éveillé.
-const VERSION = "patrium-v13";
+// v14 : nouveau logo, et les images des objets (webp) gardées comme les fragments.
+const VERSION = "patrium-v14";
 const CACHE_COQUILLE = `${VERSION}-coquille`;
 
 // Copie des alertes de cours, déposée par l'appli (src/lib/alertesFermees.js) :
@@ -55,7 +56,7 @@ const ADRESSE_ALERTES = "/alertes-actives";
 // Le strict minimum pour afficher quelque chose hors ligne. Les fragments
 // (chunks) générés par Vite portent un nom haché à chaque build : les lister
 // ici serait vain, ils sont mis en cache au fil de l'eau par le `fetch`.
-const RESSOURCES_INITIALES = ["/", "/index.html", "/manifest.json", "/icon-192.png", "/icon-512.png"];
+const RESSOURCES_INITIALES = ["/", "/index.html", "/manifest.json", "/icon-192.png", "/logo.svg"];
 
 /**
  * Les fragments que la page réclame à l'ouverture, lus dans la page elle-même.
@@ -200,7 +201,7 @@ function estCoquille(url) {
     // `.mjs` : le worker de pdf.js (import des relevés du compte courant).
     // Sans lui en cache, l'import échouait hors ligne alors que tout le
     // reste de la lecture se fait dans le navigateur.
-    /\.(?:m?js|css|woff2?|png|svg|ico|webmanifest|json)$/.test(url.pathname)
+    /\.(?:m?js|css|woff2?|png|webp|svg|ico|webmanifest|json)$/.test(url.pathname)
   );
 }
 

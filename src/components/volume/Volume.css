@@ -21,7 +21,7 @@
   position: absolute;
   inset: 8% 6% 0;
   z-index: -1;
-  background: radial-gradient(50% 46% at 50% 62%, rgb(var(--halo) / 0.2), transparent 100%);
+  background: radial-gradient(50% 38% at 50% 62%, rgb(var(--halo) / 0.2), transparent 100%);
 }
 .volume canvas {
   position: absolute;
@@ -29,11 +29,6 @@
   width: 100%;
   height: 100%;
   display: block;
-}
-
-/* Un montant gravé dans l'image, en mode discret : flou tant que l'objet n'a pas été redessiné. */
-.ghost-mode .volume canvas[data-montant] {
-  filter: blur(14px);
 }
 
 /* Étiquettes accrochées à un point de l'objet. */
@@ -307,4 +302,178 @@
   .volume-duo-planetes {
     grid-template-columns: 1fr 560px;
   }
+}
+
+/* ═══════════════════ OBJETS RENDUS DANS BLENDER ════════════════════════════
+ * Des images en calques (Rendu.jsx). La scène garde les proportions de la
+ * caméra et tient dans le cadre : une place en pourcentage y est exacte.
+ */
+.rendu {
+  container-type: size;
+  cursor: default;
+}
+.rendu:active {
+  cursor: default;
+}
+.rendu-scene {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(100cqw, 100cqh * var(--ratio));
+  aspect-ratio: var(--ratio);
+  opacity: 0;
+  transform: translate(-50%, -46%) scale(0.95);
+  transition:
+    opacity 0.45s ease-out,
+    transform 0.7s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.rendu-scene.rendu-pret {
+  opacity: 1;
+  transform: translate(-50%, -50%) perspective(900px) rotateY(calc(var(--penche, 0) * 7deg));
+}
+/* Le mur du coffre va jusqu'aux bords de la carte, la porte reste entière. */
+.volume-coffre .rendu-scene {
+  width: max(100cqw, 100cqh * var(--ratio), min(158cqw, 148cqh * var(--ratio)));
+}
+.volume-coffre .rendu-scene.rendu-pret {
+  transform: translate(-50%, -50%);
+}
+.rendu-scene :is(img, svg),
+.rendu-calque,
+.rendu-aiguille {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+.rendu-calque,
+.rendu-scene svg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.rendu-aiguille {
+  width: 100%;
+}
+.rendu-attend {
+  visibility: hidden;
+}
+
+/* Le montant frappé dans l'or : l'ombre au-dessus, la lumière sur le bord du bas. */
+.rendu-gravure {
+  /* Pas Georgia : ses chiffres à l'ancienne, bas et inégaux, ne se lisaient plus. */
+  font-family: "Times New Roman", Times, serif;
+  font-weight: 700;
+  fill: #3d2102;
+}
+.rendu-gravure-bord {
+  fill: #ffe7a0;
+}
+/* Le temps que React redessine « PATRIUM », le montant est déjà flou. */
+.ghost-mode .rendu-montant {
+  filter: blur(14px);
+}
+
+.rendu-tombe {
+  animation: rendu-tombe 1.15s cubic-bezier(0.5, 0, 0.9, 0.6) 3 both;
+}
+@keyframes rendu-tombe {
+  0% {
+    transform: translateY(-45%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    transform: translateY(34%);
+  }
+}
+.rendu-gonfle {
+  transform-origin: 50% 96%;
+  animation: rendu-gonfle 1.15s ease-out 3;
+}
+@keyframes rendu-gonfle {
+  0%,
+  62% {
+    transform: none;
+  }
+  72% {
+    transform: scale(1.025, 0.965);
+  }
+  84% {
+    transform: scale(0.99, 1.015);
+  }
+}
+
+.rendu-filet {
+  position: absolute;
+  width: 1.6%;
+  translate: -50% 0;
+  background: repeating-linear-gradient(#ffc04d 0 4px, #d9820f 4px 6px, #f7a823 6px 9px);
+  background-size: 100% 18px;
+  border-radius: 2px;
+}
+.rendu-coule {
+  animation: rendu-coule 0.35s linear 16;
+}
+@keyframes rendu-coule {
+  to {
+    background-position-y: 18px;
+  }
+}
+
+/* ── Petits décors (Decors.jsx) ── */
+.decor {
+  position: relative;
+  aspect-ratio: var(--ratio);
+  flex-shrink: 0;
+}
+.decor :is(img, svg) {
+  position: absolute;
+  max-width: none;
+}
+.decor svg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.decor-mois {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: #fff6dc;
+}
+.decor-jour {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  fill: #12283f;
+}
+.decor-semaine {
+  font-weight: 700;
+  fill: #3f3527;
+}
+.decor-illustration {
+  width: auto;
+  max-width: 8rem;
+  height: 6rem;
+  object-fit: contain;
+}
+.decor-plante {
+  transform-origin: 50% 90%;
+  animation: decor-plante 0.7s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes decor-plante {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-mouvement="complet"]) .decor-plante {
+    animation: none;
+  }
+}
+:root[data-mouvement="reduit"] .decor-plante {
+  animation: none;
 }

@@ -1,158 +1,10 @@
 import * as T from "three";
-import { PI, TOUR, boite, couleur, disque, matiere, melanger, mesh, toile, tourner } from "../formes";
+import { PI, TOUR, boite, couleur, matiere, melanger, mesh, toile } from "../formes";
+import { MOIS } from "../cadence";
 
-/** Stratégie et abonnements — la boussole et les planètes. */
-
-// ─── Boussole ────────────────────────────────────────────────────────────────
-
-function roseDesVents() {
-  return toile(1024, 1024, (x, w) => {
-    const c = w / 2;
-    x.fillStyle = "#fdf6e6";
-    x.fillRect(0, 0, w, w);
-    x.translate(c, c);
-    x.fillStyle = "#4b3b2a";
-    for (let i = 0; i < 72; i++) {
-      x.save();
-      x.rotate((i * PI) / 36);
-      x.fillRect(-2, -c + 18, i % 9 ? 3 : 7, i % 9 ? 26 : 46);
-      x.restore();
-    }
-    for (let i = 0; i < 8; i++) {
-      const petite = i % 2 === 1;
-      x.save();
-      x.rotate((i * PI) / 4);
-      for (const s of [-1, 1]) {
-        x.beginPath();
-        x.moveTo(0, petite ? -210 : -330);
-        x.lineTo(s * (petite ? 42 : 58), -60);
-        x.lineTo(0, 0);
-        x.fillStyle = petite ? (s < 0 ? "#c9b38b" : "#8f7a54") : s < 0 ? "#fb7185" : "#9f1239";
-        x.fill();
-      }
-      x.restore();
-    }
-    x.fillStyle = "#3b2c1e";
-    x.font = '700 92px "Fraunces Variable", Georgia, serif';
-    x.textAlign = "center";
-    x.textBaseline = "middle";
-    for (const [lettre, p, q] of [
-      ["N", 0, -1],
-      ["E", 1, 0],
-      ["S", 0, 1],
-      ["O", -1, 0],
-    ])
-      x.fillText(lettre, p * 392, q * 392 + 6);
-  });
-}
-
-export const boussole = {
-  options: {
-    boite: [2.75, 2.35],
-    regard: [0, 0.12, 0],
-    direction: [0, 1.15, 1],
-    champ: 22,
-    berce: 0.16,
-    sol: -0.2,
-    ombre: 2,
-  },
-  construire(g, v) {
-    const laiton = matiere.laiton();
-    const boitier = [
-      [0, -0.2],
-      [1.02, -0.2],
-      [1.12, -0.12],
-      [1.14, 0.1],
-      [1.1, 0.2],
-      [1.02, 0.22],
-      [0.97, 0.17],
-      [0.97, 0.06],
-      [0, 0.06],
-    ];
-    g.add(mesh(tourner(boitier, 96, 0.02), laiton));
-    const cadran = mesh(
-      new T.CircleGeometry(0.965, 72),
-      matiere.mat("#ffffff", { map: roseDesVents(), roughness: 0.8 }),
-      0,
-      0.068,
-      0
-    );
-    cadran.rotation.x = -PI / 2;
-    cadran.castShadow = false;
-    g.add(cadran);
-
-    const aiguille = new T.Group();
-    aiguille.position.y = 0.14;
-    g.add(aiguille);
-    for (const [s, m] of [
-      [0, matiere.email("#e11d48")],
-      [PI, matiere.acier()],
-    ]) {
-      const h = new T.Shape();
-      h.moveTo(-0.085, 0);
-      h.lineTo(0, 0.8);
-      h.lineTo(0.085, 0);
-      const forme = new T.ExtrudeGeometry(h, {
-        depth: 0.018,
-        bevelEnabled: true,
-        bevelSize: 0.008,
-        bevelThickness: 0.008,
-        bevelSegments: 2,
-      });
-      forme.rotateX(-PI / 2);
-      const o = mesh(forme, m);
-      o.rotation.y = s;
-      aiguille.add(o);
-    }
-    aiguille.add(
-      mesh(
-        tourner(
-          [
-            [0, 0],
-            [0.1, 0],
-            [0.1, 0.05],
-            [0.05, 0.09],
-            [0, 0.1],
-          ],
-          32
-        ),
-        laiton
-      )
-    );
-    const verre = mesh(new T.SphereGeometry(1.75, 64, 20, 0, TOUR, 0, 0.59), matiere.verre(), 0, -1.25, 0);
-    verre.castShadow = false;
-    verre.renderOrder = 4;
-    const anneau = mesh(new T.TorusGeometry(0.25, 0.035, 14, 48), laiton, 0, 0.02, -1.52);
-    anneau.rotation.x = PI / 2 - 0.15;
-    g.add(verre, mesh(disque(0.12, 0.26, 32, 0.03).rotateX(PI / 2), laiton, 0, 0, -1.24), anneau);
-
-    // L'aiguille oscille, se cale, puis est dérangée de temps en temps.
-    let angle = 1.8;
-    let elan = 0;
-    let cap = 0.35;
-    let attente = 2;
-    return (t, dt) => {
-      if (v.calme) {
-        aiguille.rotation.y = 0.35;
-        return;
-      }
-      attente -= dt;
-      if (attente < 0) {
-        attente = 5 + Math.random() * 2;
-        cap = 0.35 + (Math.random() - 0.5) * 1.5;
-      }
-      elan += ((cap - angle) * 14 - elan * 1.5) * dt;
-      angle += elan * dt;
-      aiguille.rotation.y = angle;
-    };
-  },
-};
+/** Abonnements — les planètes. */
 
 // ─── Planètes ────────────────────────────────────────────────────────────────
-
-const JOURS_PAR_SECONDE = 0.9;
-/** Après un geste sur le curseur, la ronde attend ce temps avant de repartir. */
-const PAUSE = 4;
 
 function halo() {
   return toile(256, 256, (x, w) => {
@@ -250,18 +102,24 @@ export const planetes = {
 
     let jour = v.donnees.impose.jour;
     let geste = v.donnees.impose.geste;
-    let pause = PAUSE;
+    let pause = MOIS.pause;
     let annonce = null;
+    // Le mois défile une fois, puis l'objet se repose sur le jour demandé.
+    let parcouru = 0;
     return (t, dt) => {
       const { impose } = v.donnees;
       if (impose.geste !== geste) {
         geste = impose.geste;
         jour = impose.jour;
-        pause = PAUSE;
+        pause = MOIS.pause;
+        parcouru = 0;
       } else if (pause > 0) pause -= dt;
-      else if (!v.calme) {
-        jour += dt * JOURS_PAR_SECONDE;
+      else if (!v.calme && parcouru < nbJours) {
+        v.animer(1);
+        parcouru += dt * MOIS.joursParSeconde;
+        jour += dt * MOIS.joursParSeconde;
         if (jour >= nbJours + 1) jour = 1;
+        if (parcouru >= nbJours) jour = impose.jour;
       }
       if (v.calme) jour = impose.jour;
       const entier = Math.min(nbJours, Math.floor(jour));

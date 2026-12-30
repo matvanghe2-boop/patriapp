@@ -391,15 +391,16 @@ describe("Badges", () => {
 describe("montant gravé dans l'image", () => {
   it("se floute dès l'appui sur l'œil, sans attendre que l'objet soit redessiné", () => {
     const lire = (motif) => Object.entries(motif);
+    // Plus aucune scène 3D ne grave de montant : seul un objet rendu le fait, en vrai texte.
     const scenes = lire(import.meta.glob("./scenes/*.js", { query: "?raw", import: "default", eager: true }));
-    const graveurs = scenes.filter(([, code]) => /texteGrave\(/.test(code));
-    expect(graveurs.length).toBeGreaterThan(0);
-    // La scène dit que son image porte un montant, le moteur le marque sur le canevas, la feuille de style le floute.
-    for (const [, code] of graveurs) expect(code).toMatch(/v\.montantVisible = !v\.discret/);
-    const [[, moteur]] = lire(import.meta.glob("./moteur.js", { query: "?raw", import: "default", eager: true }));
-    expect(moteur).toMatch(/drawImage\([^;]+;\s+v\.toile\.toggleAttribute\("data-montant", !!v\.montantVisible\)/);
+    expect(scenes.length).toBeGreaterThan(0);
+    for (const [, code] of scenes) expect(code).not.toMatch(/texteGrave\(/);
+    // Le texte gravé porte la marque, la feuille de style le floute dès que <body> passe en mode discret.
+    const [[, rendu]] = lire(import.meta.glob("./Rendu.jsx", { query: "?raw", import: "default", eager: true }));
+    expect(rendu.match(/texteGrave\(/g)).toHaveLength(1);
+    expect(rendu).toMatch(/<g className=\{`rendu-gravure \$\{discret \? "" : "rendu-montant"\}`\}>/);
     const style = readFileSync("src/components/volume/Volume.css", "utf8");
-    expect(style).toMatch(/\.ghost-mode \.volume canvas\[data-montant\] \{\s+filter: blur\(/);
+    expect(style).toMatch(/\.ghost-mode \.rendu-montant \{\s+filter: blur\(/);
   });
 });
 

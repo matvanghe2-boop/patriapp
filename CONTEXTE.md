@@ -71,10 +71,15 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
   graphique des indices, qui ne changeait que son propre texte (la courbe compte toujours les dividendes).
 - **Écartés par l'utilisateur** (2026-12-22), ne pas reproposer : plusieurs comptes, bilan fiscal annuel, ordres en devise ; en 3D :
   téléscripteur, cloche, arbre, taureau et ours, ville. La boule de neige a été retirée : le sablier la remplace.
-- **Objets 3D** (`src/components/volume/`) : three.js **0.128.0 exact** (le rendu validé sur maquettes change avec les versions), chargé à la
-  demande et importé seulement dans ce dossier. Un seul contexte WebGL, recopié dans des canvas 2D : les navigateurs en limitent le nombre.
-  Rien ne se dessine hors écran ; image fixe avec les animations coupées. Sans WebGL, `<Volume>` rend son `secours`
-  (l'ancien visuel) et aucun chiffre ne vit seulement dans l'objet. Mode discret : étiquettes floutées, lingot gravé « PATRIUM », coffre fermé.
+- **Objets en volume** (`src/components/volume/`), deux familles depuis le 2026-12-30 :
+  - **Rendus dans Blender** (lingot, tirelire, balance, coffre, sablier, maison, boussole, décors, logo) : des calques WebP que des transformations CSS déplacent (`Rendu.jsx`,
+    `rendus/`). Ni three.js ni WebGL. Pour en changer un : `scripts/blender/rendre.py` (ou `logo.py`), puis `livrer.py`. Caméra sans perspective exprès : les places calculées
+    par Blender (`places.json`) restent exactes. Livrets turquoise et bourse or sur la balance, comme les piles d'à côté.
+  - **3D directe** (montagne, globe, planètes, trieuse, médailles, piles) : three.js **0.128.0 exact** (le rendu validé sur maquettes change avec les versions), chargé à la demande et
+    importé seulement dans ce dossier. Un seul contexte WebGL, recopié dans des canvas 2D. 30 images par seconde au plus, puis sommeil sans geste (`cadence.js`).
+  - Pour les deux : rien ne bouge hors écran ; image fixe avec les animations coupées ; aucun chiffre ne vit seulement dans l'objet. Mode discret : étiquettes floutées, lingot
+    « PATRIUM », coffre fermé. Écarté : garder les scènes en mémoire entre deux visites (réouverture déjà entre 24 et 106 ms).
+- **Logo** (2026-12-30, choisi par l'utilisateur) : « A vert, deux tons », P en or brossé et émail vert. Le pingouin de l'en-tête vient d'Orbit : il ne se touche pas.
 - **« Annuler » s'enregistre** : `usePersistentState` ignore l'état lu au chargement seulement tant que rien ne l'a remplacé. Avant
   un geste qui réécrit des données en masse : `copieAvant(raison)` (`gestesEnMasse.test.jsx`).
 - **Alertes appli fermée sans serveur d'envoi** : le service worker est réveillé par le navigateur (`periodicsync`), donc Chrome et
@@ -93,7 +98,7 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
   `sansColonnes` (`lib/axeDeDates.js`) : sinon recharts mesure à l'écran le texte de chaque jour, plusieurs secondes. Longues listes : `AuDefilement.jsx`, un
   lot puis la suite en descendant ou au bouton. Dates et montants répétés : `lib/formats.js`, jamais `toLocaleDateString` dans une boucle. L'œil : une classe sur `<body>` seulement (`montantsMasques.js`).
 - **Ouvrir sans attendre le réseau** (2026-12-27), à ne pas défaire :
-  - Service worker (v13) : la page gardée d'abord, la nouvelle en arrière-plan, puis le bandeau « Recharger ». Après une mise en ligne, l'ancienne version s'ouvre donc une fois
+  - Service worker (v14) : la page gardée d'abord, la nouvelle en arrière-plan, puis le bandeau « Recharger ». Après une mise en ligne, l'ancienne version s'ouvre donc une fois
     (accepté par l'utilisateur). La nouvelle page n'est gardée qu'avec TOUT son code, onglets compris : le build en publie la liste (`/assets/code-….json`, désignée par
     `<meta name="code">`, qui sert de numéro de version). Sinon les onglets cassent hors ligne. En économie de données : seulement ce que l'appareil avait déjà.
   - Session : celle de l'appareil ouvre l'appli (`sessionLocale.js`), son renouvellement suit. « Se déconnecter » la retire ici même sans réseau.
@@ -108,6 +113,10 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 - Horizon : 9 jalons livrés, 543 tests, vérifié contre Gemini ; décisions actées au §12 de `HORIZON_SPEC.md`.
 
 ## État actuel
+- **Nouveau logo et sept objets rendus dans Blender** (2026-12-30), **en ligne**. Icônes du site refaites, logo à la connexion, feuillet daté, drapeau d'objectif atteint, illustrations
+  des écrans vides. Processeur ÷4, avant → après (`scripts/banc-objets.mjs`) : arrivée de la maison 556 → 0 ms de blocage ; au repos, coffre et sablier ne demandent plus aucune image ;
+  planètes 46 → 0,4 % du processeur. 1,1 Mo d'images en tout, 300 Ko au plus par objet, chargées à la demande. L'ouverture de l'onglet Projet, elle, bloque toujours autour d'une seconde (÷4).
+  Relecteur : refusé (porte du coffre affichée entrouverte pendant son chargement en mode discret, planètes éveillées 40 s, mesure de la maison fausse) ; corrigé, sans nouvelle relecture.
 - **Trois ajouts à Bourse** (2026-12-28), livrés avec le moteur d'analyse : recherche européenne d'abord ; courbe des positions vendeuses sur la fiche d'une ligne, dans Marché et dans le
   dossier d'analyse (275 titres du fichier réel rejoués, aucun écart avec le total recalculé) ; zones estimées réunies aux zones publiées. Écrans vus à 375 et 1200 px, critiqués une fois puis corrigés.
 - **Moteur d'analyse des valeurs** (2026-12-28) : livré par la branche `claude/moteur-analyse`. 736 sociétés sur 739 notées, 92 % des critères évaluables ; sur 24 valeurs
@@ -133,7 +142,7 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
   `modeDemo` doit rester le **premier import de `main.jsx`**. Modules Orbit 2.0.0 en même temps.
 - **Ouverture et onglets accélérés** (2026-12-23, en ligne), mesurés par `node scripts/banc-fluidite.mjs <build> charge|onglets` : téléphone lent simulé,
   première ouverture 16,4 → 9 à 10 s, réouverture 13,4 → 5 à 6 s ; première visite d'un onglet 0,8 → 0,12 à 0,16 s.
-- **Douze objets 3D** (2026-12-22, en ligne), de l'Accueil aux Badges. Tests : `lib/volume.test.js`, `volume/ecrans.test.jsx`.
+- **Douze objets en volume** (2026-12-22, en ligne), de l'Accueil aux Badges. Tests : `lib/volume.test.js`, `lib/rendus.test.js`, `volume/*.test.*`.
   Dans `serieRelief`, `valeur` et `capital` se lisent, `crete` et `roche` se dessinent : ne pas les mélanger.
 - **Performance découpée** (2026-12-22, `src/components/performance/`, en ligne) : 9,9 → 2,8 écrans de téléphone au plus ; `decoupage.test.jsx` retrouve chaque carte.
 - **En ligne depuis le 2026-12-22** : résultat net par année, aperçu avant import (`ApercuImport.jsx`), « Anciens ordres à recalculer »
@@ -157,6 +166,9 @@ L'appli démarre vide (jeu d'exemple sur demande, annoncé comme inventé).
 Aucune.
 
 ## Prochaines étapes / idées en attente
+- À vérifier par l'utilisateur, logo et objets du 2026-12-30 : si les designs lui plaisent ; l'icône installée sur son téléphone ; la fluidité sur son téléphone (iPhone et Safari non essayés).
+- Vus en passant, non corrigés : **en mode discret, le total au centre de l'anneau « Allocation d'actifs » reste lisible** (`RepartitionEtCourbe.jsx` : c'est un texte SVG, que
+  `.ghost-blur` ne masque pas) ; Simulation affiche « 1.7000000000000002 % » au taux annuel d'un livret.
 - À vérifier par l'utilisateur, trois ajouts du 2026-12-28 : la lisibilité du globe et de la courbe sur son téléphone ; l'ordre des résultats sur ses propres recherches.
 - Vus en passant, non corrigés : dans la fiche d'une ligne, l'axe de « Un an de cours » écrit des euros sous un cours en dollars (Apple) ; le globe des zones ne montre qu'une étiquette à la fois
   et ne tourne qu'au clic sur une zone, ce que rien n'indique.

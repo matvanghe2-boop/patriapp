@@ -1,5 +1,6 @@
 /**
- * Les objets 3D, chacun derrière un import à la demande.
+ * Les objets en 3D directe, chacun derrière un import à la demande. Les autres
+ * sont des images rendues dans Blender (Rendu.jsx).
  *
  * three.js pèse à lui seul plus que tout le premier écran : il n'est téléchargé
  * qu'au moment où un objet approche de l'écran (voir Volume.jsx), et une seule
@@ -7,25 +8,16 @@
  * une scène (`ecrans.test.jsx` le vérifie).
  */
 const FAMILLES = {
-  accueil: () => import("./scenes/accueil"),
   comptes: () => import("./scenes/comptes"),
   bourse: () => import("./scenes/bourse"),
-  projets: () => import("./scenes/projets"),
   reperes: () => import("./scenes/reperes"),
   medailles: () => import("./scenes/medailles"),
 };
 
 export const SCENES = {
-  balance: "accueil",
-  lingot: "accueil",
-  tirelire: "accueil",
   trieuse: "comptes",
-  coffre: "comptes",
   montagne: "bourse",
   globe: "bourse",
-  sablier: "projets",
-  maison: "projets",
-  boussole: "reperes",
   planetes: "reperes",
   medaille: "medailles",
   vitrine: "medailles",

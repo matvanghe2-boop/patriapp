@@ -2,6 +2,7 @@ import { useState, useId } from "react";
 import { Lock, Mail, LogIn, UserPlus, AlertCircle, CheckCircle2, KeyRound, ArrowLeft, ShieldCheck } from "lucide-react";
 import { useAuth } from "../lib/AuthContext";
 import { isSupabaseConfigured } from "../lib/supabaseClient";
+import { Logo } from "./volume/Decors";
 import { LOCAL_ONLY_FLAG } from "../lib/modeLocal";
 import { translateAuthError, assessPassword, MIN_PASSWORD_LENGTH } from "../lib/authErrors";
 
@@ -97,6 +98,7 @@ export default function Login() {
         </div>
 
         <div className="relative max-w-md">
+          <Logo className="h-44 xl:h-52 w-auto mb-8" />
           <p className="font-display text-[2rem] leading-[1.15] text-slate-50 text-balance">
             Ton patrimoine, calculé sur ton appareil.
           </p>
@@ -130,6 +132,7 @@ export default function Login() {
       <div className="min-h-screen lg:min-h-0 flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="text-center mb-6">
+          <Logo className="h-28 w-auto mx-auto mb-3 lg:hidden" />
           <h1 className="font-display text-2xl text-slate-50 lg:hidden">
             Patri<span className="text-amber-400">um</span>
           </h1>

@@ -1,13 +1,9 @@
 import * as T from "three";
-import { pasLingots, repartirPieces } from "../../../lib/volume";
+import { repartirPieces } from "../../../lib/volume";
 import {
   PI,
-  TOUR,
   boite,
-  borner,
-  couleur,
   disque,
-  formeLingot,
   formePiece,
   hasard,
   lisser,
@@ -19,7 +15,7 @@ import {
   vec,
 } from "../formes";
 
-/** Compte courant et livrets — la trieuse de pièces et le coffre. */
+/** Compte courant — la trieuse de pièces. */
 
 // ─── Trieuse ─────────────────────────────────────────────────────────────────
 
@@ -159,6 +155,7 @@ export const trieuse = {
         for (const i of file.splice(0)) poser(tubes[i]);
         return;
       }
+      if (file.length || enVol.length) v.animer(1);
       attente -= dt;
       if (file.length && attente <= 0) {
         attente = 0.075;
@@ -204,186 +201,6 @@ export const trieuse = {
         }
         o.m.position.set(o.x, o.y, 0);
       }
-    };
-  },
-};
-
-// ─── Coffre ──────────────────────────────────────────────────────────────────
-
-/** Trente places de lingots, en pyramide sur trois rangs de profondeur, les plus basses d'abord. */
-const PLACES_LINGOTS = [];
-for (let y = 0; y < 4; y++) {
-  for (let z = 0; z < 3; z++) {
-    for (let x = 0; x < 4 - y; x++)
-      PLACES_LINGOTS.push([(x - (3 - y) / 2) * 0.8, -1.01 + y * 0.255, -1.3 - z * 0.72]);
-  }
-}
-
-/** Donnees : { total }. En mode discret, la porte se referme. */
-export const coffre = {
-  options: {
-    boite: [6.6, 5],
-    regard: [-0.6, 0.02, 0],
-    direction: [0.2, 0.1, 1],
-    champ: 26,
-    berce: 0.1,
-    ombre: 6,
-    soleilEn: [4, 6, 8],
-    soleil: 1.3,
-  },
-  construire(g, v) {
-    const acier = matiere.acier({ roughness: 0.3 });
-    const bleu = matiere.metal("#2f3c86", { metalness: 0.7, roughness: 0.36 });
-    const or = matiere.or();
-    const couche = (o) => {
-      o.rotation.x = PI / 2;
-      return o;
-    };
-
-    // Le mur et l'intérieur.
-    const mur = new T.Shape();
-    mur.moveTo(-14, -9);
-    mur.lineTo(14, -9);
-    mur.lineTo(14, 9);
-    mur.lineTo(-14, 9);
-    const trou = new T.Path();
-    trou.absarc(0, 0, 2.02, 0, TOUR, true);
-    mur.holes.push(trou);
-    g.add(
-      mesh(
-        new T.ExtrudeGeometry(mur, { depth: 0.7, bevelEnabled: false, curveSegments: 64 }),
-        bleu,
-        0,
-        0,
-        -0.75
-      )
-    );
-    g.add(
-      couche(
-        mesh(
-          tourner(
-            [
-              [2.02, -0.6],
-              [2.02, 0.12],
-              [2.12, 0.17],
-              [2.34, 0.17],
-              [2.4, 0.1],
-              [2.4, -0.05],
-            ],
-            96,
-            0.03
-          ),
-          acier
-        )
-      )
-    );
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * TOUR;
-      g.add(couche(mesh(disque(0.065, 0.09, 24, 0.02), acier, Math.cos(a) * 2.62, Math.sin(a) * 2.62, 0)));
-    }
-    const chambre = couche(
-      mesh(
-        new T.CylinderGeometry(2.05, 2.05, 3.4, 64, 1, true),
-        new T.MeshStandardMaterial({
-          color: couleur("#39408f"),
-          metalness: 0.6,
-          roughness: 0.45,
-          side: T.BackSide,
-        }),
-        0,
-        0,
-        -2.4
-      )
-    );
-    chambre.castShadow = false;
-    g.add(chambre);
-    for (const z of [-1.6, -2.6, -3.6]) g.add(mesh(new T.TorusGeometry(2.02, 0.035, 10, 64), acier, 0, 0, z));
-    const fond = mesh(new T.CircleGeometry(2.05, 64), matiere.mat("#3a3f97"), 0, 0, -4.05);
-    fond.castShadow = false;
-    g.add(fond, mesh(boite(3.4, 0.12, 3.1, 0.03, 2), matiere.bois(), 0, -1.2, -2.3));
-    const lampe = new T.PointLight(couleur("#ffcf80"), 0, 9, 1.6);
-    lampe.position.set(0, 1.4, -1.2);
-    g.add(lampe);
-    const formeL = formeLingot(0.76, 0.25, 0.6125);
-    const lingots = PLACES_LINGOTS.map((p) => mesh(formeL, or, ...p));
-    g.add(...lingots);
-
-    // La porte, sur son pivot.
-    const pivot = new T.Group();
-    pivot.position.set(-2.2, 0, 0.16);
-    const porte = new T.Group();
-    porte.position.x = 2.2;
-    pivot.add(porte);
-    g.add(pivot);
-    const rond = (r, h, m, z, e = 0.03) => porte.add(couche(mesh(disque(r, h, 96, e), m, 0, 0, z)));
-    rond(1.95, 0.6, acier, -0.22);
-    rond(2.3, 0.18, bleu, 0.12);
-    rond(1.72, 0.12, acier, 0.25);
-    rond(1.24, 0.1, bleu, 0.34);
-    rond(0.5, 0.1, acier, 0.42);
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * TOUR;
-      porte.add(couche(mesh(disque(0.06, 0.08, 20, 0.02), or, Math.cos(a) * 2.02, Math.sin(a) * 2.02, 0.23)));
-    }
-    const penes = Array.from({ length: 12 }, (_, i) => {
-      const o = new T.Group();
-      o.rotation.z = (i / 12) * TOUR;
-      const b = mesh(disque(0.12, 0.5, 24, 0.03), or, 0, 0, -0.3);
-      b.rotation.z = PI / 2;
-      o.add(b);
-      porte.add(o);
-      return b;
-    });
-    porte.add(mesh(new T.TorusGeometry(1.5, 0.05, 14, 90), or, 0, 0, -0.53));
-    rond(0.55, 0.1, bleu, -0.56);
-    for (let i = 0; i < 8; i++) {
-      const [c, s] = [Math.cos((i / 8) * TOUR), Math.sin((i / 8) * TOUR)];
-      porte.add(couche(mesh(disque(0.075, 0.1, 20, 0.02), or, c * 1.74, s * 1.74, -0.55)));
-      porte.add(tige(vec(c * 0.5, s * 0.5, -0.55), vec(c * 1.46, s * 1.46, -0.55), 0.045, acier, 14));
-    }
-    const volant = new T.Group();
-    volant.position.z = 0.66;
-    porte.add(volant);
-    volant.add(mesh(new T.TorusGeometry(0.8, 0.07, 18, 72), or));
-    for (let i = 0; i < 5; i++) {
-      const [c, s] = [Math.cos((i / 5) * TOUR), Math.sin((i / 5) * TOUR)];
-      volant.add(tige(vec(c * 0.15, s * 0.15), vec(c * 0.98, s * 0.98), 0.045, or, 14));
-      volant.add(mesh(new T.SphereGeometry(0.095, 20, 14), or, c, s, 0));
-    }
-    volant.add(
-      couche(
-        mesh(
-          tourner(
-            [
-              [0, -0.25],
-              [0.22, -0.25],
-              [0.2, 0.08],
-              [0.12, 0.16],
-              [0, 0.17],
-            ],
-            40,
-            0.02
-          ),
-          acier
-        )
-      )
-    );
-    for (const y of [-1.05, 1.05]) g.add(mesh(disque(0.15, 0.7, 32, 0.03), acier, -2.44, y, 0.2));
-
-    // `ouverture` va de 0 (fermé) à 1 : le volant tourne, les pênes rentrent, la porte s'ouvre.
-    let ouverture = 0;
-    return (t, dt) => {
-      const but = v.discret ? 0 : 1;
-      ouverture = v.calme ? but : borner(ouverture + borner(but - ouverture, -dt / 2.4, dt / 2.4));
-      volant.rotation.z = -lisser(ouverture / 0.4) * TOUR * 1.25;
-      const sortie = 1 - lisser((ouverture - 0.2) / 0.25);
-      for (const b of penes) b.position.x = 1.62 + 0.38 * sortie;
-      pivot.rotation.y = -lisser((ouverture - 0.4) / 0.6) * 1.95;
-      lampe.intensity = lisser((ouverture - 0.4) / 0.5) * 2.6;
-      const { nombre } = pasLingots(v.donnees.total, PLACES_LINGOTS.length);
-      lingots.forEach((m, i) => {
-        m.visible = i < nombre;
-      });
     };
   },
 };

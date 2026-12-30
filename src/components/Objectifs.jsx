@@ -5,6 +5,7 @@ import EtatVide from "./EtatVide";
 import Montant from "./Montant";
 import { AnneauProgression } from "./graphiques";
 import TrajectoireObjectif from "./TrajectoireObjectif";
+import { Drapeau } from "./volume/Decors";
 import { useApparence } from "../lib/ApparenceContext";
 import { vibrer } from "../lib/haptique";
 import { eur, uid, todayIso, pctPlain } from "../lib/finance";
@@ -87,7 +88,7 @@ function LigneObjectif({ objectif, etat, onSupprimer, serie = [], epargneSimulee
             <IconTrash onClick={onSupprimer} label={`Supprimer l'objectif ${objectif.libelle}`} />
           </div>
 
-          <div className="mt-2 text-micro">
+          <div className="mt-2 text-micro flex items-center justify-between gap-3">
             {atteint ? (
               <span className="flex items-center gap-1 text-emerald-400 font-medium">
                 <CheckCircle2 size={11} aria-hidden="true" /> Objectif atteint
@@ -99,6 +100,7 @@ function LigneObjectif({ objectif, etat, onSupprimer, serie = [], epargneSimulee
                 {enAvance ? " d'avance" : " de retard"}
               </span>
             )}
+            {atteint && <Drapeau plante={celebre} className="w-14 -mt-3 -mb-1" />}
           </div>
         </div>
       </div>

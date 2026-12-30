@@ -26,7 +26,6 @@ import { annoncerVoyage } from "../lib/voyage";
 import Volume from "./volume/Volume";
 import ParTranches from "./ParTranches";
 import Chiffre from "./volume/Chiffre";
-import { volumePossible } from "./volume/support";
 import { pasLingots } from "../lib/volume";
 
 // ─── Historique du matelas de sécurité (texte seul, pas de graphique) ────────
@@ -801,7 +800,7 @@ export default function Livrets({
                   de pouvoir d'achat par an
                 </div>
               )}
-              {volumePossible() && pas > 0 && (
+              {pas > 0 && (
                 <div className="text-micro text-slate-500 mt-1">
                   Un lingot = <span className="ghost-blur">{eur(pas)}</span>
                 </div>

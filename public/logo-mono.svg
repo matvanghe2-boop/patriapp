@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <mask id="t"><path fill="#fff" d="M0 0h64v64H0z"/><path fill="none" stroke="#000" stroke-width="4.2" stroke-linejoin="round" d="M8 40.600 25 27l7 5L56 4.400"/></mask>
+  <path mask="url(#t)" d="M16 9h20a16 16 0 0 1 0 32h-6v14H16z"/>
+</svg>

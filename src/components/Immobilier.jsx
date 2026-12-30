@@ -193,7 +193,7 @@ function MaisonDuCredit({ coutTotal, apport, emprunt, tauxPct, dureeAns }) {
           </Chiffre>
           {emprunt > 0 && (
             <>
-              <Chiffre couleur="#67e8f9">
+              <Chiffre couleur="#14a5be">
                 <div className="text-xs text-slate-400">Reste à rembourser</div>
                 <div className="font-display text-xl text-slate-100 ghost-blur">{eur(reste)}</div>
               </Chiffre>
